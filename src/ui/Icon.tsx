@@ -1,0 +1,39 @@
+import { createEffect } from "solid-js";
+import type { Piece } from "../rules/index.ts";
+import { drawPiece } from "./piece-art";
+
+const paths = {
+  play: "M6 4l13 8-13 8z",
+  editor: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4",
+  puzzle: "M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 0 0 6v5h-6a3 3 0 1 0-6 0H3z",
+  flip: "M3 8h17l-5-5M21 16H4l5 5",
+  first: "M6 5v14M18 5l-7 7 7 7",
+  previous: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  last: "M18 5v14M6 5l7 7-7 7",
+  undo: "M9 4L3 10l6 6M4 10h10q7 0 7 6v3",
+  add: "M12 4v16M4 12h16",
+  solo: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0",
+  ai: "M4 7h16v13H4zM12 3v4M9 12v2M15 12v2M1 12v3M23 12v3",
+  moves: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
+};
+
+export function Icon(props: { name: keyof typeof paths }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d={paths[props.name]} />
+    </svg>
+  );
+}
+
+export function PieceIcon(props: { piece: Piece }) {
+  let canvas!: HTMLCanvasElement;
+  createEffect(() => {
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Chess requires a 2D canvas context.");
+    context.clearRect(0, 0, 100, 100);
+    drawPiece(context, props.piece);
+  });
+  return <canvas ref={canvas} width="100" height="100" aria-hidden="true" />;
+}

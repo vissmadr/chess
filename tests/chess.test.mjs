@@ -156,3 +156,14 @@ test("50 and 75 moves are separate thresholds and mate takes precedence", () => 
   assert.ok(onlyPawnMoves.moves.length);
   assert.equal(drawClaim(onlyPawnMoves), null);
 });
+
+test("every bundled puzzle starts after the setup move and has a legal solution", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { puzzleLine } = await import("../src/ui/puzzle.ts");
+  const puzzles = JSON.parse(await readFile("src/ui/puzzles.json", "utf8"));
+  assert.equal(new Set(puzzles.map(puzzle => puzzle.id)).size, 300);
+  for (const puzzle of puzzles) {
+    const line = puzzleLine(puzzle);
+    assert.deepEqual(line.map(game => uci(game.lastMove)), puzzle.moves.split(" "));
+  }
+});

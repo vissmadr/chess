@@ -1,19 +1,32 @@
-body {
-  margin: 0;
-  background: #17201d;
-  color: #edbe80;
-  color-scheme: dark;
-  font: .875rem/1.5 ui-monospace, monospace;
+* {
+  box-sizing: border-box;
 }
 
-button, select, input {
-  font: inherit;
-  color: #e6ebe7;
-  background: #24312e;
-  border: 1px solid #46554f;
-  border-radius: .35rem;
-  padding: .6rem .75rem;
+body {
+  margin: 0;
+  background: #141719;
+  color: #f3f2ea;
+  color-scheme: dark;
+  font: .9375rem/1.45 system-ui, sans-serif;
+}
+
+button, select, textarea {
   min-width: 0;
+  min-height: 2.6rem;
+  padding: .5rem .75rem;
+  background: #2b3034;
+  color: inherit;
+  border: 1px solid #3b4246;
+  border-radius: .55rem;
+  font: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  font-weight: 600;
 }
 
 button, select {
@@ -21,21 +34,31 @@ button, select {
 }
 
 button:enabled:hover, select:hover {
-  border-color: #edbe80;
+  border-color: #eabe79;
+  filter: brightness(1.13);
 }
 
 button:disabled {
-  opacity: .48;
+  opacity: .42;
   cursor: default;
 }
 
-dialog {
-  background: #17201d;
+:focus-visible {
+  outline: 2px solid #f4c77c;
+  outline-offset: 2px;
+}
+
+a {
   color: inherit;
-  border: 1px solid #46554f;
-  border-radius: .5rem;
+}
+
+dialog {
+  background: #202427;
+  color: inherit;
+  border: 1px solid #41474a;
+  border-radius: .75rem;
 }
 
 dialog::backdrop {
-  background: #09100dd9;
+  background: #0c0f12cd;
 }

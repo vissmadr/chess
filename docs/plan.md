@@ -14,13 +14,13 @@ The project has one build and three source modules. `src/main.tsx` assembles the
 - `position.ts` defines positions and moves. Applying a generated move copies the board and changed ranks, updates special move rights and advances the clocks.
 - `moves.ts` traces attacks independently of legal moves. It generates candidates, checks the castling path and filters out moves that leave the moving king in check.
 - `fen.ts` parses and writes six-field FEN. Validation checks structure, counters, kings, material limits and consistency of special move rights. The fullmove number uses `bigint` so it stays exact as moves are played. Validation does not prove that a position can be reached from the opening. The repetition key omits clocks and retains the en passant target only when a legal capture exists.
-- `game.ts` provides the shared API for local play, computer play and future practice modes. Call `createGame()` or `createGame(fen)`, inspect `game.moves`, and submit a source, destination and optional promotion to `applyMove`. An illegal request returns `null`. Accepted moves produce a new snapshot with a link to the previous one for undo, notation and repetition. Finished games offer no moves. `drawClaim` checks current or intended claims and `claimDraw` ends a game when eligible. A claimed draw retains the snapshot before the claim so undo can restore it independently of move history.
+- `game.ts` provides the shared API for local play, computer play and puzzles. Call `createGame()` or `createGame(fen)`, inspect `game.moves`, and submit a source, destination and optional promotion to `applyMove`. An illegal request returns `null`. Accepted moves produce a new snapshot with a link to the previous one for undo, notation and repetition. Finished games offer no moves. `drawClaim` checks current or intended claims and `claimDraw` ends a game when eligible. A claimed draw retains the snapshot before the claim so undo can restore it independently of move history.
 
 Run `npm test` for standard perft positions, focused rules cases and search tests. Perft counts legal sequences at a fixed depth without stopping for draw adjudication.
 
 ### Presentation
 
-`src/ui/GameView.tsx` owns the current game, player choices, move list and FEN controls. It renders the labels and credits supplied by the preset configuration. A future host page can mount the same view with its own presets.
+`src/ui/GameView.tsx` owns mode selection, player choices and a line of game snapshots with a cursor. `History.tsx` displays the moves after the initial snapshot and lets users revisit any of them. A new move replaces the continuation. A draw claim replaces the current snapshot without adding a move. It renders the labels and credits supplied by the preset configuration. A future host page can mount the same view with its own presets.
 
 `src/ui/Board.tsx` owns selection, promotion, pointer capture, keyboard navigation and a grid of labeled buttons. Click, tap, drag and keyboard actions all use the current legal moves. The board animates accepted moves from either player, including the rook during castling. It clears pending input when the game or orientation changes.
 
@@ -40,9 +40,21 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 `src/engines/lozza.ts` loads the Lozza 12 JavaScript worker with the 256-wide network from `public/lozza/`. The preset requests a 4 MB hash table and 500 ms per move. Lozza ignores FEN move counters during search. The app uses the original counters for draw claims and automatic draws.
 
-`src/engines/search-worker.ts` manages a worker per computer turn. It terminates the worker after a reply, failure, cancellation or 30-second timeout. The view cancels searches when the game, players or preset changes, or when the FEN dialog opens. The rules API validates moves and claims before the view accepts them. If a search fails, both players can continue locally.
+`src/engines/search-worker.ts` manages a worker per computer turn. It terminates the worker after a reply, failure, cancellation or 30-second timeout. The view cancels searches when the game, players or preset changes, when reviewing earlier positions or when leaving Play. The rules API validates moves and claims before the view accepts them. If a search fails, both players can continue locally.
+
+### Editing and puzzles
+
+`Editor.tsx` keeps a separate draft, allowing incomplete positions on the shared board. FEN imports and play actions go through `createGame`.
+
+`Practice.tsx` owns the puzzle selection, current step and furthest revealed step. `puzzle.ts` replays the stored UCI moves with the public rules API. The first snapshot includes the setup move. The remaining moves alternate between the solver and timed replies. Leaving practice or reviewing a move cancels a pending reply.
+
+The bundled [Lichess CC0 puzzle export](https://database.lichess.org/#puzzles) subset contains 20 puzzles per 100 rating points from 600 through 2099, with popularity at least 95 and at least 1,000 plays. To refresh it, run the following from the repository root with Python 3.14 or newer. The importer stops once every band is full.
+
+```sh
+python3 scripts/puzzles.py ~/all/giant/puzzles/lichess_db_puzzle.csv.zst > src/ui/puzzles.json
+npm test
+```
 
 ## Next steps
 
-1. **Puzzles.** Import a curated subset of the [Lichess CC0 puzzle export](https://database.lichess.org/#puzzles). Apply the first move to the supplied FEN before presenting the board. Use the stored line for replies and solution checks. Leave personal ratings, daily puzzles and original puzzle generation for later.
-2. **Endgame practice.** Start with annotated FENs, including Lucena for converting a win and Philidor for holding a draw. Reuse the computer player and consider tablebases later for exact results in supported positions.
+**Endgame practice.** Start with annotated FENs, including Lucena for converting a win and Philidor for holding a draw. Reuse the computer player and consider tablebases later for exact results in supported positions.

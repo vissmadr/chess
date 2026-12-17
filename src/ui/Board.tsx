@@ -4,7 +4,7 @@ import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter
 import type { BoardPoint } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
 import { boardSize, pieceAt, promotionPiece, promotions, squareName } from "../rules/index.ts";
-import type { Game, Move, Piece, Promotion } from "../rules/index.ts";
+import type { BoardSquares, Game, Move, Piece, Promotion } from "../rules/index.ts";
 import { describe } from "./piece-art";
 import styles from "./Board.module.css";
 
@@ -43,8 +43,10 @@ export function Board(props: {
   game: Game;
   flipped: boolean;
   disabled: boolean;
-  onMove: (move: Move) => void;
+  onMove: (move: Move) => boolean;
+  editor?: { squares: BoardSquares; place: (index: number) => void };
 }) {
+  const squares = () => props.editor?.squares ?? props.game.position.squares;
   const [pending, setPending] = createSignal<PendingPromotion | null>(null);
   let promotionDialog!: HTMLDialogElement;
   const [selection, setSelection] = createSignal<number | null>(null);
@@ -70,7 +72,7 @@ export function Board(props: {
   let dropStart: BoardPoint | null = null;
 
   function canPickUp(index: number) {
-    return !props.disabled && !pending() && moveSources().has(index);
+    return !props.editor && !props.disabled && !pending() && moveSources().has(index);
   }
 
   function center(index: number) {
@@ -133,10 +135,10 @@ export function Board(props: {
     const hintOpacity = hints && !reducedMotion?.matches
       ? 1 - easeOutRemaining(time, hints.startedAt, props.config.animation.hintFadeDurationMs)
       : 1;
-    drawBoard(canvas, props.game.position.squares, props.config.appearance, {
+    drawBoard(canvas, squares(), props.config.appearance, {
       flipped: props.flipped,
-      lastMove: props.game.lastMove,
-      checkedKing: props.game.checkedKing,
+      lastMove: props.editor ? null : props.game.lastMove,
+      checkedKing: props.editor ? null : props.game.checkedKing,
       selected: selection(),
       moveHints: hints?.squares ?? null,
       hintOpacity,
@@ -177,7 +179,7 @@ export function Board(props: {
     });
   });
 
-  createEffect(on([selection, () => props.config.appearance], requestDraw));
+  createEffect(on([selection, squares, () => props.config.appearance], requestDraw));
   createEffect(on([() => props.game, () => props.flipped, () => props.disabled] as const, ([game, flipped], before) => {
     clearPointer();
     setSelection(null);
@@ -213,20 +215,28 @@ export function Board(props: {
       promotionDialog.showModal();
       return;
     }
+    submitMove({ from, to }, start);
+  }
+
+  function submitMove(move: Move, start: BoardPoint) {
     dropStart = start;
-    props.onMove({ from, to });
+    if (props.onMove(move)) return;
+    dropStart = null;
+    setSelection(null);
+    setPending(null);
+    promotionDialog.close();
   }
 
   function promote(promotion: Promotion) {
     const move = pending();
     if (!move || props.disabled) return;
     const { from, to, start } = move;
-    dropStart = start;
-    props.onMove({ from, to, promotion });
+    submitMove({ from, to, promotion }, start);
   }
 
   function activateSquare(index: number, active = selection()) {
     if (props.disabled || pending()) return;
+    if (props.editor) return props.editor.place(index);
     if (active === index) setSelection(null);
     else if (canPickUp(index)) setSelection(index);
     else if (active !== null) placePiece(active, index);
@@ -379,11 +389,11 @@ export function Board(props: {
                 {(_, column) => {
                   const screen = row * boardSize + column;
                   const index = () => orient(screen, props.flipped);
-                  const piece = () => pieceAt(props.game.position.squares, index());
+                  const piece = () => pieceAt(squares(), index());
                   const hint = () => moveHints()?.squares.get(index());
                   const label = () => {
                     let text = squareName(index()) + ", " + describe(piece());
-                    if (index() === props.game.checkedKing) text += ", in check";
+                    if (!props.editor && index() === props.game.checkedKing) text += ", in check";
                     const destination = hint();
                     if (destination !== undefined) text += destination ? ", legal capture" : ", legal move";
                     return text;
@@ -395,7 +405,7 @@ export function Board(props: {
                         type="button"
                         aria-label={label()}
                         aria-pressed={selection() === index()}
-                        data-destination={hint() !== undefined}
+                        data-destination={!!props.editor || hint() !== undefined}
                         data-drag-source={canPickUp(index())}
                         tabIndex={focusIndex() === screen ? 0 : -1}
                         onFocus={() => setFocusIndex(screen)}

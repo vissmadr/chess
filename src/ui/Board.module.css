@@ -30,6 +30,7 @@
 }
 
 .board button {
+  min-height: 0;
   appearance: none;
   display: block;
   width: 100%;

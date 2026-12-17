@@ -152,3 +152,7 @@ export function lastMoveText(game: Game): string {
   const suffix = game.result === "Checkmate" ? "#" : game.checkedKing !== null ? "+" : "";
   return notation(game.previous, game.lastMove) + suffix;
 }
+
+export function uci(move: Move) {
+  return squareName(move.from) + squareName(move.to) + (move.promotion ?? "");
+}

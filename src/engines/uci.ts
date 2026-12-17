@@ -1,5 +1,5 @@
-import { drawClaim, squareName, toFen } from "../rules/index.ts";
-import type { Game, Move } from "../rules/index.ts";
+import { drawClaim, uci, toFen } from "../rules/index.ts";
+import type { Game } from "../rules/index.ts";
 import { searchWorker } from "./search-worker.ts";
 import type { EngineReply, EngineSearch } from "./types.ts";
 
@@ -7,10 +7,6 @@ type UciSettings = Readonly<{
   milliseconds: number;
   options: Readonly<Record<string, number>>;
 }>;
-
-function uci(move: Move) {
-  return squareName(move.from) + squareName(move.to) + (move.promotion ?? "");
-}
 
 function positionCommand(game: Game) {
   const moves = [];

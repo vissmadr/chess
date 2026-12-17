@@ -4,7 +4,7 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 ## Playing
 
-Choose **Two players**, **Play as White** or **Play as Black**. Set **Computer opponent** first if you want to play Black, since the computer moves immediately. The board faces you against the computer. Switching players or opponents keeps the current game.
+In **Play**, choose **Solo** to control both sides or **Vs AI** to play against a computer. The AI initially takes the side at the top. Use **Play as** to switch sides and **Opponent** to select a level. The engine moves immediately on its turn. Switching players or opponents keeps the current game. **Flip board** changes the view without switching players.
 
 The browser loads the selected engine on its first turn. Beginner and Easy use the built-in TypeScript opponent. Normal (default), Hard, Expert and Master use Stockfish 19 Lite. **Lozza 12** is a strong, compact alternative with a 500 ms search budget per move. These settings have no calibrated ratings.
 
@@ -16,9 +16,23 @@ Click or tap a movable piece, then a legal destination. You can also hold briefl
 
 With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares. On promotion, choose a queen, rook, bishop or knight.
 
-The last move is highlighted in gold and a checked king in red. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. **New game** restores the starting position. **Position (FEN)** lets you copy the current position or load a six-field FEN. Computer play pauses while the dialog is open. Loading starts a fresh history. FEN preserves move counters and special move rights but cannot restore earlier repetitions.
+The last move is highlighted in gold and a checked king in red. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. **New game** restores the starting position.
+
+Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Reviewing an earlier move pauses the AI. Playing a move or choosing **Continue from here** or **Resume vs AI here** replaces the remaining moves. You can switch to Solo at any point.
 
 **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
+
+## Board editor
+
+Open **Board editor** from a game or puzzle to edit its current position. Select a piece and click squares to place it. Click the same piece again on the board to remove it, or use **Erase**. Set the turn and castling rights. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one and choose **Load FEN**.
+
+**Play solo** and **Play vs AI** validate the position and start a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions. Leaving the editor via the navigation discards the draft.
+
+## Puzzles
+
+Choose from 300 [Lichess CC0 puzzles](https://database.lichess.org/#puzzles) sorted by rating. Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies. Use **Retry** to reset the puzzle or browse the moves already played.
+
+**Play solo** and **Play vs AI** replace the game in Play with the displayed puzzle line up to the selected move. Starting against AI from either a puzzle or the editor gives you the side to move. The usual end-of-game rules still apply. The top navigation returns to your existing game or puzzle. Reloading the page clears both.
 
 ## Development
 
@@ -27,7 +41,7 @@ npm ci
 npm run dev
 ```
 
-- `npm test` runs the move-count, rules and computer tests.
+- `npm test` runs the move-count, rules, puzzle and computer tests.
 - `npm run check` checks TypeScript.
 - `npm run build` checks types and builds the app and worker in `dist/`.
 
