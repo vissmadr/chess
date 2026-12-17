@@ -49,14 +49,9 @@
   cursor: grab;
 }
 
-.board button[data-drag-source="true"]:active {
+.board[data-holding],
+.board[data-holding] button {
   cursor: grabbing;
-}
-
-@media (hover: hover) {
-  .board button:hover {
-    background: #ffffff19;
-  }
 }
 
 .board button:focus-visible {

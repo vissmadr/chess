@@ -1,0 +1,23 @@
+{
+  "input": {
+    "pickupDelayMs": 90,
+    "dragThresholdPx": 5
+  },
+  "animation": {
+    "pickupDurationMs": 65,
+    "hintFadeDurationMs": 65,
+    "moveDurationMs": 150
+  },
+  "appearance": {
+    "lightSquareColor": "#ced3d3",
+    "darkSquareColor": "#707c83",
+    "lightSquareLabelColor": "#48565d",
+    "darkSquareLabelColor": "#f4f6f6",
+    "sourceHighlightColor": "#3898cc73",
+    "moveHintColor": "#20262942",
+    "moveDotRadiusPercent": 16,
+    "captureRingWidthPercent": 8,
+    "dropOutlineColor": "#ffffffbd",
+    "dropOutlineWidthPercent": 5
+  }
+}

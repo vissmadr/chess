@@ -1,12 +1,10 @@
 import { boardSize, files } from "./board-position";
 import type { BoardSquares, Piece } from "./board-position";
+import type { BoardConfig } from "./board-config";
 import { drawPiece } from "./piece-art";
 
 const squareSize = 100;
 const squareMiddle = squareSize / 2;
-const captureRingWidth = 8;
-const captureRingRadius = squareMiddle - captureRingWidth / 2;
-const dropBorderWidth = 5;
 
 // Positions are measured in squares from the top left of the board.
 export type BoardPoint = { x: number; y: number };
@@ -57,50 +55,59 @@ export function squareCenter(index: number): BoardPoint {
   return { x: index % boardSize + 0.5, y: Math.floor(index / boardSize) + 0.5 };
 }
 
-export function drawBoard(canvas: HTMLCanvasElement, squares: BoardSquares, drawing: BoardDrawing) {
+export function drawBoard(
+  canvas: HTMLCanvasElement,
+  squares: BoardSquares,
+  appearance: BoardConfig["appearance"],
+  drawing: BoardDrawing,
+) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Chess requires a 2D canvas context.");
 
   const scale = canvas.width / (boardSize * squareSize);
   const step = canvas.width / boardSize;
+  const moveDotRadius = squareSize * appearance.moveDotRadiusPercent / 100;
+  const captureRingWidth = squareSize * appearance.captureRingWidthPercent / 100;
+  const captureRingRadius = squareMiddle - captureRingWidth / 2;
+  const dropOutlineWidth = squareSize * appearance.dropOutlineWidthPercent / 100;
   context.font = "bold 14px system-ui";
   for (const [row, rank] of squares.entries()) {
     for (const [column, piece] of rank.entries()) {
       const index = row * boardSize + column;
       const light = (row + column) % 2 === 0;
       context.setTransform(scale, 0, 0, scale, column * step, row * step);
-      context.fillStyle = light ? "#ced3d3" : "#707c83";
+      context.fillStyle = light ? appearance.lightSquareColor : appearance.darkSquareColor;
       context.fillRect(0, 0, squareSize, squareSize);
 
       if (index === drawing.selected) {
-        context.fillStyle = "#3898cc73";
+        context.fillStyle = appearance.sourceHighlightColor;
         context.fillRect(0, 0, squareSize, squareSize);
       }
 
       if (drawing.hintOpacity > 0 && drawing.moveHints?.has(index)) {
         context.globalAlpha = drawing.hintOpacity;
         context.beginPath();
-        context.arc(squareMiddle, squareMiddle, piece ? captureRingRadius : 16, 0, 2 * Math.PI);
+        context.arc(squareMiddle, squareMiddle, piece ? captureRingRadius : moveDotRadius, 0, 2 * Math.PI);
         if (piece) {
-          context.strokeStyle = "#20262942";
+          context.strokeStyle = appearance.moveHintColor;
           context.lineWidth = captureRingWidth;
           context.stroke();
         } else {
-          context.fillStyle = "#20262942";
+          context.fillStyle = appearance.moveHintColor;
           context.fill();
         }
         context.globalAlpha = 1;
       }
 
       if (index === drawing.dropTarget) {
-        const inset = dropBorderWidth / 2;
-        context.strokeStyle = "#ffffffbd";
+        const inset = dropOutlineWidth / 2;
+        context.strokeStyle = appearance.dropOutlineColor;
         context.lineJoin = "miter";
-        context.lineWidth = dropBorderWidth;
-        context.strokeRect(inset, inset, squareSize - dropBorderWidth, squareSize - dropBorderWidth);
+        context.lineWidth = dropOutlineWidth;
+        context.strokeRect(inset, inset, squareSize - dropOutlineWidth, squareSize - dropOutlineWidth);
       }
 
-      context.fillStyle = light ? "#48565d" : "#f4f6f6";
+      context.fillStyle = light ? appearance.lightSquareLabelColor : appearance.darkSquareLabelColor;
       if (column === 0) context.fillText(String(boardSize - row), 4, 15);
       if (row === boardSize - 1) context.fillText(files.charAt(column), 87, 95);
       if (piece && index !== drawing.movingPiece?.hiddenSquare) drawPiece(context, piece);
