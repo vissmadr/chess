@@ -41,11 +41,14 @@
 }
 
 .board button[data-occupied="true"] {
-  cursor: grab;
   touch-action: none;
 }
 
-.board button[data-occupied="true"]:active {
+.board button[data-drag-source="true"] {
+  cursor: grab;
+}
+
+.board button[data-drag-source="true"]:active {
   cursor: grabbing;
 }
 

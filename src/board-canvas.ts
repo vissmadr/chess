@@ -3,6 +3,10 @@ import type { BoardSquares, Piece } from "./board-position";
 import { drawPiece } from "./piece-art";
 
 const squareSize = 100;
+const squareMiddle = squareSize / 2;
+const captureRingWidth = 8;
+const captureRingRadius = squareMiddle - captureRingWidth / 2;
+const dropBorderWidth = 5;
 
 // Positions are measured in squares from the top left of the board.
 export type BoardPoint = { x: number; y: number };
@@ -11,7 +15,7 @@ type MovingPiece = { piece: Piece; position: BoardPoint; hiddenSquare: number };
 
 type BoardDrawing = {
   selected: number | null;
-  selectionOpacity: number;
+  moveHints: ReadonlySet<number> | null;
   dropTarget: number | null;
   movingPiece: MovingPiece | null;
 };
@@ -67,15 +71,30 @@ export function drawBoard(canvas: HTMLCanvasElement, squares: BoardSquares, draw
       context.fillStyle = light ? "#ced3d3" : "#707c83";
       context.fillRect(0, 0, squareSize, squareSize);
 
-      if (index === drawing.selected || index === drawing.dropTarget) {
-        context.globalAlpha = index === drawing.selected ? drawing.selectionOpacity : 0.65;
-        context.fillStyle = "#ffce5533";
+      if (index === drawing.selected) {
+        context.fillStyle = "#3898cc73";
         context.fillRect(0, 0, squareSize, squareSize);
-        context.strokeStyle = "#ffca52";
+      }
+
+      if (drawing.moveHints?.has(index)) {
+        context.beginPath();
+        context.arc(squareMiddle, squareMiddle, piece ? captureRingRadius : 16, 0, 2 * Math.PI);
+        if (piece) {
+          context.strokeStyle = "#20262942";
+          context.lineWidth = captureRingWidth;
+          context.stroke();
+        } else {
+          context.fillStyle = "#20262942";
+          context.fill();
+        }
+      }
+
+      if (index === drawing.dropTarget) {
+        const inset = dropBorderWidth / 2;
+        context.strokeStyle = "#ffffffbd";
         context.lineJoin = "miter";
-        context.lineWidth = 4;
-        context.strokeRect(2, 2, squareSize - 4, squareSize - 4);
-        context.globalAlpha = 1;
+        context.lineWidth = dropBorderWidth;
+        context.strokeRect(inset, inset, squareSize - dropBorderWidth, squareSize - dropBorderWidth);
       }
 
       context.fillStyle = light ? "#48565d" : "#f4f6f6";

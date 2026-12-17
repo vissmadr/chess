@@ -27,6 +27,25 @@ export function pieceAt(squares: BoardSquares, index: number) {
   return piece;
 }
 
+export function neighboringSquares(index: number): ReadonlySet<number> {
+  if (!Number.isInteger(index) || index < 0 || index >= boardSize ** 2) {
+    throw new Error(`Invalid square index ${index}.`);
+  }
+
+  const row = Math.floor(index / boardSize);
+  const column = index % boardSize;
+  const neighbors = new Set<number>();
+  const lastRow = Math.min(row + 1, boardSize - 1);
+  const lastColumn = Math.min(column + 1, boardSize - 1);
+  for (let rank = Math.max(row - 1, 0); rank <= lastRow; rank++) {
+    for (let file = Math.max(column - 1, 0); file <= lastColumn; file++) {
+      const neighbor = rank * boardSize + file;
+      if (neighbor !== index) neighbors.add(neighbor);
+    }
+  }
+  return neighbors;
+}
+
 export function movePiece(squares: BoardSquares, from: number, to: number): BoardSquares {
   const originRow = Math.floor(from / boardSize);
   const destinationRow = Math.floor(to / boardSize);

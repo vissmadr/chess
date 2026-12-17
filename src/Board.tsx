@@ -1,8 +1,8 @@
-import { createEffect, createSignal, Index, on, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount } from "solid-js";
 
 import { boardPointAt, createDrawLoop, drawBoard, squareAt, squareCenter } from "./board-canvas";
 import type { BoardPoint } from "./board-canvas";
-import { boardSize, files, pieceAt } from "./board-position";
+import { boardSize, files, neighboringSquares, pieceAt } from "./board-position";
 import type { BoardSquares, Piece } from "./board-position";
 import { describe } from "./piece-art";
 import styles from "./Board.module.css";
@@ -13,28 +13,33 @@ const directions: Record<string, number | undefined> = {
   ArrowUp: -boardSize,
   ArrowDown: boardSize,
 };
-const selectionDurationMs = 120;
 const moveDurationMs = 150;
 const dragThresholdPx = 5;
 
-type Selection = { index: number; startedAt: number };
 type MoveAnimation = { from: BoardPoint; to: number; piece: Piece; startedAt: number };
 type PointerPress = {
   id: number;
   from: number;
-  piece: Piece | null;
+  heldPiece: Piece | null;
+  previousSelection: number | null;
+  startX: number;
+  startY: number;
   clientX: number;
   clientY: number;
-  position: BoardPoint | null;
+  hasDragged: boolean;
 };
 
-function progressAt(time: number, startedAt: number, duration: number) {
-  return Math.min(1, Math.max(0, (time - startedAt) / duration));
+function canPickUp(index: number, selected: number | null) {
+  return selected === null || selected === index;
 }
 
 export function Board(props: { squares: BoardSquares; onMove: (from: number, to: number) => void }) {
-  const [selection, setSelection] = createSignal<Selection | null>(null);
+  const [selection, setSelection] = createSignal<number | null>(null);
   const [focusIndex, setFocusIndex] = createSignal(0);
+  const moveHints = createMemo(() => {
+    const index = selection();
+    return index === null ? null : neighboringSquares(index);
+  });
   const buttons: HTMLButtonElement[] = [];
   let canvas!: HTMLCanvasElement;
   let inputLayer!: HTMLDivElement;
@@ -45,15 +50,15 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
 
   function animateMove(time: number) {
     if (!animation) return null;
-    const progress = reducedMotion?.matches ? 1 : progressAt(time, animation.startedAt, moveDurationMs);
-    if (progress === 1) {
+    const elapsed = Math.max(0, time - animation.startedAt);
+    if (elapsed >= moveDurationMs || reducedMotion?.matches) {
       animation = null;
       return null;
     }
 
     const { piece, from, to } = animation;
     const destination = squareCenter(to);
-    const eased = 1 - (1 - progress) ** 3;
+    const eased = 1 - (1 - elapsed / moveDurationMs) ** 3;
     const position = {
       x: from.x + (destination.x - from.x) * eased,
       y: from.y + (destination.y - from.y) * eased,
@@ -71,20 +76,20 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
       canvas.height = pixels;
     }
 
-    const active = selection();
-    const selectionProgress = active && !reducedMotion?.matches
-      ? progressAt(time, active.startedAt, selectionDurationMs)
-      : 1;
-    const drag = pointer?.piece && pointer.position
-      ? { piece: pointer.piece, position: pointer.position, hiddenSquare: pointer.from }
+    const drag = pointer?.heldPiece
+      ? {
+          piece: pointer.heldPiece,
+          position: boardPointAt(canvas, pointer.clientX, pointer.clientY),
+          hiddenSquare: pointer.from,
+        }
       : null;
     drawBoard(canvas, props.squares, {
-      selected: drag?.hiddenSquare ?? active?.index ?? null,
-      selectionOpacity: drag ? 1 : 1 - 0.45 * (1 - selectionProgress) ** 2,
+      selected: selection(),
+      moveHints: moveHints(),
       dropTarget: drag ? squareAt(drag.position) : null,
       movingPiece: drag ?? animateMove(time),
     });
-    return (!drag && selectionProgress < 1) || animation !== null;
+    return animation !== null;
   });
 
   onMount(() => {
@@ -103,11 +108,17 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
       resize();
     }
 
+    function updateHeldPiece() {
+      if (pointer?.heldPiece) requestDraw();
+    }
+
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    window.addEventListener("scroll", updateHeldPiece, { capture: true, passive: true });
     watchResolution();
     onCleanup(() => {
       observer.disconnect();
+      window.removeEventListener("scroll", updateHeldPiece, true);
       resolution?.removeEventListener("change", watchResolution);
     });
   });
@@ -128,11 +139,11 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
 
   function activateSquare(index: number) {
     const active = selection();
-    if (active) {
-      if (active.index === index) setSelection(null);
-      else placePiece(active.index, index);
+    if (active !== null) {
+      if (active === index) setSelection(null);
+      else placePiece(active, index);
     } else if (pieceAt(props.squares, index)) {
-      setSelection({ index, startedAt: performance.now() });
+      setSelection(index);
     }
   }
 
@@ -141,32 +152,50 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
     const { clientX, clientY, pointerId } = event;
     const from = squareAt(boardPointAt(canvas, clientX, clientY));
     if (from === null) return;
+    const previousSelection = selection();
+    const heldPiece = canPickUp(from, previousSelection) ? pieceAt(props.squares, from) : null;
     inputLayer.setPointerCapture(pointerId);
-    pointer = { id: pointerId, from, piece: pieceAt(props.squares, from), clientX, clientY, position: null };
-  }
-
-  function passedDragThreshold(event: PointerEvent, press: PointerPress) {
-    return Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) >= dragThresholdPx;
-  }
-
-  function movePointer(event: PointerEvent) {
-    if (!pointer || pointer.id !== event.pointerId) return;
-    if (!pointer.position && !passedDragThreshold(event, pointer)) return;
-    if (!pointer.piece && pointer.position) return;
-
-    pointer.position = boardPointAt(canvas, event.clientX, event.clientY);
-    if (pointer.piece) {
+    pointer = {
+      id: pointerId,
+      from,
+      heldPiece,
+      previousSelection,
+      startX: clientX,
+      startY: clientY,
+      clientX,
+      clientY,
+      hasDragged: false,
+    };
+    if (heldPiece) {
       animation = null;
+      setSelection(from);
       requestDraw();
     }
   }
 
+  function passedDragThreshold(event: PointerEvent, press: PointerPress) {
+    return Math.hypot(event.clientX - press.startX, event.clientY - press.startY) >= dragThresholdPx;
+  }
+
+  function movePointer(event: PointerEvent) {
+    if (!pointer || pointer.id !== event.pointerId) return;
+    pointer.hasDragged ||= passedDragThreshold(event, pointer);
+    if (!pointer.heldPiece) return;
+    pointer.clientX = event.clientX;
+    pointer.clientY = event.clientY;
+    requestDraw();
+  }
+
   function clearPointer() {
     if (!pointer) return;
-    const { id, position, piece } = pointer;
+    const { id, heldPiece, previousSelection } = pointer;
     pointer = null;
     if (inputLayer.hasPointerCapture(id)) inputLayer.releasePointerCapture(id);
-    if (position && piece) requestDraw();
+    if (heldPiece) {
+      // Restore the click selection before resolving a tap or a canceled drag.
+      setSelection(previousSelection);
+      requestDraw();
+    }
   }
 
   function cancelPointer(event: PointerEvent) {
@@ -176,16 +205,16 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
   function finishPointer(event: PointerEvent) {
     const press = pointer;
     if (!press || press.id !== event.pointerId) return;
-    const moved = press.position !== null || passedDragThreshold(event, press);
     const position = boardPointAt(canvas, event.clientX, event.clientY);
     const destination = squareAt(position);
     clearPointer();
     if (destination === null) return;
 
-    if (!moved) {
+    const dragged = destination !== press.from || press.hasDragged || passedDragThreshold(event, press);
+    if (!dragged) {
       buttons[destination]?.focus({ preventScroll: true });
       activateSquare(destination);
-    } else if (press.piece && destination !== press.from) {
+    } else if (press.heldPiece && destination !== press.from) {
       buttons[destination]?.focus({ preventScroll: true });
       placePiece(press.from, destination, position);
     }
@@ -232,8 +261,9 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
                         ref={(button) => { buttons[index] = button; }}
                         type="button"
                         aria-label={`${square}, ${describe(piece())}`}
-                        aria-pressed={selection()?.index === index}
+                        aria-pressed={selection() === index}
                         data-occupied={piece() !== null}
+                        data-drag-source={piece() !== null && canPickUp(index, selection())}
                         tabIndex={focusIndex() === index ? 0 : -1}
                         onFocus={() => setFocusIndex(index)}
                         onKeyDown={(event) => navigate(event, index)}
