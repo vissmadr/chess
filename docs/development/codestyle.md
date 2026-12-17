@@ -46,7 +46,7 @@ Default to self-explanatory code. Use comments for constraints, non-obvious deci
 
 - Use strict TypeScript and ESM. Use `import type` for type-only dependencies. Narrow values with checks and avoid `any` and unchecked casts.
 - Use named exports as a small public API. Keep implementation details private and create folders when a concept has grown beyond one file.
-- Keep chess data and rules independent of Solid, the DOM, and Stockfish. UI and engine adapters consume the rules API.
+- Keep chess data and rules independent of Solid, the DOM, and chess engines. UI and engine adapters consume the rules API.
 - Use camelCase for values and functions, PascalCase for types and components, and descriptive names. Give actions verb names such as `applyMove` and booleans question names such as `isInCheck`. Use standard chess terms such as FEN and UCI where appropriate.
 
 ## Solid and CSS

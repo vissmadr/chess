@@ -1,8 +1,8 @@
 .filters {
-  grid-column: 1 / -1;
-  width: min(40rem, 100%);
-  max-height: max(23rem, 100svh - 9rem);
-  margin: 0 auto;
+  align-self: start;
+  min-width: 0;
+  height: max(26rem, var(--size));
+  margin-top: 3.25rem;
   border: 1px solid var(--edge);
   border-radius: 1rem;
   background: #202427;
@@ -20,16 +20,13 @@
   color: #ffad95;
 }
 
-.filters p {
-  color: var(--muted);
-  font-size: .875rem;
-}
-
 .filters label {
   display: flex;
   align-items: center;
   gap: .4rem;
-  font-size: .9rem;
+  font-size: .85rem;
+  color: var(--muted);
+  margin-bottom: .75rem;
 }
 
 .filters input[type="checkbox"] {
@@ -43,7 +40,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: .8rem 1rem;
+  padding: .65rem 1rem;
 }
 
 .filters header {
@@ -60,27 +57,62 @@
 }
 
 .body {
+  flex: 1;
   min-height: 0;
-  padding: 1rem;
+  padding: .75rem 1rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .body span {
-  float: right;
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
 
-.body section {
-  margin-top: 1rem;
+.body strong, .body summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.body details {
+  border-top: 1px solid var(--edge);
+}
+
+.body summary {
+  cursor: pointer;
+  min-height: 2.4rem;
+  white-space: nowrap;
+  font-size: .875rem;
+}
+
+.body summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: .8rem;
+}
+
+.body summary::after {
+  content: "";
+  width: .4rem;
+  height: .4rem;
+  flex: none;
+  margin-right: .25rem;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.body details[open] summary::after {
+  transform: rotate(225deg);
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;
-  margin-top: .45rem;
+  padding-bottom: .75rem;
 }
 
 .tags button {
@@ -92,7 +124,7 @@
 
 .range {
   position: relative;
-  height: 2.75rem;
+  height: 2.25rem;
   margin-bottom: .35rem;
 }
 
@@ -142,4 +174,11 @@
   background: #42382b;
   color: var(--gold);
   border-color: #846641;
+}
+
+@media (max-width: 52rem) {
+  .filters {
+    margin: 0;
+    height: min(36rem, 80svh);
+  }
 }

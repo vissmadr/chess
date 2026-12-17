@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { readQuery, searchPuzzles } from "../server/puzzles.ts";
+import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
+import { puzzleLine } from "../src/ui/puzzle.ts";
+import { defaults } from "../src/puzzles.ts";
 
 function database(t) {
   const db = new DatabaseSync(":memory:");
@@ -58,4 +61,13 @@ test("invalid queries are rejected before reaching SQLite", () => {
   for (const params of ["min=1200&max=900", "min=x", "max=9999", "tag=fork OR pin", "popular=1", "cursor=x"]) {
     assert.equal(readQuery(new URLSearchParams(params)), null);
   }
+});
+
+test("starter puzzles fit the default range and have playable solutions", () => {
+  assert.deepEqual([defaults.min, defaults.max], [500, 1500]);
+  for (const puzzle of starterPuzzles) {
+    assert.ok(puzzle.rating >= defaults.min && puzzle.rating <= defaults.max);
+    assert.ok(puzzleLine(puzzle).length >= 2);
+  }
+  assert.ok(readQuery(new URLSearchParams("min=300&max=3400")));
 });

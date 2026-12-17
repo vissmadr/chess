@@ -1,77 +1,136 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { Script } from "node:vm";
 
-import { chooseReply, createSearchRequest } from "../src/engines/builtin/search.ts";
+import { startLozza } from "../src/engines/lozza.ts";
+import { createComputerOptions } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
-import { startUci } from "../src/engines/uci.ts";
 import { startingFen } from "../src/rules/fen.ts";
 import { applyMove, createGame, drawClaim, toFen } from "../src/rules/index.ts";
 import { play, uci } from "./fixtures.mjs";
 
-const easy = { depth: 3, milliseconds: 250, quiescenceDepth: 3, variation: 0 };
-const beginner = { depth: 1, milliseconds: 100, quiescenceDepth: 0, variation: 75 };
+const easy = { depth: 2, milliseconds: 150, variation: { chance: 0.35, lines: 6 } };
 
-test("each built-in difficulty finds mate in one and leaves the input game intact", () => {
-  const game = play(createGame(), "f2f3", "e7e5", "g2g4");
-  for (const limits of [beginner, easy]) {
-    const reply = chooseReply({ game, limits });
-    assert.equal(uci(reply.move), "d8h4");
-    assert.equal(applyMove(game, reply.move).result, "Checkmate");
-  }
-  assert.equal(game.result, null);
-});
-
-test("the built-in engine can claim a draw in a lost position", () => {
-  const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 100 51");
-  assert.deepEqual(chooseReply({ game, limits: easy }), { claim: true });
-});
-
-test("the built-in engine avoids giving the opponent an intended fifty-move claim", () => {
-  const game = createGame("7k/8/8/2Q5/8/8/2P5/2K5 w - - 98 50");
-  assert.ok(drawClaim(play(game, "c5g1")).intended);
-  const reply = chooseReply({ game, limits: easy });
-  assert.ok(reply.move);
-  const next = applyMove(game, reply.move);
-  assert.ok(next);
-  assert.equal(next.position.halfmoves, 0);
-});
-
-test("the built-in engine converts queen and rook endgames against a lone king", () => {
-  for (const piece of ["Q", "R"]) {
-    let game = createGame(`8/8/8/3k4/8/3K4/8/${piece}7 w - - 0 1`);
-    for (let ply = 0; ply < 60 && !game.result; ply++) {
-      const { move } = chooseReply({ game, limits: easy });
-      assert.ok(move);
-      game = applyMove(game, move);
-      assert.ok(game);
-    }
-    assert.equal(game.result, "Checkmate", `Endgame with ${piece}`);
-    assert.equal(game.position.turn, "black");
-  }
-});
-
-test("built-in worker requests preserve relevant repetition history", () => {
-  const cycle = ["g8f6", "g1f3", "f6g8", "f3g1"];
-  const game = play(createGame(), "e2e4", ...cycle, ...cycle.slice(0, 3));
-  const request = structuredClone(createSearchRequest(game, easy));
-  let first = request.game;
-  while (first.previous) first = first.previous;
-  assert.equal(uci(first.lastMove), "e2e4");
-  let originalStart = game;
-  while (originalStart.previous) originalStart = originalStart.previous;
-  assert.equal(toFen(originalStart.position), startingFen);
-  assert.deepEqual(drawClaim(request.game), drawClaim(game));
-  const next = applyMove(request.game, drawClaim(request.game).intended);
-  assert.equal(next.claim, "Threefold repetition");
-});
-
-function uciSession(game, options = { "Skill Level": 8 }) {
+function uciSession(game, difficulty = { milliseconds: 500 }, random = Math.random) {
   const commands = [];
-  const read = startUci(game, { options, milliseconds: 500 }, command => commands.push(command));
+  const read = startLozza(game, difficulty, command => commands.push(command), random);
   return { commands, read };
 }
 
-test("Stockfish waits for readiness and accepts only legal UCI promotions", () => {
+test("all six difficulties share Lozza and default to Normal", () => {
+  const { presets, defaultPreset } = createComputerOptions("/chess/");
+  assert.deepEqual(presets.map(preset => preset.id), ["beginner", "easy", "normal", "hard", "expert", "master"]);
+  assert.equal(defaultPreset, presets[2]);
+  for (const preset of presets) {
+    assert.equal(preset.credit.name, "Lozza 12");
+    assert.equal(preset.credit.licenseUrl, "/chess/lozza/LICENCE.txt");
+  }
+});
+
+const lozza = new Script(readFileSync("public/lozza/lozza12_256.js", "utf8"));
+
+function search(game, difficulty) {
+  const { commands, read } = uciSession(game, difficulty, () => 0);
+  read("uciok");
+  read("readyok");
+  let reply;
+  lozza.runInNewContext({
+    lozzaShell: { argv: commands },
+    console: { log(line) { reply = read(line) ?? reply; } },
+    performance, atob, setImmediate,
+  });
+  assert.ok(reply);
+  return reply;
+}
+
+test("the bundled engine keeps mate in one even on a variation turn", () => {
+  const game = play(createGame(), "f2f3", "e7e5", "g2g4");
+  const reply = search(game, easy);
+  assert.equal(uci(reply.move), "d8h4");
+  assert.equal(applyMove(game, reply.move).result, "Checkmate");
+  assert.equal(game.result, null);
+});
+
+test("Lozza avoids giving the opponent an intended fifty-move claim when a winning pawn move is available", () => {
+  const game = createGame("7k/8/8/2Q5/8/8/2P5/2K5 w - - 98 50");
+  assert.ok(drawClaim(play(game, "c5g1")).intended);
+  const reply = search(game, easy);
+  assert.equal(applyMove(game, reply.move).position.halfmoves, 0);
+});
+
+test("mate in one takes precedence when Lozza scores a quiet move as a draw", () => {
+  const game = createGame("2K5/k7/8/8/8/8/8/7Q w - - 99 51");
+  assert.ok(drawClaim(game).intended);
+  const { read } = uciSession(game);
+  read("uciok");
+  read("readyok");
+  read("info depth 1 score cp 0 pv h1e4");
+  const reply = read("bestmove h1e4");
+  assert.equal(uci(reply.move), "h1b7");
+  assert.equal(applyMove(game, reply.move).result, "Checkmate");
+});
+
+test("variation selects the requested rank from the latest report", () => {
+  const rolls = [0.1, 0.25];
+  const { commands, read } = uciSession(createGame(), easy, () => rolls.shift());
+  read("uciok");
+  read("readyok");
+  assert.ok(commands.includes("setoption name MultiPV value 3"));
+  assert.equal(commands.at(-1), "go movetime 150 depth 2");
+  read("info depth 1 multipv 3 score cp 20 pv c2c4");
+  read("info depth 2 multipv 1 score cp 34 pv d2d4 g8f6");
+  read("info depth 2 multipv 2 score cp 33 pv e2e4 g8f6");
+  read("info depth 2 multipv 3 score cp 32 pv g1f3 g8f6");
+  assert.equal(uci(read("bestmove d2d4").move), "g1f3");
+});
+
+test("an incomplete report or a forced loss cannot replace the best move", () => {
+  for (const hasSecondLine of [false, true]) {
+    const { read } = uciSession(createGame(), easy, () => 0);
+    read("uciok");
+    read("readyok");
+    read("info depth 1 multipv 2 score cp 20 pv c2c4");
+    read("info depth 2 multipv 1 score cp 34 pv d2d4");
+    if (hasSecondLine) read("info depth 2 multipv 2 score mate -1 pv f2f3");
+    assert.equal(uci(read("bestmove d2d4").move), "d2d4");
+  }
+});
+
+test("a partial MultiPV iteration cannot reuse duplicate or out-of-order lines", () => {
+  for (const [second, third] of [["33 pv e2e4", "32 pv e2e4"], ["35 pv e2e4", "36 pv g1f3"]]) {
+    const rolls = [0.1, 0.25];
+    const { read } = uciSession(createGame(), easy, () => rolls.shift());
+    read("uciok");
+    read("readyok");
+    read("info depth 2 multipv 1 score cp 34 pv d2d4");
+    read("info depth 2 multipv 2 score cp " + second);
+    read("info depth 2 multipv 3 score cp " + third);
+    assert.equal(uci(read("bestmove d2d4").move), "d2d4");
+  }
+});
+
+test("variation stays off when the roll misses or the reply is forced", () => {
+  const forced = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 100 51");
+  assert.equal(forced.moves.length, 1);
+  for (const game of [createGame(), forced]) {
+    const { commands, read } = uciSession(game, easy, () => game === forced ? 0 : 0.9);
+    read("uciok");
+    assert.deepEqual(commands, ["uci", "setoption name Hash value 4", "isready"]);
+  }
+});
+
+test("both the best move and the selected variation must be legal", () => {
+  const { read } = uciSession(createGame(), easy, () => 0);
+  read("uciok");
+  read("readyok");
+  read("info depth 1 multipv 1 score cp 40 pv e2e4");
+  read("info depth 1 multipv 2 score cp 20 pv e2e5");
+  assert.throws(() => read("bestmove e2e4"), /Illegal UCI move: e2e5/);
+  assert.throws(() => read("bestmove e2e6"), /Illegal UCI move: e2e6/);
+});
+
+test("Lozza waits for readiness and accepts only legal UCI promotions", () => {
   const game = createGame("7k/P7/8/8/8/8/8/4K3 w - - 0 1");
   const { commands, read } = uciSession(game);
   read("readyok");
@@ -79,7 +138,7 @@ test("Stockfish waits for readiness and accepts only legal UCI promotions", () =
   assert.deepEqual(commands, ["uci"]);
   read("uciok");
   read("uciok");
-  assert.deepEqual(commands, ["uci", "setoption name Skill Level value 8", "isready"]);
+  assert.deepEqual(commands, ["uci", "setoption name Hash value 4", "isready"]);
   read("readyok");
   assert.deepEqual(commands.slice(-2), ["position fen " + toFen(game.position), "go movetime 500"]);
   assert.throws(() => read("bestmove a7a8"), /Illegal UCI move/);
@@ -88,7 +147,7 @@ test("Stockfish waits for readiness and accepts only legal UCI promotions", () =
 
 test("Lozza receives its own options and reports scores without a multipv field", () => {
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 100 51");
-  const { commands, read } = uciSession(game, { Hash: 4 });
+  const { commands, read } = uciSession(game);
   read("uciok ");
   assert.deepEqual(commands, ["uci", "setoption name Hash value 4", "isready"]);
   read("readyok ");
@@ -134,7 +193,7 @@ test("UCI engines consider the primary score when deciding whether to claim a dr
 test("Lozza aspiration bounds update the score used for draw claims", () => {
   const game = createGame("7k/8/8/8/8/8/8/R3K3 w - - 99 1");
   for (const [exact, bound, canClaim] of [[-5, "lowerbound 5", false], [5, "upperbound -5", true]]) {
-    const { read } = uciSession(game, { Hash: 4 });
+    const { read } = uciSession(game);
     read("uciok");
     read("readyok");
     read("info depth 5 score cp " + exact);
@@ -158,7 +217,7 @@ function fakeWorker() {
 test("a worker terminates on success, malformed replies, or cancellation", async () => {
   const game = createGame();
   const controller = new AbortController();
-  const start = send => startUci(game, { options: { "Skill Level": 0 }, milliseconds: 300 }, send);
+  const start = send => startLozza(game, easy, send, () => 0.9);
 
   const worker = fakeWorker();
   const complete = searchWorker(() => worker, controller.signal, start);

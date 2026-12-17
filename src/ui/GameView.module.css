@@ -85,6 +85,10 @@
   margin-top: 3.25rem;
 }
 
+.panel[hidden], .panel strong:empty {
+  display: none;
+}
+
 .panel h2 {
   margin: 0;
   font-size: 1.1rem;
@@ -171,12 +175,6 @@
 .moves button[aria-current="true"] {
   color: var(--gold);
   background: #433829;
-}
-
-.moves p {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 2rem 0;
 }
 
 .palette, .rights {

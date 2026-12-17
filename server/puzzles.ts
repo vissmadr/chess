@@ -1,18 +1,18 @@
 import { DatabaseSync } from "node:sqlite";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { batchSize, defaults, groups } from "../src/puzzles.ts";
+import { batchSize, ratingLimits, groups } from "../src/puzzles.ts";
 
 const tags = new Set(groups.flatMap(group => group.tags));
 
 type Query = { min: number; max: number; match: string; cursor: string | null };
 
 export function readQuery(params: URLSearchParams): Query | null {
-  const min = Number(params.get("min") ?? defaults.min);
-  const max = Number(params.get("max") ?? defaults.max);
+  const min = Number(params.get("min") ?? ratingLimits.min);
+  const max = Number(params.get("max") ?? ratingLimits.max);
   const popular = params.get("popular") ?? "true";
   const selected = params.getAll("tag");
   const cursor = params.get("cursor");
-  if (!Number.isInteger(min) || !Number.isInteger(max) || min < defaults.min || max > defaults.max || min > max) return null;
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min < ratingLimits.min || max > ratingLimits.max || min > max) return null;
   if (popular !== "true" && popular !== "false") return null;
   if (selected.some(tag => !tags.has(tag))) return null;
   if (cursor !== null && !/^[1-9]\d{0,8}\.[1-9]\d{0,8}$/.test(cursor)) return null;
@@ -24,7 +24,7 @@ export function readQuery(params: URLSearchParams): Query | null {
     if (matches.length) terms.push("(" + matches.join(" OR ") + ")");
   }
   // Use rating bands to narrow the index scan. SQL checks the exact bounds.
-  if (!terms.length || min > defaults.min || max < defaults.max) {
+  if (!terms.length || min > ratingLimits.min || max < ratingLimits.max) {
     const bands = [];
     for (let band = Math.floor(min / 100); band <= Math.floor(max / 100); band++) bands.push("r" + band);
     terms.push("(" + bands.join(" OR ") + ")");

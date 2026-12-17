@@ -1,6 +1,6 @@
 # Chess Project Plan
 
-Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules and beginner opponent are implemented here. Stockfish and Lozza run in local workers.
+Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules are implemented here. Lozza 12 runs in a local worker.
 
 ## Boundaries
 
@@ -20,7 +20,7 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 ### Presentation
 
-`src/ui/GameView.tsx` owns mode selection, player choices and a line of game snapshots with a cursor. `History.tsx` displays the moves after the initial snapshot and lets users revisit any of them. A new move replaces the continuation. A draw claim replaces the current snapshot without adding a move. It renders the labels and credits supplied by the preset configuration. A future host page can mount the same view with its own presets.
+`src/ui/GameView.tsx` owns mode selection, player choices and a line of game snapshots with a cursor. `History.tsx` displays the moves after the initial snapshot and lets users revisit any of them. A new move replaces the continuation. A draw claim replaces the current snapshot without adding a move. Player strips always show White and Black. A dot marks the active side. The difficulty selector shows preset names with the engine credit below. A future host page can mount the same view with its own presets.
 
 `src/ui/Board.tsx` owns selection, promotion, pointer capture, keyboard navigation and a grid of labeled buttons. Click, tap, drag and keyboard actions all use the current legal moves. The board animates accepted moves from either player, including the rook during castling. It clears pending input when the game or orientation changes.
 
@@ -32,13 +32,22 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 `src/engines/types.ts` defines the search contract. An engine receives an immutable game snapshot and an `AbortSignal`. It returns a move or a draw claim. To swap engines, implement `EngineSearch` in a separate adapter and bind it to a preset in `src/engines/presets.ts`. Keep engine settings, worker details and credits with the engine or preset that uses them.
 
-`src/engines/builtin/` uses iterative deepening, negamax with alpha-beta pruning, capture ordering and material and positional evaluation. It considers draw claims for both sides, including claims based on an intended move. In endgames against a lone king, the evaluation favors driving that king to the edge and bringing the other king closer. Beginner adds variation and searches one ply with a 100 ms budget. Easy searches up to three plies with tactical extensions and a 250 ms budget. The worker receives history since the last pawn move or capture.
+`src/engines/presets.ts` defines six difficulty levels for the same Lozza 12 worker. Normal is the default. Each search stops at the depth limit or time budget, whichever comes first.
 
-`src/engines/uci.ts` provides the search implementation for UCI workers. Each adapter supplies a worker factory, engine options and a time budget. The shared code waits for readiness and sends FEN with reversible history. The engine FEN uses a normalized fullmove number and includes an en passant target only when the capture is legal. The shared code matches the reply against legal moves and takes an available draw claim when the primary score or upper bound establishes a draw or worse.
+| Level | Depth in plies | Budget per move | Chance of requesting another move | Candidate ranks |
+| --- | ---: | ---: | ---: | --- |
+| Beginner | 1 | 100 ms | 70% | 2–12 |
+| Easy | 2 | 150 ms | 35% | 2–6 |
+| Normal | 4 | 200 ms | 15% | 2–3 |
+| Hard | 7 | 300 ms | 0% | — |
+| Expert | — | 500 ms | 0% | — |
+| Master | — | 2000 ms | 0% | — |
 
-`src/engines/stockfish.ts` loads single-threaded Stockfish 19 Lite from `public/stockfish/`. The classic worker loader forwards asynchronous WASM startup errors to the app. Normal, Hard, Expert and Master use skill levels 0, 8, 16 and 20 with 300, 500, 1000 and 2000 ms per move.
+`src/engines/lozza.ts` starts the worker from `public/lozza/`, requests a 4 MB hash table and waits for UCI readiness. It sends a FEN with reversible history, a normalized fullmove number and only a legally capturable en passant target. The app keeps the original counters.
 
-`src/engines/lozza.ts` loads the Lozza 12 JavaScript worker with the 256-wide network from `public/lozza/`. The preset requests a 4 MB hash table and 500 ms per move. Lozza ignores FEN move counters during search. The app uses the original counters for draw claims and automatic draws.
+For variation the adapter picks a rank uniformly within the available range before searching. It asks for just enough MultiPV lines to include that rank. It uses the best move if the chosen line is missing, repeats a higher-ranked move or scores better than a higher-ranked line. It also keeps the best move if it forces mate or the alternative has a mate score. The adapter checks both the best move and any selected alternative against the legal moves.
+
+Lozza ignores FEN move counters. From 98 halfmoves onward, if a pawn move or capture is legal, the adapter examines up to 12 lines for a positively scored move that resets the clock. This takes priority over variation and preserves mate in one. From 99 halfmoves onward the adapter checks for immediate mate with the app's rules because Lozza can score it as a draw. Otherwise the adapter takes an available draw claim when the primary score or upper bound establishes a draw or worse.
 
 `src/engines/search-worker.ts` manages a worker per computer turn. It terminates the worker after a reply, failure, cancellation or 30-second timeout. The view cancels searches when the game, players or preset changes, when reviewing earlier positions or when leaving Play. The rules API validates moves and claims before the view accepts them. If a search fails, both players can continue locally.
 
@@ -46,7 +55,7 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 `Editor.tsx` keeps a separate draft, allowing incomplete positions on the shared board. FEN imports and play actions go through `createGame`.
 
-`PuzzleFilters.tsx` keeps edits local until Apply. `src/puzzles.ts` defines the shared filters, groups and response shape. `Practice.tsx` owns the current line, furthest revealed step, applied filters and queue. It requests another page with 10 puzzles left. A successful new search replaces the queue and cancels outstanding downloads. Empty results and failed searches leave the previous session intact.
+Practice starts with six bundled Lichess CC0 puzzles in `starter-puzzles.ts` without a network request. `PuzzleFilters.tsx` opens in place of the controls, keeping the board visible and pausing play. Edits stay local until Apply. The initial and reset rating range is 500–1500 within the supported 300–3400 range. `src/puzzles.ts` defines the shared filters, groups and response shape. `Practice.tsx` owns the current line, furthest revealed step, applied filters and queue. It requests another page with 10 puzzles left. A successful new search replaces the queue and cancels outstanding downloads. Empty results and failed searches leave the previous session intact.
 
 `puzzle.ts` validates the response and replays each selected UCI line with the public rules API. The first snapshot includes the setup move. The remaining moves alternate between the solver and timed replies. Leaving practice, opening filters or reviewing a move cancels a pending reply.
 

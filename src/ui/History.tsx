@@ -29,7 +29,7 @@ export function History(props: {
     <section class={styles.history} aria-label="Move history">
       <h2><Icon name="moves" /> Moves <small>{props.cursor} / {last()}</small></h2>
       <div class={styles.moves} ref={list}>
-        <For each={props.line.slice(1)} fallback={<p>Play a move to start the record.</p>}>
+        <For each={props.line.slice(1)}>
           {(game, index) => {
             const previous = game.previous;
             if (!previous) throw new Error("Missing move history.");

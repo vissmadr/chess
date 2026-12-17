@@ -42,7 +42,8 @@ export function tagLabel(tag: string) {
 }
 
 export type Filters = { min: number; max: number; tags: string[]; popular: boolean };
-export const defaults: Filters = { min: 300, max: 3400, tags: [], popular: true };
+export const ratingLimits = { min: 300, max: 3400 };
+export const defaults: Filters = { min: 500, max: 1500, tags: [], popular: true };
 export const batchSize = 100;
 export type Puzzle = { id: string; rating: number; fen: string; moves: string };
 export type PuzzlePage = { puzzles: Puzzle[]; cursor: string | null };

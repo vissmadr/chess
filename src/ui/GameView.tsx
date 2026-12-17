@@ -15,9 +15,8 @@ function status(game: Game, thinking: boolean) {
   const { turn } = game.position;
   if (game.result === "Checkmate") return `Checkmate · ${turn === "white" ? "Black" : "White"} wins`;
   if (game.result) return "Draw · " + game.result;
-  const player = turn === "white" ? "White" : "Black";
-  const action = thinking ? " is thinking…" : " to move";
-  return player + action + (game.checkedKing === null ? "" : " · Check");
+  if (game.checkedKing !== null) return "Check";
+  return thinking ? "Thinking…" : "";
 }
 
 type Mode = "play" | "editor" | "puzzle";
@@ -100,8 +99,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   function navigate(next: Mode) {
     if (next === mode()) return;
     if (next === "editor") setEditorSource(game());
+    if (next === "puzzle") practice.open();
     setMode(next);
-    if (next === "puzzle") setFlipped(practice.side() === "black");
     if (next === "play" && computer()) setFlipped(computer() === "white");
   }
 
@@ -126,7 +125,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       if (signal.aborted || game() !== current) return;
       console.error("Chess computer failed.", error);
       setComputer(null);
-      setEngineError("Computer unavailable. Continue solo or choose another opponent.");
+      setEngineError("Computer unavailable. Continue solo or try Vs AI again.");
     }
   }
 
@@ -137,19 +136,12 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     void playComputerTurn(game(), preset().search, controller.signal);
   });
 
-  function player(color: Color) {
-    const name = color === "white" ? "White" : "Black";
-    if (practicing()) return practice.side() === color ? "You" : "Opponent";
-    if (!computer()) return name;
-    return computer() === color ? "AI · " + preset().label : "You";
-  }
-
   function playerStrip(color: Color) {
     return (
       <div class={styles.strip}>
         <PieceIcon piece={color === "white" ? "K" : "k"} />
-        <strong>{player(color)}</strong>
-        <Show when={!game().result && game().position.turn === color}><span class={styles.dot} /></Show>
+        <strong>{color === "white" ? "White" : "Black"}</strong>
+        <Show when={!game().result && game().position.turn === color}><span class={styles.dot} role="img" aria-label="To move" /></Show>
         <Show when={bottom() !== color} fallback={<span role="status">{status(game(), searching())}</span>}>
           <button onClick={flip}><Icon name="flip" /> Flip board</button>
         </Show>
@@ -169,19 +161,19 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           )}</For>
         </nav>
       </header>
-      <Show when={filtering()}><practice.Setup /></Show>
       <Show when={mode() === "editor"}>
         <Editor config={props.config} game={editorSource() ?? game()} flipped={flipped()} flip={flip}
           start={(position, ai) => start([position], ai)} />
       </Show>
-      <Show when={mode() !== "editor" && !filtering()}>
+      <Show when={mode() !== "editor"}>
         <div>
           {playerStrip(flipped() ? "white" : "black")}
           <Board config={props.config} game={game()} flipped={flipped()} onMove={play}
-            disabled={searching() || !!game().result || (practicing() && practice.disabled())} />
+            disabled={filtering() || searching() || !!game().result || (practicing() && practice.disabled())} />
           {playerStrip(bottom())}
         </div>
-        <section class={styles.panel} aria-label="Game controls">
+        <Show when={filtering()}><practice.Setup /></Show>
+        <section hidden={filtering()} class={styles.panel} aria-label="Game controls">
           <Show when={!practicing()} fallback={<practice.Controls start={start} />}>
             <h2>Play</h2>
             <div class={styles.row}>
@@ -190,14 +182,14 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
                 <Icon name="ai" /> Vs AI
               </button>
             </div>
-            <Show when={computer()} fallback={<p>Play both sides or pass the board.</p>}>
+            <Show when={computer()}>
               <label class={styles.field}>Play as
                 <select value={computer() === "white" ? "black" : "white"}
                   onChange={event => chooseOpponent(event.currentTarget.value === "white" ? "black" : "white")}>
                   <option value="white">White</option><option value="black">Black</option>
                 </select>
               </label>
-              <label class={styles.field}>Opponent
+              <label class={styles.field}>Difficulty
                 <select value={preset().id} onChange={event => {
                   const next = props.computerOptions.presets.find(option => option.id === event.currentTarget.value);
                   if (next) setPreset(next);

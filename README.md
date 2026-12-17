@@ -4,13 +4,11 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 ## Playing
 
-In **Play**, choose **Solo** to control both sides or **Vs AI** to play against a computer. The AI initially takes the side at the top. Use **Play as** to switch sides and **Opponent** to select a level. The engine moves immediately on its turn. Switching players or opponents keeps the current game. **Flip board** changes the view without switching players.
+In **Play**, choose **Solo** to control both sides or **Vs AI** to play against a computer. The AI initially takes the side at the top. Use **Play as** to switch sides and **Difficulty** to select a level. The engine moves immediately on its turn. Switching sides or difficulty keeps the current game. **Flip board** changes the view without switching players.
 
-The browser loads the selected engine on its first turn. Beginner and Easy use the built-in TypeScript opponent. Normal (default), Hard, Expert and Master use Stockfish 19 Lite. **Lozza 12** is a strong, compact alternative with a 500 ms search budget per move. These settings have no calibrated ratings.
+All six levels use **Lozza 12**, loaded on the first computer turn. Beginner, Easy and Normal sometimes choose a lower-ranked move. Hard, Expert and Master play without random variation. Normal is the default. The levels have no calibrated ratings. For endgame practice, Expert and Master are more reliable at finishing a win against a lone king.
 
-Lozza runs from a single 679 KB JavaScript file with the 256-wide network embedded. The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt).
-
-The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
+The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt). The 679 KB worker embeds the 256-wide network and uses WebAssembly SIMD.
 
 Click or tap a movable piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Click or tap another movable friendly piece to switch selection. Clicking or tapping the selected piece again or any other square without a legal move clears the selection. Dropping anywhere other than a legal destination cancels the drag.
 
@@ -54,7 +52,7 @@ npm run dev
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The browser code uses `src/ui/`, `src/rules/`, and `src/engines/`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Change an engine in the presets through the shared search contract.
+The browser code uses `src/ui/`, `src/rules/`, and `src/engines/`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

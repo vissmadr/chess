@@ -4,14 +4,15 @@ import type { Game, Move } from "../rules/index.ts";
 import { History } from "./History";
 import { fetchPuzzles, puzzleLine } from "./puzzle";
 import { PuzzleFilters } from "./PuzzleFilters";
+import { starterPuzzles } from "./starter-puzzles";
 import { defaults } from "../puzzles.ts";
 import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import styles from "./GameView.module.css";
 
 export function createPractice(active: () => boolean, orient: (flipped: boolean) => void) {
-  const [filtering, setFiltering] = createSignal(true);
+  const [filtering, setFiltering] = createSignal(false);
   const [filters, setFilters] = createSignal(defaults);
-  const [remaining, setRemaining] = createSignal<Puzzle[]>([]);
+  const [remaining, setRemaining] = createSignal<Puzzle[]>(starterPuzzles.slice(1));
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   let cursor: string | null = null;
@@ -30,11 +31,9 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
   const replying = () => !solved() && step() % 2 === 1;
   const reviewing = () => step() < progress().reached;
 
-  function message() {
-    if (feedback()) return feedback();
-    if (solved()) return "Puzzle complete";
-    if (replying()) return reviewing() ? "Reviewing the reply" : "Correct!";
-    return "Find the best move for " + side() + ".";
+  function open() {
+    if (!game()) choose(starterPuzzles[0]);
+    else orient(side() === "black");
   }
 
   function goToStep(step: number) {
@@ -51,7 +50,7 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
   function play(move: Move) {
     const expected = solution();
     if (!expected || uci(move) !== uci(expected)) {
-      setFeedback("Try another move.");
+      setFeedback("Try again");
       return false;
     }
     advance();
@@ -126,7 +125,7 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
   }
 
   function Setup() {
-    return <PuzzleFilters filters={filters()} apply={apply} cancel={game() ? () => setFiltering(false) : null} />;
+    return <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />;
   }
 
   function Controls(props: { start: (games: Game[], ai: boolean) => void }) {
@@ -144,7 +143,7 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
       <>
         <h2>Puzzles <small>Rating {rating()}</small></h2>
         <button onClick={() => setFiltering(true)}>Filters · {filters().min} – {filters().max}</button>
-        <strong role="status">{message()}</strong>
+        <strong role="status">{feedback() || (solved() ? "Solved" : "")}</strong>
         <div class={styles.row}>
           <button onClick={retry}>Retry</button>
           <button disabled={solved() || replying()} onClick={hint}>Hint</button>
@@ -157,10 +156,9 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
           <button onClick={loadMore}>Try again</button>
         </Show>
         <Show when={!remaining().length && !loading() && !failed()}>
-          <p>Last matching puzzle. Apply filters to start a new set.</p>
+          <p>Last puzzle</p>
         </Show>
         <History line={line().slice(0, progress().reached + 1)} cursor={step()} go={goToStep} />
-        <h2>Continue from here</h2>
         <div class={styles.row}>
           <button onClick={() => continuePlay(false)}>Play solo</button>
           <button onClick={() => continuePlay(true)}>Play vs AI</button>
@@ -169,5 +167,5 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
     );
   }
 
-  return { game, side, play, disabled: () => replying() || solved(), filtering, Setup, Controls };
+  return { game, open, play, disabled: () => replying() || solved(), filtering, Setup, Controls };
 }
