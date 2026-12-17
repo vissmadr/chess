@@ -13,6 +13,8 @@
     "darkSquareColor": "#707c83",
     "lightSquareLabelColor": "#48565d",
     "darkSquareLabelColor": "#f4f6f6",
+    "lastMoveColor": "#f8d86a60",
+    "checkColor": "#ef4949aa",
     "sourceHighlightColor": "#3898cc73",
     "moveHintColor": "#20262942",
     "moveDotRadiusPercent": 16,

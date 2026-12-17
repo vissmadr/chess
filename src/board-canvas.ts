@@ -1,4 +1,4 @@
-import { boardSize, files } from "./board-position";
+import { boardSize, files, pieceAt } from "./board-position";
 import type { BoardSquares, Piece } from "./board-position";
 import type { BoardConfig } from "./board-config";
 import { drawPiece } from "./piece-art";
@@ -13,10 +13,13 @@ type MovingPiece = { piece: Piece; position: BoardPoint; hiddenSquare: number };
 
 type BoardDrawing = {
   selected: number | null;
-  moveHints: ReadonlySet<number> | null;
+  flipped: boolean;
+  lastMove: { from: number; to: number } | null;
+  checkedKing: number | null;
+  moveHints: ReadonlyMap<number, boolean> | null;
   hintOpacity: number;
   dropTarget: number | null;
-  movingPiece: MovingPiece | null;
+  movingPieces: MovingPiece[];
 };
 
 export function createDrawLoop(drawFrame: (time: number) => boolean) {
@@ -51,6 +54,10 @@ export function squareAt({ x, y }: BoardPoint) {
   return null;
 }
 
+export function orient(index: number, flipped: boolean) {
+  return flipped ? boardSize ** 2 - 1 - index : index;
+}
+
 export function squareCenter(index: number): BoardPoint {
   return { x: index % boardSize + 0.5, y: Math.floor(index / boardSize) + 0.5 };
 }
@@ -71,24 +78,34 @@ export function drawBoard(
   const captureRingRadius = squareMiddle - captureRingWidth / 2;
   const dropOutlineWidth = squareSize * appearance.dropOutlineWidthPercent / 100;
   context.font = "bold 14px system-ui";
-  for (const [row, rank] of squares.entries()) {
-    for (const [column, piece] of rank.entries()) {
-      const index = row * boardSize + column;
+  for (let row = 0; row < boardSize; row++) {
+    for (let column = 0; column < boardSize; column++) {
+      const index = orient(row * boardSize + column, drawing.flipped);
+      const piece = pieceAt(squares, index);
       const light = (row + column) % 2 === 0;
       context.setTransform(scale, 0, 0, scale, column * step, row * step);
       context.fillStyle = light ? appearance.lightSquareColor : appearance.darkSquareColor;
       context.fillRect(0, 0, squareSize, squareSize);
 
+      if (index === drawing.lastMove?.from || index === drawing.lastMove?.to) {
+        context.fillStyle = appearance.lastMoveColor;
+        context.fillRect(0, 0, squareSize, squareSize);
+      }
+      if (index === drawing.checkedKing) {
+        context.fillStyle = appearance.checkColor;
+        context.fillRect(0, 0, squareSize, squareSize);
+      }
       if (index === drawing.selected) {
         context.fillStyle = appearance.sourceHighlightColor;
         context.fillRect(0, 0, squareSize, squareSize);
       }
 
       if (drawing.hintOpacity > 0 && drawing.moveHints?.has(index)) {
+        const capture = drawing.moveHints.get(index);
         context.globalAlpha = drawing.hintOpacity;
         context.beginPath();
-        context.arc(squareMiddle, squareMiddle, piece ? captureRingRadius : moveDotRadius, 0, 2 * Math.PI);
-        if (piece) {
+        context.arc(squareMiddle, squareMiddle, capture ? captureRingRadius : moveDotRadius, 0, 2 * Math.PI);
+        if (capture) {
           context.strokeStyle = appearance.moveHintColor;
           context.lineWidth = captureRingWidth;
           context.stroke();
@@ -108,14 +125,13 @@ export function drawBoard(
       }
 
       context.fillStyle = light ? appearance.lightSquareLabelColor : appearance.darkSquareLabelColor;
-      if (column === 0) context.fillText(String(boardSize - row), 4, 15);
-      if (row === boardSize - 1) context.fillText(files.charAt(column), 87, 95);
-      if (piece && index !== drawing.movingPiece?.hiddenSquare) drawPiece(context, piece);
+      if (column === 0) context.fillText(String(drawing.flipped ? row + 1 : boardSize - row), 4, 15);
+      if (row === boardSize - 1) context.fillText(files.charAt(index % boardSize), 87, 95);
+      if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece);
     }
   }
 
-  const moving = drawing.movingPiece;
-  if (moving) {
+  for (const moving of drawing.movingPieces) {
     context.setTransform(scale, 0, 0, scale, (moving.position.x - 0.5) * step, (moving.position.y - 0.5) * step);
     drawPiece(context, moving.piece);
   }

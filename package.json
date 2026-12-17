@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
+    "test": "tsc -p tests && node .test-build/tests/chess.test.mjs",
     "build": "npm run check && vite build"
   },
   "dependencies": {

@@ -40,12 +40,13 @@
   cursor: default;
 }
 
-.board button[data-occupied="true"] {
+.board button[data-destination="true"] {
   cursor: pointer;
   touch-action: none;
 }
 
 .board button[data-drag-source="true"] {
+  touch-action: none;
   cursor: grab;
 }
 
@@ -55,6 +56,14 @@
 }
 
 .board button:focus-visible {
-  outline: 3px solid #1854ad;
-  outline-offset: -3px;
+  outline: 2px solid #f4f6f6;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px #17201d;
+}
+
+.promotion[open] {
+  display: grid;
+  gap: .6rem;
+  min-width: 12rem;
+  text-align: center;
 }

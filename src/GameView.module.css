@@ -1,0 +1,129 @@
+.game {
+  --board: min(48rem, max(22rem, 100svh - 9rem));
+  width: min(calc(var(--board) + 16rem), 100% - 2rem);
+  margin: 2rem auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14rem;
+  gap: 1.25rem 2rem;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 1rem;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1;
+}
+
+.status {
+  color: #e6ebe7;
+  text-align: right;
+}
+
+.turn {
+  display: inline-block;
+  border-radius: 50%;
+  border: 1px solid #86918d;
+  background: #f0f3f1;
+  width: .75rem;
+  height: .75rem;
+  margin-right: .55rem;
+  vertical-align: -.1rem;
+}
+
+.turn[hidden] { display: none; }
+.turn[data-color="black"] { background: #121513; }
+
+.controls, .position form {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.controls label, .position label {
+  display: grid;
+  gap: .35rem;
+}
+
+.actions {
+  display: flex;
+  gap: .6rem;
+}
+
+.actions button {
+  flex: 1 auto;
+}
+
+.primary {
+  background: #edbe80;
+  border-color: #edbe80;
+  color: #17201d;
+  font-weight: bold;
+}
+
+.primary:hover { background: #ffd297; }
+
+.record {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #38433f;
+  padding-top: 1rem;
+}
+
+.record h2 {
+  margin: 0 0 .4rem;
+  font: inherit;
+}
+
+.moves {
+  max-height: min(14rem, 28svh);
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  line-height: 2;
+  color: #c4cfcb;
+}
+
+.moves span:last-child {
+  color: #fff;
+  font-weight: bold;
+}
+
+.position {
+  width: min(44rem, 100% - 4rem);
+}
+
+@media (max-width: 48rem), (max-height: 35rem) {
+  .game {
+    width: min(var(--board), 100% - 1.5rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 1rem auto;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+  }
+
+  .controls > :not(label), .controls label:only-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .moves { max-height: 6rem; }
+}

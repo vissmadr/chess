@@ -2,16 +2,40 @@ body {
   margin: 0;
   background: #17201d;
   color: #edbe80;
+  color-scheme: dark;
   font: .875rem/1.5 ui-monospace, monospace;
 }
 
-main {
-  width: min(48rem, calc(100% - 2rem), max(18rem, 100svh - 9rem));
-  margin: 2rem auto;
+button, select, input {
+  font: inherit;
+  color: #e6ebe7;
+  background: #24312e;
+  border: 1px solid #46554f;
+  border-radius: .35rem;
+  padding: .6rem .75rem;
+  min-width: 0;
 }
 
-h1 {
-  margin: 0 0 1.25rem;
-  font-size: clamp(2rem, 6vw, 3rem);
-  line-height: 1;
+button, select {
+  cursor: pointer;
+}
+
+button:enabled:hover, select:hover {
+  border-color: #edbe80;
+}
+
+button:disabled {
+  opacity: .48;
+  cursor: default;
+}
+
+dialog {
+  background: #17201d;
+  color: inherit;
+  border: 1px solid #46554f;
+  border-radius: .5rem;
+}
+
+dialog::backdrop {
+  background: #09100dd9;
 }
