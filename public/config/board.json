@@ -1,7 +1,7 @@
 {
   "input": {
-    "pickupDelayMs": 90,
-    "dragThresholdPx": 5
+    "pickupDelayMs": 200,
+    "dragThresholdPx": 8
   },
   "animation": {
     "pickupDurationMs": 65,

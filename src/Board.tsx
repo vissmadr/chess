@@ -15,6 +15,7 @@ const directions: Record<string, number | undefined> = {
   ArrowDown: boardSize,
 };
 type MoveAnimation = { from: BoardPoint; to: number; piece: Piece; startedAt: number };
+type Pickup = { offset: BoardPoint; startedAt: number };
 type PointerPress = {
   id: number;
   from: number;
@@ -25,8 +26,7 @@ type PointerPress = {
   clientX: number;
   clientY: number;
   hasDragged: boolean;
-  pickupOffset: BoardPoint;
-  grabbedAt: number | null;
+  pickup: Pickup | null;
 };
 
 function canPickUp(index: number, selected: number | null) {
@@ -56,13 +56,14 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
   let animation: MoveAnimation | null = null;
 
   function animatePickup(press: PointerPress, target: BoardPoint, time: number) {
-    const { grabbedAt, pickupOffset } = press;
-    if (grabbedAt === null || reducedMotion?.matches || (pickupOffset.x === 0 && pickupOffset.y === 0)) return null;
-    const remaining = easeOutRemaining(time, grabbedAt, props.config.animation.pickupDurationMs);
+    if (!press.pickup || reducedMotion?.matches) return null;
+    const { offset, startedAt } = press.pickup;
+    if (offset.x === 0 && offset.y === 0) return null;
+    const remaining = easeOutRemaining(time, startedAt, props.config.animation.pickupDurationMs);
     if (remaining === 0) return null;
     return {
-      x: target.x + pickupOffset.x * remaining,
-      y: target.y + pickupOffset.y * remaining,
+      x: target.x + offset.x * remaining,
+      y: target.y + offset.y * remaining,
     };
   }
 
@@ -95,7 +96,7 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
       canvas.height = pixels;
     }
 
-    const held = pointer && pointer.grabbedAt !== null ? pointer : null;
+    const held = pointer?.pickup ? pointer : null;
     const target = held
       ? boardPointAt(canvas, held.clientX, held.clientY)
       : null;
@@ -134,7 +135,7 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
     }
 
     function updateHeldPiece() {
-      if (pointer && pointer.grabbedAt !== null) requestDraw();
+      if (pointer?.pickup) requestDraw();
     }
 
     const observer = new ResizeObserver(resize);
@@ -183,7 +184,12 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
 
   function grabPiece(press: PointerPress) {
     cancelPickupTimer();
-    press.grabbedAt = performance.now();
+    const center = squareCenter(press.from);
+    const position = boardPointAt(canvas, press.clientX, press.clientY);
+    press.pickup = {
+      offset: { x: center.x - position.x, y: center.y - position.y },
+      startedAt: performance.now(),
+    };
     animation = null;
     inputLayer.setAttribute("data-holding", "");
     requestDraw();
@@ -197,7 +203,6 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
     if (from === null) return;
     const previousSelection = selection();
     const piece = canPickUp(from, previousSelection) ? pieceAt(props.squares, from) : null;
-    const center = squareCenter(from);
     inputLayer.setPointerCapture(pointerId);
     const press: PointerPress = {
       id: pointerId,
@@ -209,8 +214,7 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
       clientX,
       clientY,
       hasDragged: false,
-      pickupOffset: { x: center.x - position.x, y: center.y - position.y },
-      grabbedAt: null,
+      pickup: null,
     };
     pointer = press;
     if (!piece) return;
@@ -237,17 +241,17 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
     if (!pointer.piece) return;
     pointer.clientX = event.clientX;
     pointer.clientY = event.clientY;
-    if (pointer.grabbedAt !== null) requestDraw();
+    if (pointer.pickup) requestDraw();
     else if (pointer.hasDragged) grabPiece(pointer);
   }
 
   function clearPointer() {
     if (!pointer) return;
-    const { id, grabbedAt } = pointer;
+    const { id, pickup } = pointer;
     pointer = null;
     cancelPickupTimer();
     if (inputLayer.hasPointerCapture(id)) inputLayer.releasePointerCapture(id);
-    if (grabbedAt !== null) {
+    if (pickup) {
       inputLayer.removeAttribute("data-holding");
       requestDraw();
     }
@@ -268,15 +272,15 @@ export function Board(props: { config: BoardConfig; squares: BoardSquares; onMov
     clearPointer();
 
     const dragged = press.hasDragged || passedDragThreshold(event, press)
-      || (press.grabbedAt !== null && destination !== press.from);
+      || (press.pickup !== null && destination !== press.from);
     if (destination !== null && !dragged) {
       buttons[press.from]?.focus({ preventScroll: true });
       activateSquare(press.from, press.previousSelection);
     } else if (destination !== null && press.piece && destination !== press.from) {
       buttons[destination]?.focus({ preventScroll: true });
-      const start = press.grabbedAt === null
-        ? squareCenter(press.from)
-        : animatePickup(press, position, performance.now()) ?? position;
+      const start = press.pickup
+        ? animatePickup(press, position, performance.now()) ?? position
+        : squareCenter(press.from);
       placePiece(press.from, destination, start);
     } else {
       setSelection(press.previousSelection);
