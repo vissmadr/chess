@@ -1,8 +1,20 @@
 import { boardSize, files } from "./board-position";
-import type { BoardSquares } from "./board-position";
+import type { BoardSquares, Piece } from "./board-position";
 import { drawPiece } from "./piece-art";
 
 const squareSize = 100;
+
+// Positions are measured in squares from the top left of the board.
+export type BoardPoint = { x: number; y: number };
+
+type MovingPiece = { piece: Piece; position: BoardPoint; hiddenSquare: number };
+
+type BoardDrawing = {
+  selected: number | null;
+  selectionOpacity: number;
+  dropTarget: number | null;
+  movingPiece: MovingPiece | null;
+};
 
 export function createDrawLoop(drawFrame: (time: number) => boolean) {
   let pendingFrame: number | null = null;
@@ -24,23 +36,23 @@ export function createDrawLoop(drawFrame: (time: number) => boolean) {
   return { requestDraw, cancelDraw };
 }
 
-export function squareAt(canvas: HTMLCanvasElement, clientX: number, clientY: number) {
+export function boardPointAt(canvas: HTMLCanvasElement, clientX: number, clientY: number): BoardPoint {
   const { left, top, width, height } = canvas.getBoundingClientRect();
-  const x = clientX - left;
-  const y = clientY - top;
-  if (x < 0 || y < 0 || x >= width || y >= height) return null;
-
-  const column = Math.floor(x * boardSize / width);
-  const row = Math.floor(y * boardSize / height);
-  return row * boardSize + column;
+  return { x: (clientX - left) * boardSize / width, y: (clientY - top) * boardSize / height };
 }
 
-export function drawBoard(
-  canvas: HTMLCanvasElement,
-  squares: BoardSquares,
-  selected: number | null,
-  selectionOpacity: number,
-) {
+export function squareAt({ x, y }: BoardPoint) {
+  if (x >= 0 && x < boardSize && y >= 0 && y < boardSize) {
+    return Math.floor(y) * boardSize + Math.floor(x);
+  }
+  return null;
+}
+
+export function squareCenter(index: number): BoardPoint {
+  return { x: index % boardSize + 0.5, y: Math.floor(index / boardSize) + 0.5 };
+}
+
+export function drawBoard(canvas: HTMLCanvasElement, squares: BoardSquares, drawing: BoardDrawing) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Chess requires a 2D canvas context.");
 
@@ -49,13 +61,14 @@ export function drawBoard(
   context.font = "bold 14px system-ui";
   for (const [row, rank] of squares.entries()) {
     for (const [column, piece] of rank.entries()) {
+      const index = row * boardSize + column;
       const light = (row + column) % 2 === 0;
       context.setTransform(scale, 0, 0, scale, column * step, row * step);
       context.fillStyle = light ? "#ced3d3" : "#707c83";
       context.fillRect(0, 0, squareSize, squareSize);
 
-      if (selected === row * boardSize + column) {
-        context.globalAlpha = selectionOpacity;
+      if (index === drawing.selected || index === drawing.dropTarget) {
+        context.globalAlpha = index === drawing.selected ? drawing.selectionOpacity : 0.65;
         context.fillStyle = "#ffce5533";
         context.fillRect(0, 0, squareSize, squareSize);
         context.strokeStyle = "#ffca52";
@@ -68,7 +81,13 @@ export function drawBoard(
       context.fillStyle = light ? "#48565d" : "#f4f6f6";
       if (column === 0) context.fillText(String(boardSize - row), 4, 15);
       if (row === boardSize - 1) context.fillText(files.charAt(column), 87, 95);
-      if (piece) drawPiece(context, piece);
+      if (piece && index !== drawing.movingPiece?.hiddenSquare) drawPiece(context, piece);
     }
+  }
+
+  const moving = drawing.movingPiece;
+  if (moving) {
+    context.setTransform(scale, 0, 0, scale, (moving.position.x - 0.5) * step, (moving.position.y - 0.5) * step);
+    drawPiece(context, moving.piece);
   }
 }

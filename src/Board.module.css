@@ -21,6 +21,7 @@
   grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
   direction: ltr;
   touch-action: manipulation;
+  user-select: none;
 }
 
 .rank {
@@ -37,6 +38,15 @@
   padding: 0;
   background: transparent;
   cursor: pointer;
+}
+
+.board button[data-occupied="true"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.board button[data-occupied="true"]:active {
+  cursor: grabbing;
 }
 
 @media (hover: hover) {

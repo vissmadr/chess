@@ -20,3 +20,31 @@ export const startingSquares: BoardSquares = [
   ["P", "P", "P", "P", "P", "P", "P", "P"],
   ["R", "N", "B", "Q", "K", "B", "N", "R"],
 ];
+
+export function pieceAt(squares: BoardSquares, index: number) {
+  const piece = squares[Math.floor(index / boardSize)]?.[index % boardSize];
+  if (piece === undefined) throw new Error(`Invalid square index ${index}.`);
+  return piece;
+}
+
+export function movePiece(squares: BoardSquares, from: number, to: number): BoardSquares {
+  const originRow = Math.floor(from / boardSize);
+  const destinationRow = Math.floor(to / boardSize);
+  const originColumn = from % boardSize;
+  const destinationColumn = to % boardSize;
+  const originRank = squares[originRow];
+  const destinationRank = squares[destinationRow];
+  const piece = originRank?.[originColumn];
+  if (piece === undefined || !originRank) throw new Error(`Invalid square index ${from}.`);
+  if (destinationRank?.[destinationColumn] === undefined) throw new Error(`Invalid square index ${to}.`);
+  if (piece === null || from === to) return squares;
+
+  const next: [...BoardSquares] = [...squares];
+  const origin: [...Rank] = [...originRank];
+  const destination: [...Rank] = originRow === destinationRow ? origin : [...destinationRank];
+  origin[originColumn] = null;
+  destination[destinationColumn] = piece;
+  next[originRow] = origin;
+  next[destinationRow] = destination;
+  return next;
+}
