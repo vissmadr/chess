@@ -1,0 +1,15 @@
+body {
+  margin: 0;
+  background-color: #faf8f3;
+  color: #2b231c;
+}
+
+main {
+  width: min(36rem, calc(100% - 2rem));
+  margin: 3rem auto;
+}
+
+h1 {
+  margin: 0 0 1rem 1.25rem;
+  font: 500 clamp(2.5rem, 8vw, 4rem)/1 Georgia, serif;
+}

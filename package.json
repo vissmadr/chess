@@ -1,0 +1,21 @@
+{
+  "name": "chess",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build"
+  },
+  "dependencies": {
+    "solid-js": "1.9.21"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vite-plugin-solid": "2.11.17"
+  }
+}
