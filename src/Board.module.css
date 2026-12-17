@@ -37,10 +37,11 @@
   border: none;
   padding: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: default;
 }
 
 .board button[data-occupied="true"] {
+  cursor: pointer;
   touch-action: none;
 }
 

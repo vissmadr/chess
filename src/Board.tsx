@@ -13,7 +13,7 @@ const directions: Record<string, number | undefined> = {
   ArrowUp: -boardSize,
   ArrowDown: boardSize,
 };
-const pickupDurationMs = 65;
+const quickTransitionMs = 65;
 const moveDurationMs = 150;
 const dragThresholdPx = 5;
 
@@ -46,7 +46,7 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
   const [focusIndex, setFocusIndex] = createSignal(0);
   const moveHints = createMemo(() => {
     const index = selection();
-    return index === null ? null : neighboringSquares(index);
+    return index === null ? null : { squares: neighboringSquares(index), startedAt: performance.now() };
   });
   const buttons: HTMLButtonElement[] = [];
   let canvas!: HTMLCanvasElement;
@@ -58,7 +58,7 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
 
   function animatePickup(pickup: PickupAnimation | null, target: BoardPoint, time: number) {
     if (!pickup || reducedMotion?.matches) return null;
-    const remaining = easeOutRemaining(time, pickup.startedAt, pickupDurationMs);
+    const remaining = easeOutRemaining(time, pickup.startedAt, quickTransitionMs);
     if (remaining === 0) return null;
     return {
       x: target.x + pickup.offset.x * remaining,
@@ -100,13 +100,18 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
     const movingPiece = target && pointer?.heldPiece
       ? { piece: pointer.heldPiece, position: pickupPosition ?? target, hiddenSquare: pointer.from }
       : animateMove(time);
+    const hints = moveHints();
+    const hintOpacity = hints && !reducedMotion?.matches
+      ? 1 - easeOutRemaining(time, hints.startedAt, quickTransitionMs)
+      : 1;
     drawBoard(canvas, props.squares, {
       selected: selection(),
-      moveHints: moveHints(),
+      moveHints: hints?.squares ?? null,
+      hintOpacity,
       dropTarget: target ? squareAt(target) : null,
       movingPiece,
     });
-    return pickupPosition !== null || animation !== null;
+    return hintOpacity < 1 || pickupPosition !== null || animation !== null;
   });
 
   onMount(() => {
@@ -154,8 +159,7 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
     requestDraw();
   }
 
-  function activateSquare(index: number) {
-    const active = selection();
+  function activateSquare(index: number, active = selection()) {
     if (active !== null) {
       if (active === index) setSelection(null);
       else placePiece(active, index);
@@ -212,18 +216,17 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
 
   function clearPointer() {
     if (!pointer) return;
-    const { id, heldPiece, previousSelection } = pointer;
+    const { id, heldPiece } = pointer;
     pointer = null;
     if (inputLayer.hasPointerCapture(id)) inputLayer.releasePointerCapture(id);
-    if (heldPiece) {
-      // Restore the click selection before resolving a tap or a canceled drag.
-      setSelection(previousSelection);
-      requestDraw();
-    }
+    if (heldPiece) requestDraw();
   }
 
   function cancelPointer(event: PointerEvent) {
-    if (pointer?.id === event.pointerId) clearPointer();
+    const press = pointer;
+    if (!press || press.id !== event.pointerId) return;
+    clearPointer();
+    setSelection(press.previousSelection);
   }
 
   function finishPointer(event: PointerEvent) {
@@ -232,16 +235,17 @@ export function Board(props: { squares: BoardSquares; onMove: (from: number, to:
     const position = boardPointAt(canvas, event.clientX, event.clientY);
     const destination = squareAt(position);
     clearPointer();
-    if (destination === null) return;
 
-    const dragged = destination !== press.from || press.hasDragged || passedDragThreshold(event, press);
-    if (!dragged) {
+    const clicked = destination === press.from && !press.hasDragged && !passedDragThreshold(event, press);
+    if (clicked) {
       buttons[destination]?.focus({ preventScroll: true });
-      activateSquare(destination);
-    } else if (press.heldPiece && destination !== press.from) {
+      activateSquare(destination, press.previousSelection);
+    } else if (destination !== null && press.heldPiece && destination !== press.from) {
       buttons[destination]?.focus({ preventScroll: true });
       const start = animatePickup(press.pickup, position, performance.now()) ?? position;
       placePiece(press.from, destination, start);
+    } else {
+      setSelection(press.previousSelection);
     }
   }
 

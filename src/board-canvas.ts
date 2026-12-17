@@ -16,6 +16,7 @@ type MovingPiece = { piece: Piece; position: BoardPoint; hiddenSquare: number };
 type BoardDrawing = {
   selected: number | null;
   moveHints: ReadonlySet<number> | null;
+  hintOpacity: number;
   dropTarget: number | null;
   movingPiece: MovingPiece | null;
 };
@@ -76,7 +77,8 @@ export function drawBoard(canvas: HTMLCanvasElement, squares: BoardSquares, draw
         context.fillRect(0, 0, squareSize, squareSize);
       }
 
-      if (drawing.moveHints?.has(index)) {
+      if (drawing.hintOpacity > 0 && drawing.moveHints?.has(index)) {
+        context.globalAlpha = drawing.hintOpacity;
         context.beginPath();
         context.arc(squareMiddle, squareMiddle, piece ? captureRingRadius : 16, 0, 2 * Math.PI);
         if (piece) {
@@ -87,6 +89,7 @@ export function drawBoard(canvas: HTMLCanvasElement, squares: BoardSquares, draw
           context.fillStyle = "#20262942";
           context.fill();
         }
+        context.globalAlpha = 1;
       }
 
       if (index === drawing.dropTarget) {
