@@ -1,6 +1,6 @@
 # Chess Project Plan
 
-Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules and beginner opponent are implemented here. Stronger levels run a local Stockfish worker.
+Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules and beginner opponent are implemented here. Stockfish and Lozza run in local workers.
 
 ## Boundaries
 
@@ -34,7 +34,11 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 `src/engines/builtin/` uses iterative deepening, negamax with alpha-beta pruning, capture ordering and material and positional evaluation. It considers draw claims for both sides, including claims based on an intended move. In endgames against a lone king, the evaluation favors driving that king to the edge and bringing the other king closer. Beginner adds variation and searches one ply with a 100 ms budget. Easy searches up to three plies with tactical extensions and a 250 ms budget. The worker receives history since the last pawn move or capture.
 
-`src/engines/stockfish/` communicates over UCI with the single-threaded Stockfish 19 Lite worker in `public/stockfish/`. The classic worker loader forwards asynchronous WASM startup errors to the app. Normal, Hard, Expert and Master use skill levels 0, 8, 16 and 20 with 300, 500, 1000 and 2000 ms per move. These are uncalibrated settings. The adapter sends FEN and reversible history, normalizing the fullmove number for the engine only. It matches the reply against legal moves and takes an available draw claim when the primary score establishes a draw or worse.
+`src/engines/uci.ts` provides the search implementation for UCI workers. Each adapter supplies a worker factory, engine options and a time budget. The shared code waits for readiness, sends FEN and reversible history, and normalizes the fullmove number for the engine only. It matches the reply against legal moves and takes an available draw claim when the primary score establishes a draw or worse.
+
+`src/engines/stockfish.ts` loads single-threaded Stockfish 19 Lite from `public/stockfish/`. The classic worker loader forwards asynchronous WASM startup errors to the app. Normal, Hard, Expert and Master use skill levels 0, 8, 16 and 20 with 300, 500, 1000 and 2000 ms per move.
+
+`src/engines/lozza.ts` loads the Lozza 12 JavaScript worker with the 256-wide network from `public/lozza/`. The preset requests a 4 MB hash table and 500 ms per move. Lozza ignores FEN move counters during search. The app uses the original counters for draw claims and automatic draws.
 
 `src/engines/search-worker.ts` manages a worker per computer turn. It terminates the worker after a reply, failure, cancellation or 30-second timeout. The view cancels searches when the game, players or preset changes, or when the FEN dialog opens. The rules API validates moves and claims before the view accepts them. If a search fails, both players can continue locally.
 

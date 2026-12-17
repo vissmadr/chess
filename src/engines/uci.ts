@@ -1,8 +1,12 @@
-import { drawClaim, squareName, toFen } from "../../rules/index.ts";
-import type { Game, Move } from "../../rules/index.ts";
-import type { EngineReply } from "../types.ts";
+import { drawClaim, squareName, toFen } from "../rules/index.ts";
+import type { Game, Move } from "../rules/index.ts";
+import { searchWorker } from "./search-worker.ts";
+import type { EngineReply, EngineSearch } from "./types.ts";
 
-export type StockfishLimits = Readonly<{ skill: number; milliseconds: number }>;
+type UciSettings = Readonly<{
+  milliseconds: number;
+  options: Readonly<Record<string, number>>;
+}>;
 
 function uci(move: Move) {
   return squareName(move.from) + squareName(move.to) + (move.promotion ?? "");
@@ -22,7 +26,7 @@ function positionCommand(game: Game) {
 
 export function startUci(
   game: Game,
-  limits: StockfishLimits,
+  settings: UciSettings,
   send: (command: string) => void,
 ) {
   let phase: "uci" | "ready" | "search" = "uci";
@@ -35,7 +39,9 @@ export function startUci(
     if (phase === "uci") {
       if (line === "uciok") {
         phase = "ready";
-        send("setoption name Skill Level value " + limits.skill);
+        for (const [name, value] of Object.entries(settings.options)) {
+          send(`setoption name ${name} value ${value}`);
+        }
         send("isready");
       }
       return;
@@ -44,7 +50,7 @@ export function startUci(
       if (line === "readyok") {
         phase = "search";
         send(positionCommand(game));
-        send("go movetime " + limits.milliseconds);
+        send("go movetime " + settings.milliseconds);
       }
       return;
     }
@@ -60,7 +66,11 @@ export function startUci(
     const best = line.match(/^bestmove\s+(\S+)/)?.[1];
     if (!best) return;
     const move = game.moves.find(candidate => uci(candidate) === best);
-    if (!move) throw new Error("Illegal Stockfish move: " + best);
+    if (!move) throw new Error("Illegal UCI move: " + best);
     return score !== null && score <= 0 && drawClaim(game) ? { claim: true } : { move };
   };
+}
+
+export function createUciSearch(createWorker: () => Worker, settings: UciSettings): EngineSearch {
+  return (game, signal) => searchWorker(createWorker, signal, send => startUci(game, settings, send));
 }

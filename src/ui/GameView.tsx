@@ -137,25 +137,23 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
             <option value="white">Play as Black</option>
           </select>
         </label>
-        <Show when={computer()}>
-          <label>
-            Computer strength
-            <select value={preset().id} onChange={(event) => {
-              const next = props.computerOptions.presets.find(option => option.id === event.currentTarget.value);
-              if (next) setPreset(next);
-            }}>
-              <For each={props.computerOptions.presets}>{option => (
-                <option value={option.id}>{option.label}</option>
-              )}</For>
-            </select>
-          </label>
-          <Show when={preset().credit}>{(credit) => (
-            <small class={styles.credit}>
-              {credit().name} · <a href={credit().licenseUrl} target="_blank" rel="noopener">{credit().license}</a>
-              {" · "}<a href={credit().sourceUrl} target="_blank" rel="noopener">Source</a>
-            </small>
-          )}</Show>
-        </Show>
+        <label>
+          Computer opponent
+          <select value={preset().id} onChange={(event) => {
+            const next = props.computerOptions.presets.find(option => option.id === event.currentTarget.value);
+            if (next) setPreset(next);
+          }}>
+            <For each={props.computerOptions.presets}>{option => (
+              <option value={option.id}>{option.label}</option>
+            )}</For>
+          </select>
+        </label>
+        <Show when={computer() && preset().credit}>{(credit) => (
+          <small class={styles.credit}>
+            {credit().name} · <a href={credit().licenseUrl} target="_blank" rel="noopener">{credit().license}</a>
+            {" · "}<a href={credit().sourceUrl} target="_blank" rel="noopener">Source</a>
+          </small>
+        )}</Show>
         <Show when={engineError()}><div role="alert">{engineError()}</div></Show>
         <div class={styles.actions}>
           <button type="button" class={styles.primary} onClick={() => setGame(createGame())}>New game</button>

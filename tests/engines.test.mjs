@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { chooseReply, createSearchRequest } from "../src/engines/builtin/search.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
-import { startUci } from "../src/engines/stockfish/uci.ts";
+import { startUci } from "../src/engines/uci.ts";
 import { startingFen } from "../src/rules/fen.ts";
 import { applyMove, createGame, drawClaim, toFen } from "../src/rules/index.ts";
 import { play, uci } from "./fixtures.mjs";
@@ -65,9 +65,9 @@ test("built-in worker requests preserve relevant repetition history", () => {
   assert.equal(next.claim, "Threefold repetition");
 });
 
-function uciSession(game) {
+function uciSession(game, options = { "Skill Level": 8 }) {
   const commands = [];
-  const read = startUci(game, { skill: 8, milliseconds: 500 }, command => commands.push(command));
+  const read = startUci(game, { options, milliseconds: 500 }, command => commands.push(command));
   return { commands, read };
 }
 
@@ -82,11 +82,21 @@ test("Stockfish waits for readiness and accepts only legal UCI promotions", () =
   assert.deepEqual(commands, ["uci", "setoption name Skill Level value 8", "isready"]);
   read("readyok");
   assert.deepEqual(commands.slice(-2), ["position fen " + toFen(game.position), "go movetime 500"]);
-  assert.throws(() => read("bestmove a7a8"), /Illegal Stockfish move/);
+  assert.throws(() => read("bestmove a7a8"), /Illegal UCI move/);
   assert.equal(uci(read("bestmove a7a8n ponder h8g7").move), "a7a8n");
 });
 
-test("Stockfish gets reversible history with a supported fullmove number", () => {
+test("Lozza receives its own options and reports scores without a multipv field", () => {
+  const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 100 51");
+  const { commands, read } = uciSession(game, { Hash: 4 });
+  read("uciok ");
+  assert.deepEqual(commands, ["uci", "setoption name Hash value 4", "isready"]);
+  read("readyok ");
+  read("info depth 1 seldepth 1 score cp -900 nodes 8 time 3 pv h8g8 ");
+  assert.deepEqual(read("bestmove h8g8 "), { claim: true });
+});
+
+test("UCI engines get reversible history with a supported fullmove number", () => {
   const start = play(createGame(startingFen.replace(/1$/, "99999999999999999999")), "e2e4", "e7e5");
   const game = play(start, "g1f3", "b8c6");
   const { commands, read } = uciSession(game);
@@ -97,7 +107,7 @@ test("Stockfish gets reversible history with a supported fullmove number", () =>
   assert.equal(game.position.fullmove, 100000000000000000001n);
 });
 
-test("Stockfish considers the primary score when deciding whether to claim a draw", () => {
+test("UCI engines consider the primary score when deciding whether to claim a draw", () => {
   const game = createGame("7k/8/8/8/8/8/8/R3K3 w - - 99 1");
   for (const [score, canClaim] of [["cp -200", true], ["cp 0", true], ["mate 1", false], ["cp -10 lowerbound", false]]) {
     const { read } = uciSession(game);
@@ -124,7 +134,7 @@ function fakeWorker() {
 test("a worker terminates on success, malformed replies, or cancellation", async () => {
   const game = createGame();
   const controller = new AbortController();
-  const start = send => startUci(game, { skill: 0, milliseconds: 300 }, send);
+  const start = send => startUci(game, { options: { "Skill Level": 0 }, milliseconds: 300 }, send);
 
   const worker = fakeWorker();
   const complete = searchWorker(() => worker, controller.signal, start);

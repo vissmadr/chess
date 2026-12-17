@@ -1,12 +1,13 @@
 import { createBuiltInSearch } from "./builtin/index.ts";
-import { createStockfish } from "./stockfish/index.ts";
+import { createLozza } from "./lozza.ts";
+import { createStockfish } from "./stockfish.ts";
 import type { ComputerOptions, EnginePreset } from "./types.ts";
 
 export function createComputerOptions(baseUrl: string): ComputerOptions {
   const stockfish = createStockfish(baseUrl + "stockfish/");
-  const { credit } = stockfish;
+  const lozza = createLozza(baseUrl + "lozza/");
   const normal: EnginePreset = {
-    id: "normal", label: "Normal", credit,
+    id: "normal", label: "Normal", credit: stockfish.credit,
     search: stockfish.search({ skill: 0, milliseconds: 300 }),
   };
   return {
@@ -22,16 +23,20 @@ export function createComputerOptions(baseUrl: string): ComputerOptions {
       },
       normal,
       {
-        id: "hard", label: "Hard", credit,
+        id: "hard", label: "Hard", credit: stockfish.credit,
         search: stockfish.search({ skill: 8, milliseconds: 500 }),
       },
       {
-        id: "expert", label: "Expert", credit,
+        id: "expert", label: "Expert", credit: stockfish.credit,
         search: stockfish.search({ skill: 16, milliseconds: 1000 }),
       },
       {
-        id: "master", label: "Master", credit,
+        id: "master", label: "Master", credit: stockfish.credit,
         search: stockfish.search({ skill: 20, milliseconds: 2000 }),
+      },
+      {
+        id: "lozza", label: "Lozza 12", credit: lozza.credit,
+        search: lozza.search({ milliseconds: 500, hashMb: 4 }),
       },
     ],
   };

@@ -4,7 +4,11 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 ## Playing
 
-Choose **Two players**, **Play as White** or **Play as Black**. Switching players keeps the current game. The board faces you against the computer. Beginner and Easy use the built-in TypeScript opponent. Normal (default), Hard, Expert and Master load Stockfish 19 Lite on the computer’s first turn. These settings have no calibrated ratings.
+Choose **Two players**, **Play as White** or **Play as Black**. Set **Computer opponent** first if you want to play Black, since the computer moves immediately. The board faces you against the computer. Switching players or opponents keeps the current game.
+
+The browser loads the selected engine on its first turn. Beginner and Easy use the built-in TypeScript opponent. Normal (default), Hard, Expert and Master use Stockfish 19 Lite. **Lozza 12** is a strong, compact alternative with a 500 ms search budget per move. These settings have no calibrated ratings.
+
+Lozza runs from a single 679 KB JavaScript file with the 256-wide network embedded. The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt).
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
