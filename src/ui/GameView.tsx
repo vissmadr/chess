@@ -23,7 +23,7 @@ function status(game: Game, thinking: boolean) {
 type Mode = "play" | "editor" | "puzzle";
 const modes = [
   { id: "play", label: "Play" },
-  { id: "editor", label: "Board editor" },
+  { id: "editor", label: "Editor" },
   { id: "puzzle", label: "Puzzles" },
 ] as const;
 
@@ -39,10 +39,12 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [engineError, setEngineError] = createSignal("");
   const [flipped, setFlipped] = createSignal(false);
   const practicing = () => mode() === "puzzle";
-  const practice = createPractice(practicing);
+  const practice = createPractice(practicing, setFlipped);
+  const filtering = () => practicing() && practice.filtering();
   const reviewing = () => cursor() < line().length - 1;
   const game = createMemo(() => {
-    const current = practicing() ? practice.game() : line()[cursor()];
+    const puzzle = practicing() ? practice.game() : undefined;
+    const current = puzzle ?? line()[cursor()];
     if (!current) throw new Error("Missing board position.");
     return current;
   });
@@ -167,10 +169,12 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           )}</For>
         </nav>
       </header>
-      <Show when={mode() !== "editor"} fallback={
+      <Show when={filtering()}><practice.Setup /></Show>
+      <Show when={mode() === "editor"}>
         <Editor config={props.config} game={editorSource() ?? game()} flipped={flipped()} flip={flip}
           start={(position, ai) => start([position], ai)} />
-      }>
+      </Show>
+      <Show when={mode() !== "editor" && !filtering()}>
         <div>
           {playerStrip(flipped() ? "white" : "black")}
           <Board config={props.config} game={game()} flipped={flipped()} onMove={play}
@@ -178,7 +182,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           {playerStrip(bottom())}
         </div>
         <section class={styles.panel} aria-label="Game controls">
-          <Show when={!practicing()} fallback={<practice.Controls orient={setFlipped} start={start} />}>
+          <Show when={!practicing()} fallback={<practice.Controls start={start} />}>
             <h2>Play</h2>
             <div class={styles.row}>
               <button aria-pressed={!computer()} onClick={() => chooseOpponent(null)}><Icon name="solo" /> Solo</button>

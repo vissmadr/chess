@@ -209,7 +209,11 @@ export function Board(props: {
 
   function placePiece(from: number, to: number, start = center(from)) {
     const move = props.game.moves.find((move) => move.from === from && move.to === to);
-    if (!move || props.disabled) return;
+    if (props.disabled) return;
+    if (!move) {
+      setSelection(null);
+      return;
+    }
     if (move.promotion) {
       setPending({ from, to, start });
       promotionDialog.showModal();

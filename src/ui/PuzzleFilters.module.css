@@ -1,0 +1,145 @@
+.filters {
+  grid-column: 1 / -1;
+  width: min(40rem, 100%);
+  max-height: max(23rem, 100svh - 9rem);
+  margin: 0 auto;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: #202427;
+  display: flex;
+  flex-direction: column;
+}
+
+.filters h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.filters [role="alert"] {
+  padding: .5rem 1rem;
+  color: #ffad95;
+}
+
+.filters p {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.filters label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .9rem;
+}
+
+.filters input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+}
+
+.filters header, .filters footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .8rem 1rem;
+}
+
+.filters header {
+  border-bottom: 1px solid var(--edge);
+}
+
+.filters footer {
+  border-top: 1px solid var(--edge);
+}
+
+.filters footer button:last-child {
+  margin-left: auto;
+  min-width: 9rem;
+}
+
+.body {
+  min-height: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.body span {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+
+.body section {
+  margin-top: 1rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .45rem;
+}
+
+.tags button {
+  min-height: 2.15rem;
+  padding: .35rem .7rem;
+  border-radius: 2rem;
+  font-size: .85rem;
+}
+
+.range {
+  position: relative;
+  height: 2.75rem;
+  margin-bottom: .35rem;
+}
+
+.range::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 2px) 20px;
+  background: linear-gradient(to right, #61696e var(--low), var(--gold) var(--low) var(--high), #61696e var(--high));
+}
+
+/* Offset the handles by one diameter so both remain draggable at equal ratings. */
+.range input {
+  position: absolute;
+  margin: 0;
+  width: calc(100% - 20px);
+  height: 100%;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.range input:last-child {
+  right: 0;
+}
+
+.range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gold);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.range input::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: var(--gold);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.tags button[aria-pressed="true"] {
+  background: #42382b;
+  color: var(--gold);
+  border-color: #846641;
+}

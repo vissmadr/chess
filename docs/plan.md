@@ -4,7 +4,7 @@ Build a standalone chess app now and fold it into the personal website later. Us
 
 ## Boundaries
 
-The project has one build and three source modules. `src/main.tsx` assembles the Solid view and the engine presets. The view and engines use the public rules API in `src/rules/index.ts`. The view imports only the engine contract and receives presets from the entry point.
+The project has a browser build and a separate puzzle API. `src/main.tsx` assembles the Solid view and the engine presets. The view and engines use the public rules API in `src/rules/index.ts`. The view imports only the engine contract and receives presets from the entry point.
 
 ### Rules
 
@@ -46,14 +46,21 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 `Editor.tsx` keeps a separate draft, allowing incomplete positions on the shared board. FEN imports and play actions go through `createGame`.
 
-`Practice.tsx` owns the puzzle selection, current step and furthest revealed step. `puzzle.ts` replays the stored UCI moves with the public rules API. The first snapshot includes the setup move. The remaining moves alternate between the solver and timed replies. Leaving practice or reviewing a move cancels a pending reply.
+`PuzzleFilters.tsx` keeps edits local until Apply. `src/puzzles.ts` defines the shared filters, groups and response shape. `Practice.tsx` owns the current line, furthest revealed step, applied filters and queue. It requests another page with 10 puzzles left. A successful new search replaces the queue and cancels outstanding downloads. Empty results and failed searches leave the previous session intact.
 
-The bundled [Lichess CC0 puzzle export](https://database.lichess.org/#puzzles) subset contains 20 puzzles per 100 rating points from 600 through 2099, with popularity at least 95 and at least 1,000 plays. To refresh it, run the following from the repository root with Python 3.14 or newer. The importer stops once every band is full.
+`puzzle.ts` validates the response and replays each selected UCI line with the public rules API. The first snapshot includes the setup move. The remaining moves alternate between the solver and timed replies. Leaving practice, opening filters or reviewing a move cancels a pending reply.
+
+### Puzzle API
+
+`scripts/puzzles.py` imports the full [Lichess CC0 puzzle export](https://database.lichess.org/#puzzles) into `data/puzzles.sqlite`. It builds a temporary database and replaces the previous file after success. The contentless SQLite FTS5 index stores theme tokens, the solver’s color opposite the FEN turn, a 100-point rating band and a popularity token for puzzles with popularity at least 95 and at least 1,000 plays.
 
 ```sh
-python3 scripts/puzzles.py ~/all/giant/puzzles/lichess_db_puzzle.csv.zst > src/ui/puzzles.json
-npm test
+python3 scripts/puzzles.py ~/all/giant/puzzles/lichess_db_puzzle.csv.zst
 ```
+
+`server/puzzles.ts` handles `GET /api/puzzles` for Vite and the standalone `server/api.ts`. It checks inclusive `min` and `max` ratings, `popular`, repeated `tag` values and an optional `cursor`. A match needs at least one selected tag in each active group. The query checks exact ratings after the index lookup. Each request opens the database read-only.
+
+The first query starts at a random row. Each page returns up to 100 puzzles and a cursor carrying the starting row and the next matching row. The search wraps once and ends just before the starting row. The last page has a null cursor. Refreshing the export changes row numbers, so start a fresh set after replacing the database.
 
 ## Next steps
 

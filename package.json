@@ -3,18 +3,20 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
-    "test": "tsc -p tests && node .test-build/tests/chess.test.mjs && node .test-build/tests/engines.test.mjs",
-    "build": "npm run check && vite build"
+    "test": "tsc -p tests && node .test-build/tests/chess.test.mjs && node .test-build/tests/engines.test.mjs && node .test-build/tests/puzzles.test.mjs",
+    "build": "npm run check && vite build",
+    "api": "node server/api.ts"
   },
   "dependencies": {
     "solid-js": "1.9.21"
   },
   "devDependencies": {
+    "@types/node": "22.20.8",
     "typescript": "6.0.3",
     "vite": "8.4.4",
     "vite-plugin-solid": "2.11.17"

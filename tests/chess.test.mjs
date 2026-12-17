@@ -157,13 +157,16 @@ test("50 and 75 moves are separate thresholds and mate takes precedence", () => 
   assert.equal(drawClaim(onlyPawnMoves), null);
 });
 
-test("every bundled puzzle starts after the setup move and has a legal solution", async () => {
-  const { readFile } = await import("node:fs/promises");
+test("practice starts after the setup move and replays a legal solution", async () => {
   const { puzzleLine } = await import("../src/ui/puzzle.ts");
-  const puzzles = JSON.parse(await readFile("src/ui/puzzles.json", "utf8"));
-  assert.equal(new Set(puzzles.map(puzzle => puzzle.id)).size, 300);
-  for (const puzzle of puzzles) {
-    const line = puzzleLine(puzzle);
-    assert.deepEqual(line.map(game => uci(game.lastMove)), puzzle.moves.split(" "));
-  }
+  const puzzle = {
+    id: "0339N",
+    fen: "4r1k1/p3Nppp/1n2p3/3q4/8/P1Q1PP2/6PP/2R3K1 b - - 5 26",
+    moves: "e8e7 c3c8 b6c8 c1c8 d5d8 c8d8 e7e8 d8e8",
+  };
+  const line = puzzleLine(puzzle);
+  assert.equal(line[0].position.turn, "white");
+  assert.deepEqual(line.map(game => uci(game.lastMove)), puzzle.moves.split(" "));
+  assert.throws(() => puzzleLine({ ...puzzle, moves: "e8e7" }), /Incomplete/);
+  assert.throws(() => puzzleLine({ ...puzzle, moves: "a1a2" }), /Invalid move/);
 });

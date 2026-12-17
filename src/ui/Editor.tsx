@@ -65,13 +65,13 @@ export function Editor(props: {
     <>
       <div>
         <div class={styles.strip}>
-          <strong>Board editor</strong>
+          <strong>Editor</strong>
           <button onClick={props.flip}><Icon name="flip" /> Flip board</button>
         </div>
         <Board game={props.game} config={props.config} flipped={props.flipped}
           disabled={false} editor={{ squares: draft().squares, place }} onMove={() => false} />
       </div>
-      <section class={styles.panel} aria-label="Board editor">
+      <section class={styles.panel} aria-label="Editor">
         <h2>Pieces</h2>
         <div class={styles.palette}>
           <For each={pieces}>{piece => (
