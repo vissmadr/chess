@@ -1,13 +1,10 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
+import type { ComputerOptions, EngineSearch } from "../engines/types.ts";
+import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, notation, toFen } from "../rules/index.ts";
+import type { Color, Game, Move } from "../rules/index.ts";
 import { Board } from "./Board";
 import type { BoardConfig } from "./board-config";
-import { createSearchRequest } from "./computer/search";
-import type { Difficulty, Reply } from "./computer/search";
-import { toFen } from "./rules/fen";
-import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, notation } from "./rules/game";
-import type { Game } from "./rules/game";
-import type { Color, Move } from "./rules/position";
 import styles from "./GameView.module.css";
 
 function status(game: Game, thinking: boolean) {
@@ -34,10 +31,10 @@ function history(game: Game) {
   return moves.reverse();
 }
 
-export function GameView(props: { config: BoardConfig }) {
+export function GameView(props: { config: BoardConfig; computerOptions: ComputerOptions }) {
   const [game, setGame] = createSignal(createGame());
   const [computer, setComputer] = createSignal<Color | null>(null);
-  const [difficulty, setDifficulty] = createSignal<Difficulty>("normal");
+  const [preset, setPreset] = createSignal(props.computerOptions.defaultPreset);
   const [engineError, setEngineError] = createSignal("");
   const [fenError, setFenError] = createSignal("");
   const [isPositionDialogOpen, setPositionDialogOpen] = createSignal(false);
@@ -88,37 +85,27 @@ export function GameView(props: { config: BoardConfig }) {
     setEngineError("Computer unavailable. You can continue with two players.");
   }
 
+  async function playComputerTurn(current: Game, search: EngineSearch, signal: AbortSignal) {
+    try {
+      const reply = await search(current, signal);
+      if (signal.aborted || game() !== current) return;
+      const next = "claim" in reply ? claimDraw(current) : applyMove(current, reply.move);
+      if (!next) throw new Error("The computer returned an illegal reply.");
+      setGame(next);
+    } catch (error) {
+      if (!signal.aborted && game() === current) computerFailed(error);
+    }
+  }
+
   createEffect(() => {
     if (moves().length) moveList.scrollTop = moveList.scrollHeight;
   });
 
   createEffect(() => {
     if (!isSearching()) return;
-    const current = game();
-    const request = createSearchRequest(current, difficulty());
-    try {
-      const worker = new Worker(new URL("./computer/worker.ts", import.meta.url), { type: "module" });
-      onCleanup(() => {
-        worker.onmessage = null;
-        worker.onerror = null;
-        worker.onmessageerror = null;
-        worker.terminate();
-      });
-      worker.onerror = (event) => {
-        event.preventDefault();
-        computerFailed(event.error ?? event.message);
-      };
-      worker.onmessageerror = () => computerFailed("Could not read the computer's reply.");
-      worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-        if (game() !== current) return;
-        const next = "claim" in data ? claimDraw(current) : applyMove(current, data.move);
-        if (next) setGame(next);
-        else computerFailed("The computer returned an illegal reply.");
-      };
-      worker.postMessage(request);
-    } catch (error) {
-      computerFailed(error);
-    }
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    void playComputerTurn(game(), preset().search, controller.signal);
   });
 
   return (
@@ -153,15 +140,21 @@ export function GameView(props: { config: BoardConfig }) {
         <Show when={computer()}>
           <label>
             Computer strength
-            <select value={difficulty()} onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value === "easy" || value === "normal" || value === "hard") setDifficulty(value);
+            <select value={preset().id} onChange={(event) => {
+              const next = props.computerOptions.presets.find(option => option.id === event.currentTarget.value);
+              if (next) setPreset(next);
             }}>
-              <option value="easy">Easy</option>
-              <option value="normal">Normal</option>
-              <option value="hard">Hard</option>
+              <For each={props.computerOptions.presets}>{option => (
+                <option value={option.id}>{option.label}</option>
+              )}</For>
             </select>
           </label>
+          <Show when={preset().credit}>{(credit) => (
+            <small class={styles.credit}>
+              {credit().name} · <a href={credit().licenseUrl} target="_blank" rel="noopener">{credit().license}</a>
+              {" · "}<a href={credit().sourceUrl} target="_blank" rel="noopener">Source</a>
+            </small>
+          )}</Show>
         </Show>
         <Show when={engineError()}><div role="alert">{engineError()}</div></Show>
         <div class={styles.actions}>

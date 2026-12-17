@@ -1,5 +1,5 @@
-import { boardSize, files, pieceAt } from "./board-position";
-import type { BoardSquares, Piece } from "./board-position";
+import { boardSize, files, pieceAt } from "../rules/index.ts";
+import type { BoardSquares, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
 import { drawPiece } from "./piece-art";
 

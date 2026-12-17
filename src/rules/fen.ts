@@ -1,5 +1,5 @@
-import { files, pieceAt, squareName } from "../board-position.ts";
-import type { BoardSquares, Piece, Rank } from "../board-position.ts";
+import { files, pieceAt, squareName } from "./board-position.ts";
+import type { BoardSquares, Piece, Rank } from "./board-position.ts";
 import { isAttacked } from "./moves.ts";
 import { castles, colorOf, kingSquare, opposite } from "./position.ts";
 import type { Color, LegalMove, Position } from "./position.ts";

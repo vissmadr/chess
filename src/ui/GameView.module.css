@@ -127,3 +127,5 @@
 
   .moves { max-height: 6rem; }
 }
+
+.credit a { color: inherit; }

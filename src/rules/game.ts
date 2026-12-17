@@ -1,5 +1,5 @@
-import { pieceAt, squareName } from "../board-position.ts";
-import type { BoardSquares } from "../board-position.ts";
+import { pieceAt, squareName } from "./board-position.ts";
+import type { BoardSquares } from "./board-position.ts";
 import { parseFen, repetitionKey, startingFen } from "./fen.ts";
 import { isAttacked, legalMoves } from "./moves.ts";
 import { advance, kingSquare, opposite } from "./position.ts";

@@ -1,19 +1,14 @@
-import { boardSize, pieceAt } from "../board-position.ts";
-import type { Piece } from "../board-position.ts";
-import { applyMove, drawClaim } from "../rules/game.ts";
-import type { Game } from "../rules/game.ts";
-import { colorOf } from "../rules/position.ts";
-import type { LegalMove } from "../rules/position.ts";
+import { applyMove, boardSize, colorOf, drawClaim, pieceAt } from "../../rules/index.ts";
+import type { Game, LegalMove, Piece } from "../../rules/index.ts";
+import type { EngineReply } from "../types.ts";
 
-export type Difficulty = "easy" | "normal" | "hard";
-export type SearchRequest = { game: Game; difficulty: Difficulty };
-export type Reply = { move: LegalMove } | { claim: true };
-
-const limits = {
-  easy: { depth: 1, milliseconds: 150 },
-  normal: { depth: 3, milliseconds: 550 },
-  hard: { depth: 5, milliseconds: 1800 },
-} satisfies Record<Difficulty, { depth: number; milliseconds: number }>;
+export type SearchLimits = Readonly<{
+  depth: number;
+  milliseconds: number;
+  quiescenceDepth: number;
+  variation: number;
+}>;
+export type SearchRequest = Readonly<{ game: Game; limits: SearchLimits }>;
 const values: Record<Piece, number> = {
   P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0,
   p: 100, n: 320, b: 330, r: 500, q: 900, k: 0,
@@ -97,7 +92,7 @@ function play(game: Game, move: LegalMove) {
   return next;
 }
 
-export function createSearchRequest(game: Game, difficulty: Difficulty): SearchRequest {
+export function createSearchRequest(game: Game, limits: SearchLimits): SearchRequest {
   // Positions before the last pawn move or capture cannot affect a search.
   const recent: Game[] = [];
   let earlier = game.previous;
@@ -106,14 +101,13 @@ export function createSearchRequest(game: Game, difficulty: Difficulty): SearchR
     earlier = earlier.previous;
   }
   const previous = recent.reduceRight<Game | null>((previous, snapshot) => ({ ...snapshot, previous }), null);
-  return { game: { ...game, previous }, difficulty };
+  return { game: { ...game, previous }, limits };
 }
 
-export function chooseReply({ game, difficulty }: SearchRequest): Reply {
+export function chooseReply({ game, limits }: SearchRequest): EngineReply {
   const first = game.moves[0];
   if (!first) throw new Error("Cannot search a finished game.");
-  const limit = limits[difficulty];
-  const deadline = performance.now() + limit.milliseconds;
+  const deadline = performance.now() + limits.milliseconds;
   let nodes = 0;
   let expired = false;
 
@@ -125,7 +119,7 @@ export function chooseReply({ game, difficulty }: SearchRequest): Reply {
     if (current.result) return current.result === "Checkmate" ? -mate + ply : 0;
     let best = drawClaim(current) ? 0 : -Infinity;
     // Extend forcing exchanges so a capture followed by a recapture isn't scored as free material.
-    if (depth <= -3 || (depth <= 0 && difficulty === "easy")) {
+    if (depth <= -limits.quiescenceDepth) {
       return Math.max(best, evaluate(current));
     }
     const isQuiescence = depth <= 0 && current.checkedKing === null;
@@ -144,20 +138,24 @@ export function chooseReply({ game, difficulty }: SearchRequest): Reply {
   }
 
   const claim = drawClaim(game);
-  let reply: Reply = claim ? { claim: true } : { move: first };
-  for (let depth = 1; depth <= limit.depth; depth++) {
+  let reply: EngineReply = claim ? { claim: true } : { move: first };
+  let preferred = claim ? undefined : first;
+  for (let depth = 1; depth <= limits.depth; depth++) {
     let best = claim ? 0 : -Infinity;
-    let candidate: Reply = { claim: true };
-    for (const move of orderedMoves(game, "move" in reply ? reply.move : undefined)) {
+    let bestMove: LegalMove | undefined;
+    for (const move of orderedMoves(game, preferred)) {
       let score = -search(play(game, move), depth - 1, 1, -Infinity, -best);
       if (expired) return reply;
-      if (difficulty === "easy" && score !== 0 && Math.abs(score) < mate / 2) score += Math.random() * 75 - 37.5;
+      if (limits.variation && score !== 0 && Math.abs(score) < mate / 2) {
+        score += (Math.random() - 0.5) * limits.variation;
+      }
       if (score > best) {
         best = score;
-        candidate = { move };
+        bestMove = move;
       }
     }
-    reply = candidate;
+    preferred = bestMove;
+    reply = bestMove ? { move: bestMove } : { claim: true };
     if (best >= mate - depth) break;
   }
   return reply;

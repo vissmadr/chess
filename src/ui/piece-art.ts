@@ -1,4 +1,4 @@
-import type { Piece } from "./board-position";
+import type { Piece } from "../rules/index.ts";
 
 // SVG paths in a 100 × 100 square. Both colors share the same geometry.
 const base = "M22 89 V84 Q22 74 32 74 H68 Q78 74 78 84 V89 Z";

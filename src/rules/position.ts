@@ -1,5 +1,5 @@
-import { pieceAt } from "../board-position.ts";
-import type { BoardSquares, Piece, Rank } from "../board-position.ts";
+import { pieceAt } from "./board-position.ts";
+import type { BoardSquares, Piece, Rank } from "./board-position.ts";
 
 export type Color = "white" | "black";
 export type Position = Readonly<{

@@ -1,15 +1,16 @@
 # Chess Project Plan
 
-Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules and computer player are implemented here. Neither the app nor its tests depend on an external chess library.
+Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules and beginner opponent are implemented here. Stronger levels run a local Stockfish worker.
 
 ## Boundaries
 
-### Rules
+The project has one build and three source modules. `src/main.tsx` assembles the Solid view and the engine presets. The view and engines use the public rules API in `src/rules/index.ts`. The view imports only the engine contract and receives presets from the entry point.
 
-`src/board-position.ts` defines the board as eight ranks from a8 to h1. Square indices always run from 0 at a8 to 63 at h1, even when playing Black.
+### Rules
 
 `src/rules/` is independent of Solid, browser APIs and the computer player.
 
+- `board-position.ts` defines the board as eight ranks from a8 to h1. Square indices always run from 0 at a8 to 63 at h1, even when playing Black.
 - `position.ts` defines positions and moves. Applying a generated move copies the board and changed ranks, updates special move rights and advances the clocks.
 - `moves.ts` traces attacks independently of legal moves. It generates candidates, checks the castling path and filters out moves that leave the moving king in check.
 - `fen.ts` parses and writes six-field FEN. Validation checks structure, counters, kings, material limits and consistency of special move rights. The fullmove number uses `bigint` so it stays exact as moves are played. Validation does not prove that a position can be reached from the opening. The repetition key omits clocks and retains the en passant target only when a legal capture exists.
@@ -19,19 +20,23 @@ Run `npm test` for standard perft positions, focused rules cases and search test
 
 ### Presentation
 
-`src/main.tsx` loads configuration and mounts `GameView.tsx`, which owns the current game, player choices, move list, FEN controls and worker lifetime. A future host page can mount the same view.
+`src/ui/GameView.tsx` owns the current game, player choices, move list and FEN controls. It renders the labels and credits supplied by the preset configuration. A future host page can mount the same view with its own presets.
 
-`src/Board.tsx` owns selection, promotion, pointer capture, keyboard navigation and a grid of labeled buttons. Click, tap, drag and keyboard actions all use the current legal moves. The board animates accepted moves from either player, including the rook during castling. It clears pending input when the game or orientation changes.
+`src/ui/Board.tsx` owns selection, promotion, pointer capture, keyboard navigation and a grid of labeled buttons. Click, tap, drag and keyboard actions all use the current legal moves. The board animates accepted moves from either player, including the rook during castling. It clears pending input when the game or orientation changes.
 
-`src/board-canvas.ts` draws positions and maps viewport coordinates using the canvas bounds. `src/piece-art.ts` paints pieces with SVG paths and the Canvas 2D API. The canvas coalesces redraws into one animation frame and stays idle when stationary. Pickup, move and hint transitions honor reduced motion.
+`src/ui/board-canvas.ts` draws positions and maps viewport coordinates using the canvas bounds. `src/ui/piece-art.ts` paints pieces with SVG paths and the Canvas 2D API. The canvas coalesces redraws into one animation frame and stays idle when stationary. Pickup, move and hint transitions honor reduced motion.
 
-`public/config/board.json` supplies input timing, animation durations and appearance. `src/board-config.ts` validates the file at startup. Durations use milliseconds, the drag threshold uses CSS pixels and marker dimensions use percentages of square width. A zero pickup delay grabs on press, and a zero animation duration applies the effect immediately.
+`public/config/board.json` supplies input timing, animation durations and appearance. `src/ui/board-config.ts` validates the file at startup. Durations use milliseconds, the drag threshold uses CSS pixels and marker dimensions use percentages of square width. A zero pickup delay grabs on press, and a zero animation duration applies the effect immediately.
 
 ### Computer play
 
-`src/computer/search.ts` uses iterative deepening, negamax with alpha-beta pruning, capture ordering and material and positional evaluation. It considers draw claims for both sides, including claims based on an intended move. In endgames against a lone king, the evaluation favors driving that king to the edge and bringing the other king closer. Normal and Hard extend tactical exchanges at the depth limit. Easy adds variation. These are search settings without calibrated ratings.
+`src/engines/types.ts` defines the search contract. An engine receives an immutable game snapshot and an `AbortSignal`. It returns a move or a draw claim. To swap engines, implement `EngineSearch` in a separate adapter and bind it to a preset in `src/engines/presets.ts`. Keep engine settings, worker details and credits with the engine or preset that uses them.
 
-`src/computer/worker.ts` runs one search per request. The request keeps the history relevant to repetition, starting at the last pawn move or capture. Changing the position, players or difficulty cancels the previous worker. Opening the FEN dialog pauses computer play until it closes. The view validates a reply against the current game before applying it. If the worker fails, both players can continue locally.
+`src/engines/builtin/` uses iterative deepening, negamax with alpha-beta pruning, capture ordering and material and positional evaluation. It considers draw claims for both sides, including claims based on an intended move. In endgames against a lone king, the evaluation favors driving that king to the edge and bringing the other king closer. Beginner adds variation and searches one ply with a 100 ms budget. Easy searches up to three plies with tactical extensions and a 250 ms budget. The worker receives history since the last pawn move or capture.
+
+`src/engines/stockfish/` communicates over UCI with the single-threaded Stockfish 19 Lite worker in `public/stockfish/`. The classic worker loader forwards asynchronous WASM startup errors to the app. Normal, Hard, Expert and Master use skill levels 0, 8, 16 and 20 with 300, 500, 1000 and 2000 ms per move. These are uncalibrated settings. The adapter sends FEN and reversible history, normalizing the fullmove number for the engine only. It matches the reply against legal moves and takes an available draw claim when the primary score establishes a draw or worse.
+
+`src/engines/search-worker.ts` manages a worker per computer turn. It terminates the worker after a reply, failure, cancellation or 30-second timeout. The view cancels searches when the game, players or preset changes, or when the FEN dialog opens. The rules API validates moves and claims before the view accepts them. If a search fails, both players can continue locally.
 
 ## Next steps
 

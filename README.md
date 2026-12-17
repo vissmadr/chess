@@ -1,10 +1,12 @@
 # Chess
 
-Play chess locally with a friend or against a computer in your browser. The rules and opponent are written in TypeScript. SolidJS handles the interface and Vite builds the app. No chess library, engine download or server is required.
+Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. Static hosting is sufficient.
 
 ## Playing
 
-Choose **Two players**, **Play as White** or **Play as Black**. Switching players keeps the current game. The board faces you against the computer. Choose Easy, Normal or Hard to change its search depth and time budget.
+Choose **Two players**, **Play as White** or **Play as Black**. Switching players keeps the current game. The board faces you against the computer. Beginner and Easy use the built-in TypeScript opponent. Normal (default), Hard, Expert and Master load Stockfish 19 Lite on the computer’s first turn. These settings have no calibrated ratings.
+
+The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
 Click or tap a movable piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Select a different friendly piece to change selection. Dropping anywhere other than a legal destination cancels the drag.
 
@@ -24,6 +26,8 @@ npm run dev
 - `npm test` runs the move-count, rules and computer tests.
 - `npm run check` checks TypeScript.
 - `npm run build` checks types and builds the app and worker in `dist/`.
+
+The source is split into `src/ui/`, `src/rules/`, and `src/engines/`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Change an engine in the presets through the shared search contract.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

@@ -3,11 +3,8 @@ import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMo
 import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter } from "./board-canvas";
 import type { BoardPoint } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
-import { boardSize, pieceAt, squareName } from "./board-position";
-import type { Piece } from "./board-position";
-import type { Game } from "./rules/game";
-import { promotionPiece, promotions } from "./rules/position";
-import type { Move, Promotion } from "./rules/position";
+import { boardSize, pieceAt, promotionPiece, promotions, squareName } from "../rules/index.ts";
+import type { Game, Move, Piece, Promotion } from "../rules/index.ts";
 import { describe } from "./piece-art";
 import styles from "./Board.module.css";
 

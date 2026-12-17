@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { squareName } from "../src/board-position.ts";
-import { chooseReply, createSearchRequest } from "../src/computer/search.ts";
-import { parseFen, startingFen, toFen } from "../src/rules/fen.ts";
-import { applyMove, claimDraw, createGame, drawClaim, lastMoveText } from "../src/rules/game.ts";
+import { parseFen, startingFen } from "../src/rules/fen.ts";
+import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, squareName, toFen } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
+import { play, uci } from "./fixtures.mjs";
 
 function perft(position, depth) {
   const moves = legalMoves(position);
@@ -32,20 +31,6 @@ for (const [fen, depth, count] of positions) {
     assert.equal(perft(position, depth), count);
     assert.equal(toFen(position), fen);
   });
-}
-
-function uci(move) {
-  return squareName(move.from) + squareName(move.to) + (move.promotion ?? "");
-}
-
-function play(game, ...moves) {
-  for (const text of moves) {
-    const move = game.moves.find((candidate) => uci(candidate) === text);
-    assert.ok(move, `${text} illegal from ${toFen(game.position)}`);
-    game = applyMove(game, move);
-    assert.ok(game);
-  }
-  return game;
 }
 
 test("malformed FEN reports the invalid field", () => {
@@ -170,58 +155,4 @@ test("50 and 75 moves are separate thresholds and mate takes precedence", () => 
   const onlyPawnMoves = createGame("8/8/8/8/8/8/P1k5/K7 w - - 99 50");
   assert.ok(onlyPawnMoves.moves.length);
   assert.equal(drawClaim(onlyPawnMoves), null);
-});
-
-test("each difficulty finds mate in one and leaves the input game intact", () => {
-  const game = play(createGame(), "f2f3", "e7e5", "g2g4");
-  for (const difficulty of ["easy", "normal", "hard"]) {
-    const reply = chooseReply({ game, difficulty });
-    assert.equal(uci(reply.move), "d8h4");
-    assert.equal(applyMove(game, reply.move).result, "Checkmate");
-  }
-  assert.equal(game.result, null);
-});
-
-test("the computer can claim a draw in a lost position", () => {
-  const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 100 51");
-  assert.deepEqual(chooseReply({ game, difficulty: "normal" }), { claim: true });
-});
-
-test("the computer avoids giving the opponent an intended fifty-move claim", () => {
-  const game = createGame("7k/8/8/2Q5/8/8/2P5/2K5 w - - 98 50");
-  assert.ok(drawClaim(play(game, "c5g1")).intended);
-  const reply = chooseReply({ game, difficulty: "normal" });
-  assert.ok(reply.move);
-  const next = applyMove(game, reply.move);
-  assert.ok(next);
-  assert.equal(next.position.halfmoves, 0);
-});
-
-test("the computer converts queen and rook endgames against a lone king", () => {
-  for (const piece of ["Q", "R"]) {
-    let game = createGame(`8/8/8/3k4/8/3K4/8/${piece}7 w - - 0 1`);
-    for (let ply = 0; ply < 60 && !game.result; ply++) {
-      const { move } = chooseReply({ game, difficulty: "normal" });
-      assert.ok(move);
-      game = applyMove(game, move);
-      assert.ok(game);
-    }
-    assert.equal(game.result, "Checkmate", `Endgame with ${piece}`);
-    assert.equal(game.position.turn, "black");
-  }
-});
-
-test("worker requests retain repetition history since the last pawn move or capture", () => {
-  const cycle = ["g8f6", "g1f3", "f6g8", "f3g1"];
-  const game = play(createGame(), "e2e4", ...cycle, ...cycle.slice(0, 3));
-  const request = structuredClone(createSearchRequest(game, "normal"));
-  let first = request.game;
-  while (first.previous) first = first.previous;
-  assert.equal(uci(first.lastMove), "e2e4");
-  let originalStart = game;
-  while (originalStart.previous) originalStart = originalStart.previous;
-  assert.equal(toFen(originalStart.position), startingFen);
-  assert.deepEqual(drawClaim(request.game), drawClaim(game));
-  const next = applyMove(request.game, drawClaim(request.game).intended);
-  assert.equal(next.claim, "Threefold repetition");
 });
