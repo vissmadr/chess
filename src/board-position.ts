@@ -5,6 +5,9 @@ type Square = Piece | null;
 type Rank = readonly [Square, Square, Square, Square, Square, Square, Square, Square];
 export type BoardSquares = readonly [Rank, Rank, Rank, Rank, Rank, Rank, Rank, Rank];
 
+export const files = "abcdefgh";
+export const boardSize = files.length;
+
 const emptyRank: Rank = [null, null, null, null, null, null, null, null];
 
 export const startingSquares: BoardSquares = [

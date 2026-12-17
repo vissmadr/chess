@@ -1,15 +1,17 @@
 body {
   margin: 0;
-  background-color: #faf8f3;
-  color: #2b231c;
+  background: #17201d;
+  color: #edbe80;
+  font: .875rem/1.5 ui-monospace, monospace;
 }
 
 main {
-  width: min(36rem, calc(100% - 2rem));
-  margin: 3rem auto;
+  width: min(48rem, calc(100% - 2rem), max(18rem, 100svh - 9rem));
+  margin: 2rem auto;
 }
 
 h1 {
-  margin: 0 0 1rem 1.25rem;
-  font: 500 clamp(2.5rem, 8vw, 4rem)/1 Georgia, serif;
+  margin: 0 0 1.25rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1;
 }
