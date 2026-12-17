@@ -121,8 +121,10 @@ function fields(position: Position, target: number | null) {
   return `${board} ${side} ${position.castling || "-"} ${target === null ? "-" : squareName(target)}`;
 }
 
-export function toFen(position: Position) {
-  return `${fields(position, position.enPassant)} ${position.halfmoves} ${position.fullmove}`;
+export function toFen(position: Position, legalMoves?: readonly LegalMove[]) {
+  // When legal moves are supplied, include only an en passant target that can be used.
+  const positionFields = legalMoves ? repetitionKey(position, legalMoves) : fields(position, position.enPassant);
+  return `${positionFields} ${position.halfmoves} ${position.fullmove}`;
 }
 
 export function repetitionKey(position: Position, moves: readonly LegalMove[]) {

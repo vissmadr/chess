@@ -20,7 +20,7 @@ function positionCommand(game: Game) {
     start = start.previous;
   }
   // Stockfish uses a fixed-width move counter. Keep arbitrary FEN counters in the app.
-  const fen = toFen({ ...start.position, fullmove: 1n });
+  const fen = toFen({ ...start.position, fullmove: 1n }, start.moves);
   return "position fen " + fen + (moves.length ? " moves " + moves.reverse().join(" ") : "");
 }
 
@@ -30,7 +30,7 @@ export function startUci(
   send: (command: string) => void,
 ) {
   let phase: "uci" | "ready" | "search" = "uci";
-  let score: number | null = null;
+  let isDrawOrWorse = false;
   send("uci");
 
   return (data: unknown): EngineReply | undefined => {
@@ -55,11 +55,14 @@ export function startUci(
       return;
     }
     if (line.startsWith("info ")) {
+      if (line.startsWith("info string ")) return;
       const pv = line.match(/\bmultipv (\d+)/);
-      const evaluation = line.match(/\bscore (?:cp|mate) (-?\d+)(?: (upperbound|lowerbound))?/);
+      // Lozza reports bound types in place of the score unit.
+      const evaluation = line.match(/\bscore (cp|mate|upperbound|lowerbound) (-?\d+)(?: (upperbound|lowerbound))?/);
       if (evaluation && (!pv || pv[1] === "1")) {
-        // A lower bound cannot establish that the position is drawn or worse.
-        score = evaluation[2] === "lowerbound" ? null : Number(evaluation[1]);
+        const [, unit, value, bound] = evaluation;
+        const isLowerBound = unit === "lowerbound" || bound === "lowerbound";
+        isDrawOrWorse = !isLowerBound && Number(value) <= 0;
       }
       return;
     }
@@ -67,7 +70,7 @@ export function startUci(
     if (!best) return;
     const move = game.moves.find(candidate => uci(candidate) === best);
     if (!move) throw new Error("Illegal UCI move: " + best);
-    return score !== null && score <= 0 && drawClaim(game) ? { claim: true } : { move };
+    return isDrawOrWorse && drawClaim(game) ? { claim: true } : { move };
   };
 }
 

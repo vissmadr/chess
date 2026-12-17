@@ -102,9 +102,20 @@ test("UCI engines get reversible history with a supported fullmove number", () =
   const { commands, read } = uciSession(game);
   read("uciok");
   read("readyok");
-  const fen = toFen({ ...start.position, fullmove: 1n });
+  const fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1";
   assert.equal(commands.at(-2), `position fen ${fen} moves g1f3 b8c6`);
+  assert.equal(toFen(start.position).split(" ")[3], "e6");
   assert.equal(game.position.fullmove, 100000000000000000001n);
+});
+
+test("UCI positions retain en passant only when the capture is legal", () => {
+  for (const [rank, target] of [["5pPK", "f6"], ["r4pPK", "-"]]) {
+    const game = createGame(`7k/8/8/${rank}/8/8/8/8 w - f6 0 1`);
+    const { commands, read } = uciSession(game);
+    read("uciok");
+    read("readyok");
+    assert.equal(commands.at(-2), `position fen 7k/8/8/${rank}/8/8/8/8 w - ${target} 0 1`);
+  }
 });
 
 test("UCI engines consider the primary score when deciding whether to claim a draw", () => {
@@ -115,6 +126,19 @@ test("UCI engines consider the primary score when deciding whether to claim a dr
     read("readyok");
     read("info depth 5 multipv 1 score " + score);
     read("info depth 5 multipv 2 score cp -300");
+    read("info string previous score cp 999");
+    assert.equal("claim" in read("bestmove a1a2"), canClaim);
+  }
+});
+
+test("Lozza aspiration bounds update the score used for draw claims", () => {
+  const game = createGame("7k/8/8/8/8/8/8/R3K3 w - - 99 1");
+  for (const [exact, bound, canClaim] of [[-5, "lowerbound 5", false], [5, "upperbound -5", true]]) {
+    const { read } = uciSession(game, { Hash: 4 });
+    read("uciok");
+    read("readyok");
+    read("info depth 5 score cp " + exact);
+    read(`info depth 6 seldepth 8 score ${bound} nodes 500 time 12 hashfull 1 pv a1a2`);
     assert.equal("claim" in read("bestmove a1a2"), canClaim);
   }
 });
