@@ -33,9 +33,8 @@ export function History(props: {
   });
 
   return (
-    <section class={styles.history} aria-label="Move history">
-      <h2><Icon name="moves" /> Moves <Show when={last()}><small>{props.cursor} / {last()}</small></Show></h2>
-      <div class={styles.moves} ref={list}>
+    <>
+      <div class={styles.moves} ref={list} role="group" aria-label="Move history">
         <For each={props.line.slice(1)}>
           {(game, index) => {
             const previous = game.previous;
@@ -61,6 +60,6 @@ export function History(props: {
         <button aria-label="Next move" disabled={props.cursor === last()} onClick={() => props.go(props.cursor + 1)}><Icon name="next" /></button>
         <button aria-label="Last position" disabled={props.cursor === last()} onClick={() => props.go(last())}><Icon name="last" /></button>
       </div>
-    </section>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount } from "solid-js";
 
 import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter } from "./board-canvas";
-import type { BoardPoint, MovingPiece } from "./board-canvas";
+import type { BoardPoint, CoordinateMode, MovingPiece } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
 import { boardSize, pieceAt, promotionPiece, promotions, squareName } from "../rules/index.ts";
 import type { BoardSquares, Game, Move, Piece, Promotion } from "../rules/index.ts";
@@ -38,6 +38,7 @@ export function Board(props: {
   config: BoardConfig;
   game: Game;
   flipped: boolean;
+  coordinates: CoordinateMode;
   disabled: boolean;
   preview: Move | undefined;
   onMove: (move: Move) => boolean;
@@ -178,6 +179,7 @@ export function Board(props: {
     }
     drawBoard(canvas, squares(), props.config.appearance, {
       flipped: props.flipped,
+      coordinates: props.coordinates,
       preview: props.preview,
       lastMove: props.editor ? null : props.game.lastMove,
       checkedKing: props.editor ? null : props.game.checkedKing,
@@ -222,7 +224,7 @@ export function Board(props: {
     });
   });
 
-  createEffect(on([selection, () => props.config.appearance, () => props.preview], requestDraw));
+  createEffect(on([selection, () => props.config.appearance, () => props.coordinates, () => props.preview], requestDraw));
   const boardState = () => ({
     game: props.game,
     flipped: props.flipped,

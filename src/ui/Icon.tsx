@@ -6,6 +6,7 @@ const paths = {
   editor: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4",
   puzzle: "M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 0 0 6v5h-6a3 3 0 1 0-6 0H3z",
   flip: "M3 8h17l-5-5M21 16H4l5 5",
+  coordinates: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 3v18M15 3v18M3 9h18M3 15h18",
   first: "M6 5v14M18 5l-7 7 7 7",
   previous: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",

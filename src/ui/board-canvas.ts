@@ -1,10 +1,12 @@
-import { boardSize, files, pieceAt } from "../rules/index.ts";
+import { boardSize, colorOf, pieceAt, squareName } from "../rules/index.ts";
 import type { BoardSquares, Move, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
 import { drawFragments, drawPiece } from "./piece-art";
 
 const squareSize = 100;
 const squareMiddle = squareSize / 2;
+
+export type CoordinateMode = "none" | "edges" | "all";
 
 // Positions are measured in squares from the top left of the board.
 export type BoardPoint = { x: number; y: number };
@@ -20,6 +22,7 @@ export type MovingPiece = {
 type BoardDrawing = {
   selected: number | null;
   flipped: boolean;
+  coordinates: CoordinateMode;
   preview: Move | undefined;
   lastMove: { from: number; to: number } | null;
   checkedKing: number | null;
@@ -121,7 +124,10 @@ export function drawBoard(
   const captureRingWidth = squareSize * appearance.captureRingWidthPercent / 100;
   const captureRingRadius = squareMiddle - captureRingWidth / 2;
   const dropOutlineWidth = squareSize * appearance.dropOutlineWidthPercent / 100;
-  context.font = "bold 14px system-ui";
+  const centered = drawing.coordinates === "all";
+  context.font = centered ? "bold 40px system-ui" : "bold 14px system-ui";
+  context.textAlign = centered ? "center" : "left";
+  context.textBaseline = centered ? "middle" : "alphabetic";
   for (let row = 0; row < boardSize; row++) {
     for (let column = 0; column < boardSize; column++) {
       const index = orient(row * boardSize + column, drawing.flipped);
@@ -168,10 +174,25 @@ export function drawBoard(
         context.strokeRect(inset, inset, squareSize - dropOutlineWidth, squareSize - dropOutlineWidth);
       }
 
-      context.fillStyle = light ? appearance.lightSquareLabelColor : appearance.darkSquareLabelColor;
-      if (column === 0) context.fillText(String(drawing.flipped ? row + 1 : boardSize - row), 4, 15);
-      if (row === boardSize - 1) context.fillText(files.charAt(index % boardSize), 87, 95);
+      const lightBackground = centered && piece ? colorOf(piece) === "white" : light;
+      const labelColor = lightBackground ? appearance.lightSquareLabelColor : appearance.darkSquareLabelColor;
+      if (drawing.coordinates === "edges") {
+        context.fillStyle = labelColor;
+        if (column === 0) context.fillText(squareName(index).charAt(1), 4, 15);
+        if (row === boardSize - 1) context.fillText(squareName(index).charAt(0), 87, 95);
+      }
       if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece);
+      if (centered) {
+        const label = squareName(index);
+        if (piece) {
+          context.strokeStyle = lightBackground ? appearance.darkSquareLabelColor : appearance.lightSquareLabelColor;
+          context.lineWidth = 6;
+          context.lineJoin = "round";
+          context.strokeText(label, squareMiddle, squareMiddle);
+        }
+        context.fillStyle = labelColor;
+        context.fillText(label, squareMiddle, squareMiddle);
+      }
     }
   }
 

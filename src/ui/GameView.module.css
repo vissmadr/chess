@@ -58,6 +58,15 @@
   min-height: 3.25rem;
 }
 
+.strip .row {
+  gap: 0;
+}
+
+.strip button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}
+
 .strip > canvas {
   width: 2rem;
   background: #61696e;
@@ -112,16 +121,6 @@
 }
 
 @container (max-width: 22rem) {
-  .strip button span {
-    display: none;
-  }
-
-  .strip button {
-    padding: .4rem;
-    min-width: 2.5rem;
-    min-height: 2.5rem;
-  }
-
   .captures canvas {
     width: 1rem;
   }
@@ -166,11 +165,11 @@
   accent-color: var(--gold);
 }
 
-.panel:last-child {
+.panel:has(.history) {
   flex: 1 0 auto;
 }
 
-.panel[inert] {
+.history[inert] {
   opacity: .5;
 }
 

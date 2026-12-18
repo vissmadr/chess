@@ -4,6 +4,7 @@ import type { ComputerOptions, EngineSearch } from "../engines/types.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
 import { Board } from "./Board";
+import type { CoordinateMode } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
 import { createEditor } from "./Editor";
 import { Evaluation } from "./Evaluation";
@@ -13,10 +14,16 @@ import { material } from "./material";
 import { describe } from "./piece-art";
 import type { Solution } from "./Practice";
 import { createPractice } from "./Practice";
-import { ToolPanel } from "./ToolPanel";
+import { PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
 const selfPlayPauseMs = 1000;
+
+const coordinateActions = {
+  none: { next: "edges", label: "Show edge coordinates" },
+  edges: { next: "all", label: "Show coordinates on every square" },
+  all: { next: "none", label: "Hide coordinates" },
+} as const;
 
 function status(game: Game) {
   const { turn } = game.position;
@@ -36,6 +43,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [history, setHistory] = createSignal<HistoryState>({ line: [createGame()], cursor: 0 });
   const [previous, setPrevious] = createSignal<{ history: HistoryState; flipped: boolean }>();
   const line = createMemo(() => history().line);
+  const moveCount = () => line().length - 1;
   const cursor = () => history().cursor;
   const game = createMemo(() => {
     const current = line()[cursor()];
@@ -46,6 +54,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [once, setOnce] = createSignal(false);
   const [computerOpen, setComputerOpen] = createSignal(false);
   const [evaluationOpen, setEvaluationOpen] = createSignal(false);
+  const [movesOpen, setMovesOpen] = createSignal(false);
   const [evaluationTime, setEvaluationTime] = createSignal(750);
   const [previewMove, setPreviewMove] = createSignal<Move>();
   let awaitingReply: Game | undefined;
@@ -58,6 +67,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   });
   const [computerFailed, setComputerFailed] = createSignal(false);
   const [flipped, setFlipped] = createSignal(false);
+  const [coordinates, setCoordinates] = createSignal<CoordinateMode>("none");
+  const coordinateAction = () => coordinateActions[coordinates()];
   const [puzzles, setPuzzles] = createSignal(false);
   let tools!: HTMLDivElement;
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
@@ -167,7 +178,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   }
 
   createEffect(() => {
-    if (!puzzles() || editor.unlocked() || cursor() !== line().length - 1) return;
+    if (!puzzles() || editor.unlocked() || cursor() !== moveCount()) return;
     const move = practice.reply();
     if (!move || game().result) return;
     const timer = window.setTimeout(() => play(move), 450);
@@ -235,7 +246,13 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           </div>
         </div>
         <Show when={bottom() !== color} fallback={<span role="status">{!editor.unlocked() && status(game())}</span>}>
-          <button onClick={flip} aria-label="Flip board"><Icon name="flip" /><span>Flip board</span></button>
+          <div class={styles.row}>
+            <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>
+            <button onClick={() => setCoordinates(coordinateAction().next)}
+              aria-label={coordinateAction().label} title={coordinateAction().label}>
+              <Icon name="coordinates" />
+            </button>
+          </div>
         </Show>
       </div>
     );
@@ -256,7 +273,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       </header>
       <div class={styles.table}>
         {playerStrip(flipped() ? "white" : "black")}
-        <Board config={props.config} game={game()} flipped={flipped()} onMove={play}
+        <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           editor={editor.board()} disabled={boardDisabled()} preview={previewMove()} />
         {playerStrip(bottom())}
       </div>
@@ -264,16 +281,16 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         <Show when={puzzles() && !editor.unlocked()}>
           <practice.Controls stopAI={stopComputer} />
         </Show>
-        <ToolPanel title="Editor" icon="editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
+        <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
           <editor.Controls />
         </ToolPanel>
-        <ToolPanel title="Evaluation" icon="evaluation" enabled={evaluationOpen()}
+        <ToolPanel title="Evaluation" detail={<PanelSpinner />} enabled={evaluationOpen()}
           onToggle={() => setEvaluationOpen(!evaluationOpen())}>
           <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
             milliseconds={evaluationTime()} setMilliseconds={setEvaluationTime}
             play={play} editing={editor.unlocked()} preview={setPreviewMove} />
         </ToolPanel>
-        <ToolPanel title="Computer" icon="ai" enabled={computerOpen()} onToggle={() => {
+        <ToolPanel title="Computer" detail={<PanelSpinner />} enabled={computerOpen()} onToggle={() => {
           if (computerOpen()) stopComputer();
           setComputerOpen(!computerOpen());
         }}>
@@ -295,22 +312,25 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
               onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
           </label>
         </ToolPanel>
-        <section class={styles.panel} aria-label="Game controls" inert={editor.unlocked()}>
-          <Show when={claim()}>{available => (
-            <button onClick={() => {
-              const drawn = claimDraw(game());
-              if (drawn) record(drawn);
-            }}>
-              Claim draw
-              <Show when={available().intended}>{move => " with " + notation(game(), move())}</Show>
-            </button>
-          )}</Show>
-          <History line={line()} cursor={cursor()} go={setCursor} />
-          <div class={styles.row}>
-            <button disabled={!cursor() && !game().beforeClaim} onClick={undo}><Icon name="undo" /> Undo</button>
-            <Show when={previous()}><button onClick={restore}>Previous board</button></Show>
-          </div>
-        </section>
+        <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}
+          detail={<Show when={moveCount()}><small>{cursor()} / {moveCount()}</small></Show>}>
+          <section class={styles.history} aria-label="Game controls" inert={editor.unlocked()}>
+            <Show when={claim()}>{available => (
+              <button onClick={() => {
+                const drawn = claimDraw(game());
+                if (drawn) record(drawn);
+              }}>
+                Claim draw
+                <Show when={available().intended}>{move => " with " + notation(game(), move())}</Show>
+              </button>
+            )}</Show>
+            <History line={line()} cursor={cursor()} go={setCursor} />
+            <div class={styles.row}>
+              <button disabled={!cursor() && !game().beforeClaim} onClick={undo}><Icon name="undo" /> Undo</button>
+              <Show when={previous()}><button onClick={restore}>Previous board</button></Show>
+            </div>
+          </section>
+        </ToolPanel>
       </div>
     </main>
   );
