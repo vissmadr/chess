@@ -6,7 +6,8 @@
   "animation": {
     "pickupDurationMs": 65,
     "hintFadeDurationMs": 65,
-    "moveDurationMs": 150
+    "moveDurationMs": 150,
+    "captureDurationMs": 310
   },
   "appearance": {
     "lightSquareColor": "#ced3d3",

@@ -137,3 +137,31 @@ export function drawPiece(context: CanvasRenderingContext2D, piece: Piece) {
   context.fillStyle = colors.edge;
   context.fill(detail);
 }
+
+// The cuts meet along shared edges in the original 100 × 100 artwork.
+const fragments = [
+  { cut: "M0 0 H54 L44 39 L0 48 Z", x: 34, y: 27, dx: -42, dy: -57, spin: -2 },
+  { cut: "M54 0 H100 V31 L44 39 Z", x: 64, y: 23, dx: 36, dy: -68, spin: 1.6 },
+  { cut: "M0 48 L44 39 L52 57 L0 72 Z", x: 33, y: 53, dx: -66, dy: -28, spin: 2.4 },
+  { cut: "M44 39 L100 31 V65 L52 57 Z", x: 63, y: 49, dx: 60, dy: -36, spin: -1.8 },
+  { cut: "M0 72 L52 57 L37 100 H0 Z", x: 32, y: 79, dx: -54, dy: 2, spin: -1.5 },
+  { cut: "M52 57 L62 100 H37 Z", x: 50, y: 78, dx: -10, dy: 18, spin: 2.2 },
+  { cut: "M52 57 L100 65 V100 H62 Z", x: 69, y: 77, dx: 52, dy: 8, spin: 1.9 },
+].map(fragment => ({ ...fragment, cut: new Path2D(fragment.cut) }));
+
+export function drawFragments(context: CanvasRenderingContext2D, piece: Piece, progress: number) {
+  const travel = 1 - (1 - progress) ** 2;
+  const fall = 42 * progress ** 2;
+  const size = 1 - 0.7 * travel;
+  for (const { cut, x, y, dx, dy, spin } of fragments) {
+    context.save();
+    context.globalAlpha = 1 - progress ** 2;
+    context.translate(x + dx * travel, y + dy * travel + fall);
+    context.rotate(spin * travel);
+    context.scale(size, size);
+    context.translate(-x, -y);
+    context.clip(cut);
+    drawPiece(context, piece);
+    context.restore();
+  }
+}

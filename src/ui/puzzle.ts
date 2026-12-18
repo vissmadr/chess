@@ -17,6 +17,17 @@ export function puzzleLine(puzzle: { id: string; fen: string; moves: string }) {
   return line;
 }
 
+// A legal detour leaves the solution. Moves after the last answer keep it solved.
+export function solutionStep(solution: readonly Game[], played: readonly Game[], cursor: number) {
+  const end = Math.min(cursor, solution.length - 1);
+  for (let index = 1; index <= end; index++) {
+    const expected = solution[index]?.lastMove;
+    const actual = played[index]?.lastMove;
+    if (!expected || !actual || uci(expected) !== uci(actual)) return -1;
+  }
+  return end;
+}
+
 function isPuzzle(value: unknown): value is Puzzle {
   return typeof value === "object" && value !== null
     && "id" in value && typeof value.id === "string"

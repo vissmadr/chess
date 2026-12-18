@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { readQuery, searchPuzzles } from "../server/puzzles.ts";
 import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
-import { puzzleLine } from "../src/ui/puzzle.ts";
+import { play, uci } from "./fixtures.mjs";
+import { puzzleLine, solutionStep } from "../src/ui/puzzle.ts";
 import { defaults } from "../src/puzzles.ts";
 
 function database(t) {
@@ -70,4 +71,22 @@ test("starter puzzles fit the default range and have playable solutions", () => 
     assert.ok(puzzleLine(puzzle).length >= 2);
   }
   assert.ok(readQuery(new URLSearchParams("min=300&max=3400")));
+});
+
+test("puzzle progress follows the displayed moves through detours, review and continued play", () => {
+  const solution = puzzleLine(starterPuzzles[2]);
+  const start = solution[0];
+  const detour = start.moves.find(move => uci(move) !== uci(solution[1].lastMove));
+  const branch = [start, play(start, uci(detour))];
+  assert.equal(solutionStep(solution, branch, 1), -1);
+  assert.equal(solutionStep(solution, branch, 0), 0);
+
+  const played = [start];
+  for (const step of solution.slice(1)) {
+    played.push(play(played.at(-1), uci(step.lastMove)));
+  }
+  const last = played.at(-1);
+  played.push(play(last, uci(last.moves[0])));
+  assert.equal(solutionStep(solution, played, 1), 1);
+  assert.equal(solutionStep(solution, played, played.length - 1), solution.length - 1);
 });

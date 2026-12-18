@@ -5,6 +5,8 @@ import { parseFen, startingFen } from "../src/rules/fen.ts";
 import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, squareName, toFen } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
+import { editorDraft, placePiece } from "../src/ui/editor-draft.ts";
+import { material } from "../src/ui/material.ts";
 import { play, uci } from "./fixtures.mjs";
 
 function perft(position, depth) {
@@ -44,6 +46,39 @@ test("malformed FEN reports the invalid field", () => {
   assert.throws(() => createGame(startingFen.replace("0 1", "3.5 1")), /halfmove/);
   assert.throws(() => createGame(startingFen.replace("0 1", "0 0")), /fullmove/);
   assert.throws(() => createGame("8/8/8/4k3/4K3/8/8/8 b - - 0 1"), /check/);
+});
+
+test("editing a FEN previews only the validated text and preserves an unchanged game", () => {
+  const game = play(createGame(), "e2e4", "e7e5");
+  const original = toFen(game.position);
+  const edited = editorDraft(game, game.position, startingFen);
+  assert.equal(edited.game.previous, null);
+  assert.equal(edited.position, edited.game.position);
+  assert.equal(toFen(edited.position), startingFen);
+
+  const incomplete = editorDraft(game, edited.position, "8/8");
+  assert.equal(incomplete.game, null);
+  assert.equal(incomplete.position, edited.position);
+  assert.match(incomplete.error, /six fields/);
+  assert.equal(editorDraft(game, incomplete.position, " " + original).game, game);
+});
+
+test("erasing an empty square preserves history and editing a rook clears only its castling right", () => {
+  const game = play(createGame(), "e2e4");
+  const unchanged = placePiece(game.position, 44, null);
+  assert.equal(unchanged, game.position);
+  assert.equal(editorDraft(game, unchanged).game, game);
+
+  const edited = placePiece(game.position, 63, null);
+  assert.equal(edited.castling, "Qkq");
+  assert.equal(edited.enPassant, null);
+  assert.equal(game.position.castling, "KQkq");
+  assert.equal(game.position.enPassant, 44);
+  const missingKing = placePiece(edited, 60, null);
+  const invalid = editorDraft(game, missingKing);
+  assert.equal(invalid.position, missingKing);
+  assert.equal(invalid.game, null);
+  assert.match(invalid.error, /white king/);
 });
 
 test("FEN fullmove numbers stay exact across Black's move", () => {
@@ -169,4 +204,19 @@ test("practice starts after the setup move and replays a legal solution", async 
   assert.deepEqual(line.map(game => uci(game.lastMove)), puzzle.moves.split(" "));
   assert.throws(() => puzzleLine({ ...puzzle, moves: "e8e7" }), /Incomplete/);
   assert.throws(() => puzzleLine({ ...puzzle, moves: "a1a2" }), /Invalid move/);
+});
+
+test("material follows captures in the selected line, including en passant", () => {
+  const game = play(createGame(), "e2e4", "a7a6", "e4e5", "d7d5", "e5d6");
+  assert.deepEqual(material(game).white, { captures: ["p"], advantage: 1 });
+  assert.deepEqual(material(game.previous).white, { captures: [], advantage: 0 });
+  const reply = material(play(game, "c7d6"));
+  assert.deepEqual(reply.black.captures, ["P"]);
+  assert.equal(reply.white.advantage, 0);
+});
+
+test("material counts starting pieces and promotions separately from captures", () => {
+  const game = createGame("1r5k/P7/8/8/8/8/8/7K w - - 0 1");
+  assert.deepEqual(material(game).black, { captures: [], advantage: 4 });
+  assert.deepEqual(material(play(game, "a7b8q")).white, { captures: ["r"], advantage: 9 });
 });

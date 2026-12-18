@@ -1,7 +1,7 @@
 import { applyMove, drawClaim, pieceAt, toFen, uci } from "../rules/index.ts";
-import type { Game } from "../rules/index.ts";
+import type { Game, LegalMove } from "../rules/index.ts";
 import { searchWorker } from "./search-worker.ts";
-import type { EngineReply, EngineSearch } from "./types.ts";
+import type { Analyze, Candidate, EngineReply, EngineSearch } from "./types.ts";
 
 export type Difficulty = Readonly<{
   milliseconds: number;
@@ -85,15 +85,35 @@ export function startLozza(
   send: (command: string) => void,
   random = Math.random,
 ) {
-  const { variation, depth, milliseconds } = difficulty;
+  const { variation } = difficulty;
   const resets = resetMoves(game);
   // Pick a rank up front so most searches only need one line.
   const rank = resets.length ? Math.min(12, game.moves.length) : chooseRank(game, variation, random);
+  return startSearch<EngineReply>(game, difficulty, rank, send, (move, report) => {
+    // Lozza checks its fifty-move cutoff before checkmate in the search tree.
+    if (game.position.halfmoves >= 99) {
+      const mate = game.moves.find(candidate => applyMove(game, candidate)?.result === "Checkmate");
+      if (mate) return { move: mate };
+    }
+    const primary = report[0];
+    if (primary && !primary.lowerBound && primary.score <= 0 && drawClaim(game)) return { claim: true };
+    const alternative = selectAlternative(report, rank, resets);
+    return { move: alternative ? legalMove(game, alternative) : move };
+  });
+}
+
+function startSearch<T>(
+  game: Game,
+  { depth, milliseconds }: Difficulty,
+  rank: number,
+  send: (command: string) => void,
+  finish: (best: LegalMove, report: readonly Evaluation[]) => T,
+) {
   const report: Evaluation[] = [];
   let phase: "uci" | "ready" | "search" = "uci";
   send("uci");
 
-  return (data: unknown): EngineReply | undefined => {
+  return (data: unknown): T | undefined => {
     if (typeof data !== "string") throw new Error("Expected a UCI message.");
     const line = data.trim();
     if (phase === "uci") {
@@ -119,16 +139,7 @@ export function startLozza(
     }
     const best = line.match(/^bestmove\s+(\S+)/)?.[1];
     if (!best) return;
-    const move = legalMove(game, best);
-    // Lozza checks its fifty-move cutoff before checkmate in the search tree.
-    if (game.position.halfmoves >= 99) {
-      const mate = game.moves.find(candidate => applyMove(game, candidate)?.result === "Checkmate");
-      if (mate) return { move: mate };
-    }
-    const primary = report[0];
-    if (primary && !primary.lowerBound && primary.score <= 0 && drawClaim(game)) return { claim: true };
-    const alternative = selectAlternative(report, rank, resets);
-    return { move: alternative ? legalMove(game, alternative) : move };
+    return finish(legalMove(game, best), report);
   };
 }
 
@@ -138,10 +149,62 @@ function legalMove(game: Game, text: string) {
   return move;
 }
 
+function ranksAhead(line: Evaluation, previous: Evaluation) {
+  if (line.mate !== previous.mate) return line.mate ? line.score > 0 : previous.score < 0;
+  if (!line.mate || Math.sign(line.score) !== Math.sign(previous.score)) return line.score > previous.score;
+  // Prefer a faster win or a longer defense against mate.
+  return line.score < previous.score;
+}
+
 export function createLozzaSearch(directory: string, difficulty: Difficulty): EngineSearch {
   return (game, signal) => searchWorker(
     () => new Worker(directory + "lozza12_256.js"),
     signal,
     send => startLozza(game, difficulty, send),
   );
+}
+
+export function startAnalysis(game: Game, send: (command: string) => void) {
+  const count = Math.min(3, game.moves.length);
+  return startSearch(game, { milliseconds: 750 }, count, send, (best, report) => {
+    const candidates: Candidate[] = [];
+    let previous: Evaluation | undefined;
+    for (const line of report) {
+      if (!line?.move) break;
+      const move = legalMove(game, line.move);
+      // When time runs out the lower ranks can still be from the previous depth.
+      if (previous && ranksAhead(line, previous)) break;
+      if (candidates.some(candidate => candidate.move === move)) break;
+      const score = game.position.turn === "white" ? line.score : -line.score;
+      candidates.push({ move, score, mate: line.mate });
+      previous = line;
+    }
+    if (candidates[0]?.move !== best) throw new Error("Missing evaluation for the best move.");
+    return candidates;
+  });
+}
+
+export function createLozzaAnalysis(directory: string): Analyze {
+  return async function analyze(game, signal): Promise<readonly Candidate[]> {
+    signal.throwIfAborted();
+    const forced = game.moves.length === 1 ? game.moves[0] : undefined;
+    if (!forced) {
+      return searchWorker(
+        () => new Worker(directory + "lozza12_256.js"),
+        signal,
+        send => startAnalysis(game, send),
+      );
+    }
+
+    // Lozza stops at depth one with a single legal move. Search past it.
+    const next = applyMove(game, forced);
+    if (!next) throw new Error("Cannot apply the only legal move.");
+    const side = game.position.turn === "white" ? 1 : -1;
+    if (next.result === "Checkmate") return [{ move: forced, score: side, mate: true }];
+    if (next.result) return [{ move: forced, score: 0, mate: false, forcedDraw: true }];
+    const [best] = await analyze(next, signal);
+    if (!best) throw new Error("Missing evaluation after a forced move.");
+    const winningMove = best.mate && Math.sign(best.score) === side;
+    return [{ ...best, move: forced, score: winningMove ? best.score + side : best.score }];
+  };
 }

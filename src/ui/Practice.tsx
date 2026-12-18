@@ -1,81 +1,51 @@
-import { batch, createEffect, createSignal, onCleanup, Show } from "solid-js";
-import { notation, uci } from "../rules/index.ts";
-import type { Game, Move } from "../rules/index.ts";
-import { History } from "./History";
-import { fetchPuzzles, puzzleLine } from "./puzzle";
+import { createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { notation } from "../rules/index.ts";
+import type { Game } from "../rules/index.ts";
+import { fetchPuzzles, puzzleLine, solutionStep } from "./puzzle";
 import { PuzzleFilters } from "./PuzzleFilters";
 import { starterPuzzles } from "./starter-puzzles";
 import { defaults } from "../puzzles.ts";
 import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import styles from "./GameView.module.css";
 
-export function createPractice(active: () => boolean, orient: (flipped: boolean) => void) {
+export type Solution = Readonly<{ rating: number; line: readonly Game[] }>;
+
+export function createPractice(
+  solution: () => Solution | undefined,
+  played: () => readonly Game[],
+  positionIndex: () => number,
+  start: (solution: Solution) => void,
+) {
   const [filtering, setFiltering] = createSignal(false);
   const [filters, setFilters] = createSignal(defaults);
-  const [remaining, setRemaining] = createSignal<Puzzle[]>(starterPuzzles.slice(1));
+  const [remaining, setRemaining] = createSignal<Puzzle[]>(starterPuzzles);
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   let cursor: string | null = null;
   let controller = new AbortController();
   onCleanup(() => controller.abort());
 
-  const [rating, setRating] = createSignal<number>();
-  const [line, setLine] = createSignal<Game[]>([]);
-  const [progress, setProgress] = createSignal({ step: 0, reached: 0 });
   const [feedback, setFeedback] = createSignal("");
-  const step = () => progress().step;
-  const side = () => line()[0]?.position.turn;
-  const game = () => line()[step()];
-  const solution = () => line()[step() + 1]?.lastMove;
-  const solved = () => step() === line().length - 1;
-  const replying = () => !solved() && step() % 2 === 1;
-  const reviewing = () => step() < progress().reached;
-
-  function open() {
-    if (!game()) choose(starterPuzzles[0]);
-    else orient(side() === "black");
-  }
-
-  function goToStep(step: number) {
-    setFeedback("");
-    setProgress({ ...progress(), step });
-  }
-
-  function advance() {
-    const next = step() + 1;
-    setFeedback("");
-    setProgress({ step: next, reached: next });
-  }
-
-  function play(move: Move) {
-    const expected = solution();
-    if (!expected || uci(move) !== uci(expected)) {
-      setFeedback("Try again");
-      return false;
-    }
-    advance();
-    return true;
-  }
-
-  createEffect(() => {
-    if (!active() || filtering() || !replying() || reviewing()) return;
-    const timer = window.setTimeout(advance, 450);
-    onCleanup(() => window.clearTimeout(timer));
+  const [hintFor, setHintFor] = createSignal<Game>();
+  const [guided, setGuided] = createSignal(true);
+  const current = () => played()[positionIndex()];
+  const step = createMemo(() => {
+    const puzzle = solution();
+    if (!puzzle) return -1;
+    return solutionStep(puzzle.line, played(), positionIndex());
   });
+  const expected = () => step() < 0 ? null : solution()?.line[step() + 1]?.lastMove;
+  const reply = () => guided() && step() % 2 === 1 ? expected() : null;
 
-  function retry() {
+  function retry(puzzle: Solution) {
+    setHintFor(undefined);
     setFeedback("");
-    setProgress({ step: 0, reached: 0 });
-    orient(side() === "black");
+    setGuided(true);
+    start(puzzle);
   }
 
   function choose(puzzle: Puzzle) {
-    const games = puzzleLine(puzzle);
-    batch(() => {
-      setRating(puzzle.rating);
-      setLine(games);
-      retry();
-    });
+    retry({ rating: puzzle.rating, line: puzzleLine(puzzle) });
   }
 
   function apply(filters: Filters, page: PuzzlePage) {
@@ -128,29 +98,44 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
     return <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />;
   }
 
-  function Controls(props: { start: (games: Game[], ai: boolean) => void }) {
-    function hint() {
-      const current = game();
-      const move = solution();
-      if (current && move) setFeedback("Hint · " + notation(current, move));
-    }
+  function message() {
+    if (step() === -1) return "Off solution · Undo to try again";
+    const move = expected();
+    if (!move) return "Solved";
+    const game = current();
+    if (game && hintFor() === game) return "Hint · " + notation(game, move);
+    return game?.position.turn === "white" ? "White to move" : "Black to move";
+  }
 
-    function continuePlay(ai: boolean) {
-      props.start(line().slice(0, step() + 1), ai);
-    }
-
+  function Controls(props: { stopAI: () => void }) {
     return (
-      <>
-        <h2>Puzzles <small>Rating {rating()}</small></h2>
-        <button onClick={() => setFiltering(true)}>Filters · {filters().min} – {filters().max}</button>
-        <strong role="status">{feedback() || (solved() ? "Solved" : "")}</strong>
-        <div class={styles.row}>
-          <button onClick={retry}>Retry</button>
-          <button disabled={solved() || replying()} onClick={hint}>Hint</button>
-          <button class={styles.primary} disabled={!remaining().length} onClick={next}>
-            {loading() && !remaining().length ? "Loading…" : "Next puzzle"}
-          </button>
-        </div>
+      <section class={styles.panel} aria-label="Puzzles">
+        <h2>Puzzles <Show when={solution()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show></h2>
+        <Show when={solution()}>{puzzle => (
+          <>
+            <strong role="status">{message()}</strong>
+            <label>
+              <input type="checkbox" checked={guided()} onChange={event => {
+                if (event.currentTarget.checked) props.stopAI();
+                setGuided(event.currentTarget.checked);
+              }} />
+              Automatic puzzle replies
+            </label>
+            <div class={styles.row}>
+              <button onClick={() => retry(puzzle())}>Retry</button>
+              <button disabled={!expected()} onClick={() => setHintFor(current())}>Hint</button>
+            </div>
+          </>
+        )}</Show>
+        <Show when={feedback()}><div role="alert">{feedback()}</div></Show>
+        <Show when={!filtering()} fallback={<Setup />}>
+          <div class={styles.row}>
+            <button onClick={() => setFiltering(true)}>Filters · {filters().min}–{filters().max}</button>
+            <button class={styles.primary} disabled={!remaining().length} onClick={next}>
+              {loading() && !remaining().length ? "Loading…" : solution() ? "Next puzzle" : "Load puzzle"}
+            </button>
+          </div>
+        </Show>
         <Show when={failed()}>
           <div role="alert">Could not load more puzzles.</div>
           <button onClick={loadMore}>Try again</button>
@@ -158,14 +143,9 @@ export function createPractice(active: () => boolean, orient: (flipped: boolean)
         <Show when={!remaining().length && !loading() && !failed()}>
           <p>Last puzzle</p>
         </Show>
-        <History line={line().slice(0, progress().reached + 1)} cursor={step()} go={goToStep} />
-        <div class={styles.row}>
-          <button onClick={() => continuePlay(false)}>Play solo</button>
-          <button onClick={() => continuePlay(true)}>Play vs AI</button>
-        </div>
-      </>
+      </section>
     );
   }
 
-  return { game, open, play, disabled: () => replying() || solved(), filtering, Setup, Controls };
+  return { reply, setGuided, Controls };
 }

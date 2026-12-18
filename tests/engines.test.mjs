@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Script } from "node:vm";
 
-import { startLozza } from "../src/engines/lozza.ts";
+import { startAnalysis, startLozza } from "../src/engines/lozza.ts";
 import { createComputerOptions } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
 import { startingFen } from "../src/rules/fen.ts";
@@ -43,6 +43,79 @@ function search(game, difficulty) {
   assert.ok(reply);
   return reply;
 }
+
+test("analysis requests three lines and normalizes Black scores for White", () => {
+  const commands = [];
+  const game = play(createGame(), "f2f3", "e7e5", "g2g4");
+  const read = startAnalysis(game, command => commands.push(command));
+  read("uciok");
+  read("readyok");
+  assert.ok(commands.includes("setoption name MultiPV value 3"));
+  assert.equal(commands.at(-1), "go movetime 750");
+  read("info depth 1 multipv 1 score cp -8 pv b8c6");
+  read("info depth 2 multipv 1 score mate 1 pv d8h4");
+  read("info depth 2 multipv 2 score cp 240 pv h7h5");
+  read("info depth 2 multipv 3 score cp 240 pv h7h5");
+  const lines = read("bestmove d8h4");
+  assert.deepEqual(lines.map(line => [uci(line.move), line.score, line.mate]), [
+    ["d8h4", -1, true], ["h7h5", -240, false],
+  ]);
+  assert.equal(game.result, null);
+});
+
+test("analysis rejects missing or illegal variations", () => {
+  const commands = [];
+  const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 0 1");
+  const read = startAnalysis(game, command => commands.push(command));
+  read("uciok");
+  read("readyok");
+  assert.ok(!commands.some(command => command.includes("MultiPV")));
+  assert.throws(() => read("bestmove h8g8"), /Missing evaluation/);
+  read("info depth 1 score cp -722 pv h8g8");
+  assert.deepEqual(read("bestmove h8g8"), [{ move: game.moves[0], score: 722, mate: false }]);
+  read("info depth 1 multipv 2 score cp -800 pv h8g7");
+  assert.throws(() => read("bestmove h8g8"), /Illegal UCI move/);
+});
+
+test("analysis omits stale lower ranks when a partial search contradicts the best move", () => {
+  const game = createGame();
+  for (const [first, second] of [["cp 30", "cp 50"], ["cp 30", "mate 3"], ["mate 4", "mate 2"],
+    ["mate -2", "cp -500"], ["mate -2", "mate -4"]]) {
+    const read = startAnalysis(game, () => {});
+    read("uciok");
+    read("readyok");
+    read("info multipv 1 score " + first + " pv e2e4");
+    read("info multipv 2 score " + second + " pv d2d4");
+    assert.deepEqual(read("bestmove e2e4").map(line => uci(line.move)), ["e2e4"]);
+  }
+});
+
+test("a forced defense uses the evaluation after the move, keeping the original move and White's perspective", async t => {
+  const worker = fakeWorker();
+  const original = globalThis.Worker;
+  globalThis.Worker = function Worker() { return worker; };
+  t.after(() => {
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+  const { analyze } = createComputerOptions("/");
+  const game = createGame("8/pR4p1/2p2N1k/4p2p/2B1Pn1N/1P6/P1P2PPP/3r2K1 w - - 0 2");
+  const pending = analyze(game, new AbortController().signal);
+  worker.onmessage({ data: "uciok" });
+  worker.onmessage({ data: "readyok" });
+  assert.match(worker.commands.at(-2), / moves c4f1$/);
+  worker.onmessage({ data: "info multipv 1 score mate 2 pv f4e2" });
+  worker.onmessage({ data: "bestmove f4e2" });
+  assert.deepEqual(await pending, [{ move: game.moves[0], mate: true, score: -2 }]);
+  assert.equal(worker.terminations, 1);
+});
+
+test("a forced move ending the game needs no engine search", async () => {
+  const { analyze } = createComputerOptions("/");
+  const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 149 1");
+  const result = await analyze(game, new AbortController().signal);
+  assert.deepEqual(result, [{ move: game.moves[0], mate: false, score: 0, forcedDraw: true }]);
+});
 
 test("the bundled engine keeps mate in one even on a variation turn", () => {
   const game = play(createGame(), "f2f3", "e7e5", "g2g4");

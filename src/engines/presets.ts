@@ -1,4 +1,4 @@
-import { createLozzaSearch } from "./lozza.ts";
+import { createLozzaAnalysis, createLozzaSearch } from "./lozza.ts";
 import type { Difficulty } from "./lozza.ts";
 import type { ComputerOptions, EnginePreset } from "./types.ts";
 
@@ -19,6 +19,7 @@ export function createComputerOptions(baseUrl: string): ComputerOptions {
     depth: 4, milliseconds: 200, variation: { chance: 0.15, lines: 3 },
   });
   return {
+    analyze: createLozzaAnalysis(directory),
     defaultPreset: normal,
     presets: [
       preset("beginner", "Beginner", { depth: 1, milliseconds: 100, variation: { chance: 0.7, lines: 12 } }),

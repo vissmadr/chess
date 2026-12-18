@@ -44,7 +44,7 @@ export function Board(props: {
   flipped: boolean;
   disabled: boolean;
   onMove: (move: Move) => boolean;
-  editor?: { squares: BoardSquares; place: (index: number) => void };
+  editor: { squares: BoardSquares; place: (index: number) => void } | undefined;
 }) {
   const squares = () => props.editor?.squares ?? props.game.position.squares;
   const [pending, setPending] = createSignal<PendingPromotion | null>(null);
@@ -62,6 +62,7 @@ export function Board(props: {
     return { squares, startedAt: performance.now() };
   });
   const buttons: HTMLButtonElement[] = [];
+  let frame!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
   let inputLayer!: HTMLDivElement;
   let canvasWidth = 0;
@@ -69,6 +70,7 @@ export function Board(props: {
   let pointer: PointerPress | null = null;
   let pickupTimer: number | null = null;
   let animations: MoveAnimation[] = [];
+  let capture: { piece: Piece; square: number; impactAt: number } | null = null;
   let dropStart: BoardPoint | null = null;
 
   function canPickUp(index: number) {
@@ -111,6 +113,17 @@ export function Board(props: {
     return { piece, position, hiddenSquare: to };
   }
 
+  function animateCapture(time: number) {
+    if (!capture) return null;
+    const duration = props.config.animation.captureDurationMs;
+    if (reducedMotion?.matches || duration === 0 || time >= capture.impactAt + duration) {
+      capture = null;
+      return null;
+    }
+    const progress = (time - capture.impactAt) / duration;
+    return { piece: capture.piece, square: capture.square, progress };
+  }
+
   const { requestDraw, cancelDraw } = createDrawLoop((time) => {
     const devicePixels = canvasWidth * window.devicePixelRatio;
     // Whole device pixels per square keep the painted edges crisp.
@@ -135,6 +148,16 @@ export function Board(props: {
     const hintOpacity = hints && !reducedMotion?.matches
       ? 1 - easeOutRemaining(time, hints.startedAt, props.config.animation.hintFadeDurationMs)
       : 1;
+    const impact = animateCapture(time);
+    const shake = (impact?.progress ?? 0) * 2;
+    if (shake > 0 && shake < 1) {
+      const amplitude = Math.min(2.5, canvasWidth / 240) * (1 - shake);
+      const x = amplitude * Math.sin(4 * Math.PI * shake);
+      const y = amplitude * Math.sin(5 * Math.PI * shake);
+      frame.style.translate = `${x}px ${y}px`;
+    } else if (frame.style.translate) {
+      frame.style.translate = "";
+    }
     drawBoard(canvas, squares(), props.config.appearance, {
       flipped: props.flipped,
       lastMove: props.editor ? null : props.game.lastMove,
@@ -144,8 +167,9 @@ export function Board(props: {
       hintOpacity,
       dropTarget: target ? targetSquare(target) : null,
       movingPieces,
+      impact,
     });
-    return hintOpacity < 1 || pickupPosition !== null || animations.length > 0;
+    return hintOpacity < 1 || pickupPosition !== null || animations.length > 0 || impact !== null;
   });
 
   onMount(() => {
@@ -180,7 +204,7 @@ export function Board(props: {
   });
 
   createEffect(on([selection, squares, () => props.config.appearance], requestDraw));
-  createEffect(on([() => props.game, () => props.flipped, () => props.disabled] as const, ([game, flipped], before) => {
+  createEffect(on([() => props.game, () => props.flipped, () => props.disabled, () => !!props.editor] as const, ([game, flipped], before) => {
     clearPointer();
     setSelection(null);
     setPending(null);
@@ -191,13 +215,26 @@ export function Board(props: {
       const startedAt = performance.now();
       const piece = pieceAt(game.position.squares, move.to);
       if (!piece) throw new Error("Missing moved piece at its destination.");
-      animations.push({ piece, from: dropStart ?? center(move.from), to: move.to, startedAt });
+      const from = dropStart ?? center(move.from);
+      animations.push({ piece, from, to: move.to, startedAt });
+      if (move.capture !== undefined) {
+        const victim = pieceAt(before[0].position.squares, move.capture);
+        if (!victim) throw new Error("Missing captured piece.");
+        const to = center(move.to);
+        const distance = Math.hypot(to.x - from.x, to.y - from.y);
+        // Invert the cubic ease-out to start breaking at half a square from arrival.
+        const approach = distance > 0.5 ? 1 - Math.cbrt(0.5 / distance) : 0;
+        const impactAt = startedAt + approach * props.config.animation.moveDurationMs;
+        capture = { piece: victim, square: move.capture, impactAt };
+      }
       if (move.castle) {
         const { rook, through } = move.castle;
         const piece = pieceAt(game.position.squares, through);
         if (!piece) throw new Error("Missing rook at its castling destination.");
         animations.push({ piece, from: center(rook), to: through, startedAt });
       }
+    } else {
+      capture = null;
     }
     dropStart = null;
     requestDraw();
@@ -371,7 +408,7 @@ export function Board(props: {
   }
 
   return (
-    <div class={styles.frame}>
+    <div ref={frame} class={styles.frame}>
       <canvas ref={canvas} aria-hidden="true" />
       <div
         ref={inputLayer}

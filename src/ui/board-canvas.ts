@@ -1,7 +1,7 @@
 import { boardSize, files, pieceAt } from "../rules/index.ts";
 import type { BoardSquares, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
-import { drawPiece } from "./piece-art";
+import { drawFragments, drawPiece } from "./piece-art";
 
 const squareSize = 100;
 const squareMiddle = squareSize / 2;
@@ -20,6 +20,7 @@ type BoardDrawing = {
   hintOpacity: number;
   dropTarget: number | null;
   movingPieces: MovingPiece[];
+  impact: { piece: Piece; square: number; progress: number } | null;
 };
 
 export function createDrawLoop(drawFrame: (time: number) => boolean) {
@@ -129,6 +130,14 @@ export function drawBoard(
       if (row === boardSize - 1) context.fillText(files.charAt(index % boardSize), 87, 95);
       if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece);
     }
+  }
+
+  if (drawing.impact) {
+    const { piece, square, progress } = drawing.impact;
+    const position = squareCenter(orient(square, drawing.flipped));
+    context.setTransform(scale, 0, 0, scale, (position.x - 0.5) * step, (position.y - 0.5) * step);
+    if (progress <= 0) drawPiece(context, piece);
+    else drawFragments(context, piece, progress);
   }
 
   for (const moving of drawing.movingPieces) {

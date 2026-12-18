@@ -1,12 +1,8 @@
-import type { EngineReply } from "./types.ts";
-
-type ReadReply = (data: unknown) => EngineReply | undefined;
-
-export function searchWorker(
+export function searchWorker<T>(
   createWorker: () => Worker,
   signal: AbortSignal,
-  start: (send: (data: unknown) => void) => ReadReply,
-): Promise<EngineReply> {
+  start: (send: (data: unknown) => void) => (data: unknown) => T | undefined,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const worker = createWorker();
@@ -41,7 +37,7 @@ export function searchWorker(
       worker.onmessage = ({ data }: MessageEvent<unknown>) => {
         try {
           const reply = read(data);
-          if (!reply) return;
+          if (reply === undefined) return;
           close();
           resolve(reply);
         } catch (error) {
