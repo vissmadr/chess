@@ -1,7 +1,7 @@
-import { batch, createMemo, createSignal, For, Show } from "solid-js";
+import { batch, createMemo, createSignal, For } from "solid-js";
 import { castles, createGame } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
-import { editorDraft, placePiece } from "./editor-draft";
+import { editorDraft, movePiece, placePiece } from "./editor-draft";
 import { describe } from "./piece-art";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
@@ -14,7 +14,7 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
   const [draft, setDraft] = createSignal(editorDraft(current(), current().position));
   const position = () => draft().position;
   const preview = createMemo(() => unlocked() ? draft().game : current());
-  let alert: HTMLDivElement | undefined;
+  let fenField: HTMLTextAreaElement | undefined;
 
   function edit(position: Game["position"], fen?: string) {
     setDraft(editorDraft(current(), position, fen));
@@ -23,10 +23,6 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
   function open() {
     edit(current().position);
     setUnlocked(true);
-  }
-
-  function cancel() {
-    setUnlocked(false);
   }
 
   function clear() {
@@ -42,71 +38,73 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
     if (next !== position()) edit(next);
   }
 
-  function lock() {
-    if (!unlocked()) return true;
+  function move(from: number, to: number) {
+    const next = movePiece(position(), from, to);
+    if (next !== position()) edit(next);
+  }
+
+  function close() {
+    if (!unlocked()) return;
     const game = draft().game;
-    if (!game) {
-      alert?.scrollIntoView({ block: "nearest" });
+    batch(() => {
+      if (game && game !== current()) commit(game);
+      setUnlocked(false);
+    });
+  }
+
+  function lock() {
+    if (!preview()) {
+      fenField?.scrollIntoView({ block: "nearest" });
       return false;
     }
-    batch(() => {
-      if (game !== current()) commit(game);
-      cancel();
-    });
+    close();
     return true;
   }
 
   function Controls() {
     return (
-      <section class={styles.panel} aria-label="Board editor">
-        <h2>Board unlocked <small>Place or erase pieces</small></h2>
+      <>
         <div class={styles.palette}>
           <For each={pieces}>{piece => (
             <button aria-label={describe(piece)} title={describe(piece)} aria-pressed={tool() === piece}
-              onClick={() => setTool(piece)}><PieceIcon piece={piece} /></button>
+              onClick={() => setTool(tool() === piece ? null : piece)}><PieceIcon piece={piece} /></button>
           )}</For>
         </div>
         <div class={styles.row}>
-          <button aria-pressed={!tool()} onClick={() => setTool(null)}>Erase</button>
+          <button aria-pressed={!tool()} onClick={() => setTool(null)}>Select</button>
           <button onClick={clear}>Clear</button>
           <button onClick={() => edit(createGame().position)}>Initial</button>
         </div>
-        <label class={styles.field}>To move
-          <select value={position().turn} onChange={event => edit({
-            ...position(), turn: event.currentTarget.value === "white" ? "white" : "black", enPassant: null,
-          })}>
-            <option value="white">White</option><option value="black">Black</option>
-          </select>
-        </label>
-        <div>
-          <h2>Castling</h2>
-          <div class={styles.rights}>
-            <For each={castles}>{castle => (
-              <label>
-                <input type="checkbox" checked={position().castling.includes(castle.right)}
-                  onChange={event => {
-                    const rights = castles.filter(option => option === castle
-                      ? event.currentTarget.checked : position().castling.includes(option.right));
-                    edit({ ...position(), castling: rights.map(option => option.right).join("") });
-                  }} />
-                {castle.king === 60 ? "White" : "Black"} {castle.rook > castle.king ? "O-O" : "O-O-O"}
-              </label>
-            )}</For>
-          </div>
+        <div class={styles.editorChecks} role="group" aria-label="Castling and side to move">
+          <For each={castles}>{castle => (
+            <label>
+              <input type="checkbox" checked={position().castling.includes(castle.right)}
+                onChange={event => {
+                  const rights = castles.filter(option => option === castle
+                    ? event.currentTarget.checked : position().castling.includes(option.right));
+                  edit({ ...position(), castling: rights.map(option => option.right).join("") });
+                }} />
+              {castle.king === 60 ? "White" : "Black"} {castle.rook > castle.king ? "O-O" : "O-O-O"}
+            </label>
+          )}</For>
+          <For each={["white", "black"] as const}>{turn => (
+            <label>
+              <input type="checkbox" checked={position().turn === turn}
+                onClick={event => {
+                  if (position().turn === turn) return event.preventDefault();
+                  edit({ ...position(), turn, enPassant: null });
+                }} />
+              {turn === "white" ? "White Move" : "Black Move"}
+            </label>
+          )}</For>
         </div>
-        <label>Position (FEN)
-          <textarea rows="3" spellcheck={false} value={draft().fen} onFocus={event => event.currentTarget.select()}
-            aria-invalid={!!draft().error} onInput={event => edit(position(), event.currentTarget.value)} />
-        </label>
-        <Show when={draft().error}><div ref={alert} role="alert">{draft().error}</div></Show>
-        <div class={styles.row}>
-          <button onClick={cancel}>Cancel</button>
-          <button class={styles.primary} onClick={lock}>Lock &amp; play</button>
-        </div>
-      </section>
+        <textarea ref={fenField} aria-label="FEN" rows="3" spellcheck={false} value={draft().fen}
+          aria-invalid={!draft().game} onFocus={event => event.currentTarget.select()}
+          onInput={event => edit(position(), event.currentTarget.value)} />
+      </>
     );
   }
 
-  const board = () => unlocked() ? { squares: position().squares, place } : undefined;
-  return { unlocked, open, lock, board, preview, Controls };
+  const board = createMemo(() => unlocked() ? { squares: position().squares, tool: tool(), place, move } : undefined);
+  return { unlocked, open, close, lock, board, preview, Controls };
 }

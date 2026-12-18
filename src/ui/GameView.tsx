@@ -44,6 +44,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   });
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
   const [once, setOnce] = createSignal(false);
+  const [computerOpen, setComputerOpen] = createSignal(false);
+  const [evaluationOpen, setEvaluationOpen] = createSignal(false);
   const [evaluationTime, setEvaluationTime] = createSignal(750);
   const [previewMove, setPreviewMove] = createSignal<Move>();
   let awaitingReply: Game | undefined;
@@ -124,7 +126,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
 
   function toggleEditor() {
     if (editor.unlocked()) {
-      editor.lock();
+      editor.close();
       return;
     }
     stopComputer();
@@ -232,7 +234,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
             </Show>
           </div>
         </div>
-        <Show when={bottom() !== color} fallback={<span role="status">{editor.unlocked() ? "Board unlocked" : status(game())}</span>}>
+        <Show when={bottom() !== color} fallback={<span role="status">{!editor.unlocked() && status(game())}</span>}>
           <button onClick={flip} aria-label="Flip board"><Icon name="flip" /><span>Flip board</span></button>
         </Show>
       </div>
@@ -250,9 +252,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           <button aria-expanded={puzzles() && !editor.unlocked()} onClick={togglePuzzles}>
             <Icon name="puzzle" /> Puzzles
           </button>
-          <button aria-pressed={editor.unlocked()} onClick={toggleEditor}>
-            <Icon name="editor" /> {editor.unlocked() ? "Lock board" : "Unlock board"}
-          </button>
         </nav>
       </header>
       <div class={styles.table}>
@@ -262,16 +261,22 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         {playerStrip(bottom())}
       </div>
       <div class={styles.tools} ref={tools}>
-        <Show when={editor.unlocked()}><editor.Controls /></Show>
         <Show when={puzzles() && !editor.unlocked()}>
           <practice.Controls stopAI={stopComputer} />
         </Show>
-        <ToolPanel title="Evaluation" icon="evaluation">
+        <ToolPanel title="Editor" icon="editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
+          <editor.Controls />
+        </ToolPanel>
+        <ToolPanel title="Evaluation" icon="evaluation" enabled={evaluationOpen()}
+          onToggle={() => setEvaluationOpen(!evaluationOpen())}>
           <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
             milliseconds={evaluationTime()} setMilliseconds={setEvaluationTime}
             play={play} editing={editor.unlocked()} preview={setPreviewMove} />
         </ToolPanel>
-        <ToolPanel title="Computer" icon="ai" onClose={stopComputer}>
+        <ToolPanel title="Computer" icon="ai" enabled={computerOpen()} onToggle={() => {
+          if (computerOpen()) stopComputer();
+          setComputerOpen(!computerOpen());
+        }}>
           <div class={styles.choices} role="group" aria-busy={searching()} aria-label="Computer moves">
             <button class={styles.moveButton} disabled={!canPlay() || searching()} onClick={requestMove}>Move</button>
             <For each={["white", "black"] as const}>{side => (

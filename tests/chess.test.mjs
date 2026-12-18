@@ -5,8 +5,9 @@ import { parseFen, startingFen } from "../src/rules/fen.ts";
 import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, squareName, toFen } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
-import { editorDraft, placePiece } from "../src/ui/editor-draft.ts";
+import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
+import { fadeOpacity, updateFades } from "../src/ui/piece-transitions.ts";
 import { play, uci } from "./fixtures.mjs";
 
 function perft(position, depth) {
@@ -59,7 +60,7 @@ test("editing a FEN previews only the validated text and preserves an unchanged 
   const incomplete = editorDraft(game, edited.position, "8/8");
   assert.equal(incomplete.game, null);
   assert.equal(incomplete.position, edited.position);
-  assert.match(incomplete.error, /six fields/);
+  assert.equal(incomplete.fen, "8/8");
   assert.equal(editorDraft(game, incomplete.position, " " + original).game, game);
 });
 
@@ -78,7 +79,68 @@ test("erasing an empty square preserves history and editing a rook clears only i
   const invalid = editorDraft(game, missingKing);
   assert.equal(invalid.position, missingKing);
   assert.equal(invalid.game, null);
-  assert.match(invalid.error, /white king/);
+  assert.equal(invalid.fen, toFen(missingKing));
+});
+
+test("an extra pawn invalidates the draft until removed", () => {
+  const game = createGame();
+  const extraPawn = placePiece(game.position, 36, "P");
+  const draft = editorDraft(game, extraPawn);
+  assert.equal(draft.game, null);
+  assert.equal(draft.position, extraPawn);
+  assert.equal(editorDraft(game, game.position, draft.fen).game, null);
+  assert.equal(editorDraft(game, placePiece(draft.position, 36, null)).game, game);
+});
+
+test("editor drags ignore turns and move rules while updating both squares' castling rights", () => {
+  const game = createGame("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 12 23");
+  const edited = movePiece(game.position, 0, 63);
+  assert.equal(toFen(edited), "4k2r/8/8/8/8/8/8/R3K2r w Qk - 0 23");
+  assert.equal(toFen(game.position), "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 12 23");
+  assert.equal(movePiece(game.position, 0, 0), game.position);
+});
+
+test("editor drops replace identical pieces and work on incomplete drafts", () => {
+  const game = play(createGame(), "e2e4");
+  const edited = movePiece(game.position, 8, 9);
+  assert.equal(toFen(edited), "rnbqkbnr/1ppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+  const missingKing = placePiece(edited, 60, null);
+  const moved = movePiece(missingKing, 36, 8);
+  const draft = editorDraft(game, moved);
+  assert.equal(draft.game, null);
+  assert.equal(draft.fen, "rnbqkbnr/Pppppppp/8/8/8/8/PPPP1PPP/RNBQ1BNR b kq - 0 1");
+});
+
+test("position changes ease only changed pieces and reverse from the current opacity", () => {
+  const initial = createGame().position.squares;
+  const kings = createGame("4k3/8/8/8/8/8/8/4K3 w - - 0 1").position.squares;
+  const fades = [];
+  updateFades(fades, initial, kings, 0, 150, null);
+  assert.equal(fades.length, 30);
+  for (const fade of fades) {
+    assert.notEqual(fade.piece.toLowerCase(), "k");
+    assert.equal(fadeOpacity(fade, 75, 150), 0.125);
+    assert.equal(fadeOpacity(fade, 75, 0), 0);
+  }
+  updateFades(fades, kings, initial, 75, 150, null);
+  assert.equal(fades.length, 30);
+  for (const fade of fades) {
+    assert.equal(fadeOpacity(fade, 75, 150), 0.125);
+    assert.equal(fadeOpacity(fade, 225, 150), 1);
+  }
+});
+
+test("placing a replacement fades both pieces while a drag fades only the displaced piece", () => {
+  const initial = createGame().position;
+  const placed = placePiece(initial, 0, "Q");
+  const fades = [];
+  updateFades(fades, initial.squares, placed.squares, 0, 150, null);
+  assert.deepEqual(fades.map(fade => [fade.square, fade.piece, fade.to]), [[0, "r", 0], [0, "Q", 1]]);
+
+  const moved = movePiece(initial, 8, 9);
+  const dragFades = [];
+  updateFades(dragFades, initial.squares, moved.squares, 0, 150, { from: 8, to: 9 });
+  assert.deepEqual(dragFades.map(fade => [fade.square, fade.piece, fade.to]), [[9, "p", 0]]);
 });
 
 test("FEN fullmove numbers stay exact across Black's move", () => {

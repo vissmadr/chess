@@ -26,9 +26,15 @@ Click any move to see the position after it. Use the four buttons under the reco
 
 ## Editor
 
-Choose **Unlock board** to edit the current position. Select a piece and click squares to place it. Click the same piece again on the board to remove it, or use **Erase**. Set the turn and castling rights. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one to update the board immediately.
+Turn on the **Editor** panel to edit the current position. With **Select** active, drag either color to any square or click a piece to erase it. Dropping on an occupied square replaces its piece. Drop back on the starting square or outside the board to cancel.
 
-**Lock board**, **Move** or enabling an AI side commits a valid position. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions. **Cancel** discards your edits.
+Select a piece in the panel to preview it under the pointer. The outline shows where a click will place it. Click a matching piece on the board to remove it. Select the same panel piece again or choose **Select** to resume dragging.
+
+Choose **White Move** or **Black Move** below the castling rights. Exactly one side stays checked. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one to update the board immediately. A red border marks an invalid FEN.
+
+Piece edits, **Clear**, **Initial** and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
+
+Turn off **Editor** to apply a valid position. If the FEN is invalid, turning off **Editor** discards the draft and restores the original board. **Move** and the AI side toggles also apply a valid position. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
 
 ## Puzzles
 

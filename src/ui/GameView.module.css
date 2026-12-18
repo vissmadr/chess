@@ -13,7 +13,7 @@
   padding-bottom: .75rem;
 }
 
-.header, .header h1, .header nav, .strip, .row, .panel h2, .field {
+.header, .header h1, .header nav, .strip, .row, .panel h2 {
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -44,7 +44,7 @@
   background: transparent;
 }
 
-.header button[aria-expanded="true"], .header button[aria-pressed="true"], .panel button[aria-pressed="true"] {
+.header button[aria-expanded="true"], .panel button[aria-pressed="true"] {
   background: #42382b;
   color: var(--gold);
   border-color: #846641;
@@ -388,12 +388,6 @@
   color: #ffad95;
 }
 
-.field select {
-  width: 62%;
-  margin-left: auto;
-  color: #fff;
-}
-
 .row > button {
   flex: 1 1 auto;
   padding-inline: .4rem;
@@ -427,15 +421,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.moves:has(p) {
-  place-content: center;
-}
-
-.moves p {
-  grid-column: 1 / -1;
-  text-align: center;
-}
-
 .moves span {
   align-self: center;
   color: var(--muted);
@@ -456,7 +441,7 @@
   background: #433829;
 }
 
-.palette, .rights {
+.palette, .editorChecks {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: .4rem;
@@ -467,23 +452,39 @@
   background: #69747a;
 }
 
+.panel .palette button[aria-pressed="true"] {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
 .palette canvas {
   width: 100%;
 }
 
-.rights {
+.editorChecks {
   grid-template-columns: 1fr 1fr;
-  margin-top: .5rem;
-  accent-color: var(--gold);
+}
+
+.editorChecks label {
+  padding-inline-start: calc(.75rem + 1px);
+}
+
+.editorChecks input {
+  margin: 0 .4rem 0 0;
+  vertical-align: middle;
 }
 
 .panel textarea {
   width: 100%;
-  display: block;
-  margin-top: .4rem;
-  resize: vertical;
+  resize: none;
   font-family: monospace;
+  font-size: .875rem;
   color: #fff;
+}
+
+.panel textarea[aria-invalid="true"] {
+  border-color: #f18679;
+  outline-color: #f18679;
 }
 
 @media (max-width: 52rem) {

@@ -9,7 +9,13 @@ const squareMiddle = squareSize / 2;
 // Positions are measured in squares from the top left of the board.
 export type BoardPoint = { x: number; y: number };
 
-type MovingPiece = { piece: Piece; position: BoardPoint; hiddenSquare: number };
+export type MovingPiece = {
+  piece: Piece;
+  position: BoardPoint;
+  hiddenSquare?: number;
+  opacity?: number;
+  scale?: number;
+};
 
 type BoardDrawing = {
   selected: number | null;
@@ -178,8 +184,13 @@ export function drawBoard(
   }
 
   for (const moving of drawing.movingPieces) {
-    context.setTransform(scale, 0, 0, scale, (moving.position.x - 0.5) * step, (moving.position.y - 0.5) * step);
+    const size = moving.scale ?? 1;
+    const x = (moving.position.x - size / 2) * step;
+    const y = (moving.position.y - size / 2) * step;
+    context.setTransform(scale * size, 0, 0, scale * size, x, y);
+    context.globalAlpha = moving.opacity ?? 1;
     drawPiece(context, moving.piece);
+    context.globalAlpha = 1;
   }
 
   if (drawing.preview) drawPreview(context, step, drawing.preview, drawing.flipped);

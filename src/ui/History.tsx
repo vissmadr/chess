@@ -34,9 +34,8 @@ export function History(props: {
 
   return (
     <section class={styles.history} aria-label="Move history">
-      <h2><Icon name="moves" /> Moves <small>{props.cursor} / {last()}</small></h2>
+      <h2><Icon name="moves" /> Moves <Show when={last()}><small>{props.cursor} / {last()}</small></Show></h2>
       <div class={styles.moves} ref={list}>
-        <Show when={!last()}><p>Play a move to start the history.</p></Show>
         <For each={props.line.slice(1)}>
           {(game, index) => {
             const previous = game.previous;
