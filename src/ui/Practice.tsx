@@ -88,7 +88,7 @@ export function createPractice(
       choose(puzzle);
     } catch (error) {
       console.error(error);
-      setFeedback("Invalid puzzle skipped. Try the next one.");
+      setFeedback("Invalid puzzle skipped");
     }
     setRemaining(rest);
     if (rest.length === 10) void loadMore();
@@ -99,21 +99,20 @@ export function createPractice(
   }
 
   function message() {
-    if (step() === -1) return "Off solution · Undo to try again";
+    if (step() === -1) return "Off solution";
     const move = expected();
     if (!move) return "Solved";
     const game = current();
-    if (game && hintFor() === game) return "Hint · " + notation(game, move);
-    return game?.position.turn === "white" ? "White to move" : "Black to move";
+    if (game && hintFor() === game) return notation(game, move);
+    return "";
   }
 
   function Controls(props: { stopAI: () => void }) {
     return (
-      <section class={styles.panel} aria-label="Puzzles">
-        <h2>Puzzles <Show when={solution()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show></h2>
+      <>
         <Show when={solution()}>{puzzle => (
           <>
-            <strong role="status">{message()}</strong>
+            <Show when={message()}>{text => <strong role="status">{text()}</strong>}</Show>
             <label>
               <input type="checkbox" checked={guided()} onChange={event => {
                 if (event.currentTarget.checked) props.stopAI();
@@ -140,10 +139,7 @@ export function createPractice(
           <div role="alert">Could not load more puzzles.</div>
           <button onClick={loadMore}>Try again</button>
         </Show>
-        <Show when={!remaining().length && !loading() && !failed()}>
-          <p>Last puzzle</p>
-        </Show>
-      </section>
+      </>
     );
   }
 

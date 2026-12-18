@@ -18,11 +18,32 @@ Click or tap a movable piece, then a legal destination. You can also hold briefl
 
 With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares. On promotion, choose a queen, rook, bishop or knight.
 
-The last move is highlighted in gold and a checked king in red. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. **New game** restores the starting position.
+The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
 
 Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
 
 **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
+
+### Typing moves
+
+Start typing during a game or puzzle, press **/**, or use the keyboard button above the board. A single legal match previews on the board. Press **Enter** to play. The field stays ready after a computer or puzzle reply. Press **/** from the board to refocus the field without clearing your entry.
+
+The keyboard setting lasts until you turn it off or reload the page. Editor, Coordinates and finished games temporarily hide the field. When play resumes, the field returns empty and focused. **Escape** turns it off and returns focus to the keyboard button.
+
+Use the notation from the move list or type the starting and ending squares. For example, try `e4`, `e5`, then `nf3`, pressing Enter after each move.
+
+| Move | Examples |
+| --- | --- |
+| Pawn to e4 | `e4` or `e2e4` |
+| King to g5 | `Kg5` or `kg5` |
+| Knight to f3 | `Nf3` or `g1f3` |
+| Capture | `exd5`, `ed5` or `Nxd5` |
+| Castle kingside or queenside | `O-O` or `O-O-O`, also `oo` or `ooo` |
+| Promote | `e8=Q`, `e8q` or `e7e8n` |
+
+You can omit `x`, `=` and a final `+` or `#`. Lowercase piece letters work. If both a bishop and a b-file pawn can capture on c3, use `Bxc3` for the bishop and `bxc3` for the pawn, or type both squares.
+
+If several moves match, Enter shows the choices. For example, when two knights can reach d2, type `Nbd2` or `Nfd2` to choose by file. An illegal or ambiguous entry stays selected so you can type over it.
 
 ## Coordinates
 
@@ -54,13 +75,13 @@ Turn off **Editor** to apply a valid position. If the FEN is invalid, turning of
 
 ## Puzzles
 
-Open **Puzzles** and choose **Load puzzle** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
+Open the **Puzzles** panel and choose **Load puzzle** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches without repeating. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
-Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies. Use **Retry** to reset the puzzle or browse the moves already played.
+Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 
-You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** restores the line you were playing before loading puzzles. Reloading the page clears the history.
+You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
 ## Development
 

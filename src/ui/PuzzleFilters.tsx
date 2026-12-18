@@ -52,10 +52,6 @@ export function PuzzleFilters(props: {
 
   return (
     <section class={styles.filters} aria-label="Puzzle filters">
-      <header>
-        <h2>Puzzle filters</h2>
-        <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
-      </header>
       <div class={styles.body} inert={loading()}>
         <strong>Rating <span>{draft().min} – {draft().max}</span></strong>
         <div class={styles.range} style={{ "--low": percent(draft().min), "--high": percent(draft().max) }}>
@@ -87,12 +83,13 @@ export function PuzzleFilters(props: {
         )}</For>
       </div>
       <Show when={error()}><div role="alert">{error()}</div></Show>
-      <footer>
+      <div class={game.row}>
+        <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
         <button onClick={props.cancel}>Cancel</button>
         <button class={game.primary} disabled={loading()} onClick={apply}>
           {loading() ? "Loading…" : "Apply"}
         </button>
-      </footer>
+      </div>
     </section>
   );
 }

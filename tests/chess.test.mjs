@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseFen, startingFen } from "../src/rules/fen.ts";
-import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, squareName, toFen } from "../src/rules/index.ts";
+import {
+  applyMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, notation, squareName, toFen,
+} from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
 import { crossedOptions, nextTarget, stopwatch, trainingSquares } from "../src/ui/coordinate-training.ts";
@@ -194,6 +196,55 @@ test("illegal input is rejected and undo preserves the entire prior position", (
   assert.equal(toFen(start.position), startingFen);
   assert.equal(toFen(game.position), "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
   assert.equal(game.key, createGame(toFen(game.position).replace("e3", "-")).key);
+});
+
+test("typed moves round-trip the move list and coordinates for every legal move", () => {
+  for (const [fen] of positions) {
+    const game = createGame(fen);
+    for (const move of game.moves) {
+      assert.deepEqual(matchingMoves(game, notation(game, move)), [move]);
+      assert.deepEqual(matchingMoves(game, uci(move)), [move]);
+    }
+  }
+});
+
+test("typed moves allow lowercase pieces, optional capture marks and check suffixes", () => {
+  const start = createGame();
+  assert.deepEqual(matchingMoves(start, "  e4 ").map(uci), ["e2e4"]);
+  assert.deepEqual(matchingMoves(start, "nf3").map(uci), ["g1f3"]);
+  const king = createGame("7k/8/8/8/5K2/8/P7/8 w - - 0 1");
+  assert.deepEqual(matchingMoves(king, "kg5").map(uci), ["f4g5"]);
+  const ep = play(start, "e2e4", "a7a5", "e4e5", "d7d5");
+  for (const text of ["exd6", "ed6", "e5d6"]) assert.deepEqual(matchingMoves(ep, text).map(uci), ["e5d6"]);
+  const beforeMate = play(start, "f2f3", "e7e5", "g2g4");
+  assert.deepEqual(matchingMoves(beforeMate, "qh4#").map(uci), ["d8h4"]);
+  assert.deepEqual(matchingMoves(play(beforeMate, "d8h4"), "e4"), []);
+  for (const text of ["", "e", "e5", "Nxf3", "e2e4q", "e4 e5", "e4!!", "O-O"]) {
+    assert.deepEqual(matchingMoves(start, text), []);
+  }
+});
+
+test("typed moves offer legal origins and respect bishop versus b-file notation", () => {
+  const knights = createGame("7k/8/8/8/8/8/8/1N3N1K w - - 0 1");
+  assert.deepEqual(matchingMoves(knights, "nd2").map(uci).sort(), ["b1d2", "f1d2"]);
+  assert.deepEqual(matchingMoves(knights, "nbd2").map(uci), ["b1d2"]);
+  const rooks = createGame("7k/8/8/8/8/R7/8/R6K w - - 0 1");
+  assert.deepEqual(matchingMoves(rooks, "r3a2").map(uci), ["a3a2"]);
+  const capture = createGame("7k/8/8/8/8/2p5/1P1B4/7K w - - 0 1");
+  assert.deepEqual(matchingMoves(capture, "bc3").map(uci).sort(), ["b2c3", "d2c3"]);
+  assert.deepEqual(matchingMoves(capture, "bxc3").map(uci), ["b2c3"]);
+  assert.deepEqual(matchingMoves(capture, "Bxc3").map(uci), ["d2c3"]);
+});
+
+test("typed castling and promotion use legal moves and require a promotion piece", () => {
+  const castles = createGame("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+  for (const text of ["O-O", "0-0", "oo", "e1g1"]) assert.deepEqual(matchingMoves(castles, text).map(uci), ["e1g1"]);
+  assert.deepEqual(matchingMoves(castles, "ooo").map(uci), ["e1c1"]);
+  const pawn = createGame("1r5k/P7/8/8/8/8/8/6K1 w - - 0 1");
+  assert.equal(matchingMoves(pawn, "a8").length, 4);
+  assert.equal(matchingMoves(pawn, "a7b8").length, 4);
+  assert.deepEqual(matchingMoves(pawn, "axb8=Q+").map(uci), ["a7b8q"]);
+  assert.deepEqual(matchingMoves(pawn, "a8n").map(uci), ["a7a8n"]);
 });
 
 test("both castles relocate the rook and revoke rights, including on rook capture", () => {

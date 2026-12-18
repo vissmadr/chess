@@ -1,0 +1,63 @@
+.entry, .field {
+  display: flex;
+  align-items: center;
+}
+
+.entry {
+  flex: 1 1 8.5rem;
+  justify-content: flex-end;
+  gap: .75rem;
+  min-width: 0;
+  padding-block: .4rem;
+}
+
+.entry:has([aria-invalid="true"]) {
+  flex-basis: 18rem;
+}
+
+.error {
+  color: #ffad95;
+  font-size: .85rem;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.field {
+  background: #202427;
+  border: 1px solid var(--edge);
+  border-radius: .55rem;
+  flex: 0 1 8.5rem;
+  min-width: 7rem;
+}
+
+.field:focus-within {
+  outline: 2px solid var(--gold);
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  scroll-margin-block: .75rem;
+  padding: .35rem 0 .35rem .65rem;
+  color: inherit;
+  font: 1rem monospace;
+  background: transparent;
+  border: none;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.field button {
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  padding: 0;
+  color: var(--gold);
+  border: none;
+  background: transparent;
+}
+
+.field:has([aria-invalid="true"]) {
+  border-color: #ffad95;
+  outline-color: #ffad95;
+}

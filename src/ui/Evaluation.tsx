@@ -105,7 +105,7 @@ export function Evaluation(props: {
       <Show when={props.game && !failed()} fallback={
         <div class={styles.evaluationStatus}>
           <Show when={failed()}>
-            <span role="alert">Evaluation unavailable. Toggle to retry.</span>
+            <span role="alert">Evaluation unavailable</span>
           </Show>
         </div>
       }>

@@ -12,6 +12,7 @@ import { Evaluation } from "./Evaluation";
 import { History } from "./History";
 import { Icon, PieceIcon } from "./Icon";
 import { material } from "./material";
+import { createMoveInput } from "./MoveInput";
 import { describe } from "./piece-art";
 import type { Solution } from "./Practice";
 import { createPractice } from "./Practice";
@@ -73,6 +74,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     setFlipped(first.position.turn === "black");
   });
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
+  const keyboard = createMoveInput(game, () => inPlayMode() && !game().result, flipped, play);
+  const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
   const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && !!game().result;
   const canRequestMove = () => !trainer.enabled() && !!editor.preview()?.moves.length;
   const puzzlesVisible = () => puzzles() && inPlayMode();
@@ -227,6 +230,19 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     onCleanup(() => window.clearTimeout(timer));
   });
 
+  function playerMarker(color: Color) {
+    if (!inPlayMode()) return null;
+    const { result, position } = game();
+    if (!result) {
+      return position.turn === color && <span class={styles.dot} role="img" aria-label="To move" />;
+    }
+    if (result !== "Checkmate") {
+      return <span class={styles.result} title={result} aria-label="Draw" role="img">½</span>;
+    }
+    if (position.turn === color) return null;
+    return <span class={styles.result} role="img" aria-label="Winner" title="Checkmate"><Icon name="trophy" /></span>;
+  }
+
   function playerStrip(color: Color) {
     const player = () => players()[color];
     const captures = () => player().captures;
@@ -238,9 +254,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           <strong class={styles.player}>
             {color === "white" ? "White" : "Black"}
             <Show when={automatic()[color]}><small>AI</small></Show>
-            <Show when={inPlayMode() && !game().result && game().position.turn === color}>
-              <span class={styles.dot} role="img" aria-label="To move" />
-            </Show>
+            {playerMarker(color)}
           </strong>
           <div class={styles.material} hidden={!inPlayMode()}>
             <Show when={captures().length > 0}>
@@ -253,7 +267,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
             </Show>
           </div>
         </div>
-        <Show when={bottom() !== color} fallback={<span role="status">{inPlayMode() && status(game())}</span>}>
+        <Show when={bottom() !== color}>
           <div class={styles.row}>
             <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>
             <button onClick={() => setEdgeCoordinates(value => !value)}
@@ -261,6 +275,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
               title={edgeCoordinates() ? "Hide edge coordinates" : "Show edge coordinates"}>
               <Icon name="coordinates" />
             </button>
+            <keyboard.Toggle />
           </div>
         </Show>
       </div>
@@ -268,29 +283,23 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   }
 
   return (
-    <main class={styles.game}>
-      <header class={styles.header}>
-        <h1><PieceIcon piece="N" /> Chess</h1>
-        <nav aria-label="Board tools">
-          <button disabled={editor.unlocked()} onClick={() => start({ line: [createGame()], cursor: 0 })}>
-            <Icon name="add" /> New game
-          </button>
-          <button aria-expanded={puzzlesVisible()} onClick={togglePuzzles}>
-            <Icon name="puzzle" /> Puzzles
-          </button>
-        </nav>
-      </header>
+    <main class={styles.game} aria-label="Chess">
       <div class={styles.table}>
+        <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           editor={editor.board()} training={trainer.board()} disabled={boardDisabled()}
-          preview={trainer.enabled() ? undefined : previewMove()} />
-        {playerStrip(bottom())}
+          preview={boardPreview()} />
+        <div class={styles.lower}>
+          {playerStrip(bottom())}
+          <keyboard.Controls />
+        </div>
       </div>
       <div class={styles.tools}>
-        <Show when={puzzlesVisible()}>
+        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={togglePuzzles}
+          detail={<Show when={history().puzzle}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
           <practice.Controls stopAI={stopComputer} />
-        </Show>
+        </ToolPanel>
         <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
           <editor.Controls />
         </ToolPanel>

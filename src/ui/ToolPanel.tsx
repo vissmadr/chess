@@ -4,6 +4,7 @@ import { Icon } from "./Icon";
 import styles from "./GameView.module.css";
 
 const icons = {
+  Puzzles: "puzzle",
   Editor: "editor",
   Evaluation: "evaluation",
   Computer: "ai",
@@ -24,9 +25,10 @@ export function ToolPanel(props: {
 }) {
   return (
     <section class={styles.panel} aria-label={props.title}>
-      <h2><Icon name={icons[props.title]} /> {props.title} {props.detail}
-        <button class={styles.toggle} aria-label={props.title} aria-pressed={props.enabled}
-          aria-expanded={props.enabled} onClick={props.onToggle}>{props.enabled ? "On" : "Off"}</button>
+      <h2>
+        <button class={styles.toggle} aria-label={props.title} aria-expanded={props.enabled} onClick={props.onToggle}>
+          <Icon name={icons[props.title]} /> {props.title} {props.detail}
+        </button>
       </h2>
       <Show when={props.enabled}>{props.children}</Show>
     </section>
