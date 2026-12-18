@@ -164,9 +164,9 @@ export function createLozzaSearch(directory: string, difficulty: Difficulty): En
   );
 }
 
-export function startAnalysis(game: Game, send: (command: string) => void) {
+export function startAnalysis(game: Game, milliseconds: number, send: (command: string) => void) {
   const count = Math.min(3, game.moves.length);
-  return startSearch(game, { milliseconds: 750 }, count, send, (best, report) => {
+  return startSearch(game, { milliseconds }, count, send, (best, report) => {
     const candidates: Candidate[] = [];
     let previous: Evaluation | undefined;
     for (const line of report) {
@@ -185,14 +185,14 @@ export function startAnalysis(game: Game, send: (command: string) => void) {
 }
 
 export function createLozzaAnalysis(directory: string): Analyze {
-  return async function analyze(game, signal): Promise<readonly Candidate[]> {
+  return async function analyze(game, milliseconds, signal): Promise<readonly Candidate[]> {
     signal.throwIfAborted();
     const forced = game.moves.length === 1 ? game.moves[0] : undefined;
     if (!forced) {
       return searchWorker(
         () => new Worker(directory + "lozza12_256.js"),
         signal,
-        send => startAnalysis(game, send),
+        send => startAnalysis(game, milliseconds, send),
       );
     }
 
@@ -202,7 +202,7 @@ export function createLozzaAnalysis(directory: string): Analyze {
     const side = game.position.turn === "white" ? 1 : -1;
     if (next.result === "Checkmate") return [{ move: forced, score: side, mate: true }];
     if (next.result) return [{ move: forced, score: 0, mate: false, forcedDraw: true }];
-    const [best] = await analyze(next, signal);
+    const [best] = await analyze(next, milliseconds, signal);
     if (!best) throw new Error("Missing evaluation after a forced move.");
     const winningMove = best.mate && Math.sign(best.score) === side;
     return [{ ...best, move: forced, score: winningMove ? best.score + side : best.score }];

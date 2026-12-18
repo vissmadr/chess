@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 
 import type { ComputerOptions, EngineSearch } from "../engines/types.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
@@ -13,14 +13,17 @@ import { material } from "./material";
 import { describe } from "./piece-art";
 import type { Solution } from "./Practice";
 import { createPractice } from "./Practice";
+import { ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
-function status(game: Game, thinking: boolean) {
+const selfPlayPauseMs = 1000;
+
+function status(game: Game) {
   const { turn } = game.position;
   if (game.result === "Checkmate") return `Checkmate · ${turn === "white" ? "Black" : "White"} wins`;
   if (game.result) return "Draw · " + game.result;
   if (game.checkedKing !== null) return "Check";
-  return thinking ? "Thinking…" : "";
+  return "";
 }
 
 type HistoryState = Readonly<{
@@ -39,10 +42,19 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (!current) throw new Error("Missing board position.");
     return current;
   });
-  const [computer, setComputer] = createSignal<Color | "once" | null>(null);
+  const [automatic, setAutomatic] = createSignal({ white: false, black: false });
+  const [once, setOnce] = createSignal(false);
+  const [evaluationTime, setEvaluationTime] = createSignal(750);
+  const [previewMove, setPreviewMove] = createSignal<Move>();
   let awaitingReply: Game | undefined;
-  const [preset, setPreset] = createSignal(props.computerOptions.defaultPreset);
-  const [engineError, setEngineError] = createSignal("");
+  const { presets, defaultPreset } = props.computerOptions;
+  const [difficulty, setDifficulty] = createSignal(presets.findIndex(option => option.id === defaultPreset.id));
+  const preset = createMemo(() => {
+    const option = presets[difficulty()];
+    if (!option) throw new Error("Missing computer difficulty.");
+    return option;
+  });
+  const [computerFailed, setComputerFailed] = createSignal(false);
   const [flipped, setFlipped] = createSignal(false);
   const [puzzles, setPuzzles] = createSignal(false);
   let tools!: HTMLDivElement;
@@ -56,25 +68,41 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const boardDisabled = () => !editor.unlocked() && !!game().result;
   const canPlay = () => !!editor.preview()?.moves.length;
   const players = createMemo(() => material(game()));
-  const searching = () => !editor.unlocked() && !game().result
-    && (computer() === "once" || game().position.turn === computer());
+  const searching = createMemo(() => !editor.unlocked() && !game().result
+    && (once() || automatic()[game().position.turn]));
   const claim = createMemo(() => editor.unlocked() ? null : drawClaim(game()));
   const bottom = () => flipped() ? "black" : "white";
   const flip = () => setFlipped(value => !value);
 
-  function chooseComputer(side: Color | "once" | null) {
-    if (side && !editor.lock()) return;
+  function stopComputer() {
     awaitingReply = undefined;
-    setEngineError("");
-    setComputer(side);
-    if (side) practice.setGuided(false);
+    setOnce(false);
+    setAutomatic({ white: false, black: false });
+    setComputerFailed(false);
+  }
+
+  function requestMove() {
+    if (searching() || !canPlay() || !editor.lock()) return;
+    practice.setGuided(false);
+    setComputerFailed(false);
+    setOnce(true);
+  }
+
+  function toggleSide(color: Color) {
+    if (!canPlay() || !editor.lock()) return;
+    practice.setGuided(false);
+    setComputerFailed(false);
+    setAutomatic(sides => ({ ...sides, [color]: !sides[color] }));
+    // Enabling this side takes over any single move already in flight.
+    if (color === game().position.turn) setOnce(false);
+    if (awaitingReply?.position.turn === color) awaitingReply = undefined;
   }
 
   function start(next: HistoryState) {
     tools.scrollTop = 0;
     // Keep the original game available across retries and consecutive puzzles.
     if (!history().puzzle || !next.puzzle) setPrevious({ history: history(), flipped: flipped() });
-    chooseComputer(null);
+    stopComputer();
     setHistory(next);
     if (!next.puzzle) setPuzzles(false);
   }
@@ -99,26 +127,26 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       editor.lock();
       return;
     }
-    chooseComputer(null);
+    stopComputer();
     editor.open();
     tools.scrollTop = 0;
   }
 
   function record(next: Game) {
     const index = cursor() + (next.beforeClaim ? 0 : 1);
-    if (computer() === "once") setComputer(null);
+    setOnce(false);
     setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index });
   }
 
   function setCursor(index: number) {
-    chooseComputer(null);
+    stopComputer();
     setHistory({ ...history(), cursor: index });
   }
 
   function undo() {
     const before = game().beforeClaim;
     if (before) {
-      chooseComputer(null);
+      stopComputer();
       setHistory({ ...history(), line: [...line().slice(0, cursor()), before] });
       return;
     }
@@ -131,13 +159,13 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (editor.unlocked()) return false;
     const next = applyMove(game(), move);
     if (!next) return false;
-    awaitingReply = next.position.turn === computer() ? next : undefined;
+    awaitingReply = automatic()[next.position.turn] ? next : undefined;
     record(next);
     return true;
   }
 
   createEffect(() => {
-    if (!puzzles() || editor.unlocked() || computer() || cursor() !== line().length - 1) return;
+    if (!puzzles() || editor.unlocked() || cursor() !== line().length - 1) return;
     const move = practice.reply();
     if (!move || game().result) return;
     const timer = window.setTimeout(() => play(move), 450);
@@ -154,8 +182,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     } catch (error) {
       if (signal.aborted || game() !== current) return;
       console.error("Chess computer failed.", error);
-      chooseComputer(null);
-      setEngineError("Computer unavailable. Play manually or try again.");
+      stopComputer();
+      setComputerFailed(true);
       return;
     }
     batch(() => record(next));
@@ -163,9 +191,19 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
 
   createEffect(() => {
     if (!searching()) return;
+    const current = game();
+    const search = preset().search;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
-    void playComputerTurn(game(), preset().search, controller.signal);
+    const startSearch = () => playComputerTurn(current, search, controller.signal);
+    // Pace self-play without restarting a turn when the other side is toggled.
+    const sides = untrack(automatic);
+    if (!sides.white || !sides.black) {
+      void startSearch();
+      return;
+    }
+    const timer = window.setTimeout(startSearch, selfPlayPauseMs);
+    onCleanup(() => window.clearTimeout(timer));
   });
 
   function playerStrip(color: Color) {
@@ -178,7 +216,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         <div>
           <strong class={styles.player}>
             {color === "white" ? "White" : "Black"}
-            <Show when={computer() === color}><small>AI</small></Show>
+            <Show when={automatic()[color]}><small>AI</small></Show>
             <Show when={!editor.unlocked() && !game().result && game().position.turn === color}>
               <span class={styles.dot} role="img" aria-label="To move" />
             </Show>
@@ -194,7 +232,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
             </Show>
           </div>
         </div>
-        <Show when={bottom() !== color} fallback={<span role="status">{editor.unlocked() ? "Board unlocked" : status(game(), searching())}</span>}>
+        <Show when={bottom() !== color} fallback={<span role="status">{editor.unlocked() ? "Board unlocked" : status(game())}</span>}>
           <button onClick={flip} aria-label="Flip board"><Icon name="flip" /><span>Flip board</span></button>
         </Show>
       </div>
@@ -220,49 +258,38 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       <div class={styles.table}>
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={props.config} game={game()} flipped={flipped()} onMove={play}
-          editor={editor.board()} disabled={boardDisabled()} />
+          editor={editor.board()} disabled={boardDisabled()} preview={previewMove()} />
         {playerStrip(bottom())}
       </div>
       <div class={styles.tools} ref={tools}>
         <Show when={editor.unlocked()}><editor.Controls /></Show>
         <Show when={puzzles() && !editor.unlocked()}>
-          <practice.Controls stopAI={() => chooseComputer(null)} />
+          <practice.Controls stopAI={stopComputer} />
         </Show>
-        <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
-          play={play} editing={editor.unlocked()} />
-        <section class={styles.panel} aria-label="Computer">
-          <h2><Icon name="ai" /> Computer
-            <button class={styles.action} disabled={!canPlay()}
-              onClick={() => chooseComputer(searching() ? null : "once")}
-              title={searching() ? "Cancel search" : "Play one move and turn off automatic play"}>
-              {searching() ? "Stop AI" : "AI move"}
-            </button>
-          </h2>
-          <div class={styles.row} role="group" aria-label="Automatic AI moves">
-            <For each={[null, "white", "black"] as const}>{side => (
-              <button disabled={side !== null && !canPlay()} aria-pressed={computer() === side}
-                onClick={() => chooseComputer(side)}>
-                {side === "white" ? "AI White" : side === "black" ? "AI Black" : "Off"}
+        <ToolPanel title="Evaluation" icon="evaluation">
+          <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
+            milliseconds={evaluationTime()} setMilliseconds={setEvaluationTime}
+            play={play} editing={editor.unlocked()} preview={setPreviewMove} />
+        </ToolPanel>
+        <ToolPanel title="Computer" icon="ai" onClose={stopComputer}>
+          <div class={styles.choices} role="group" aria-busy={searching()} aria-label="Computer moves">
+            <button class={styles.moveButton} disabled={!canPlay() || searching()} onClick={requestMove}>Move</button>
+            <For each={["white", "black"] as const}>{side => (
+              <button disabled={!canPlay()} aria-pressed={automatic()[side]} onClick={() => toggleSide(side)}>
+                {side === "white" ? "AI White" : "AI Black"}
               </button>
             )}</For>
           </div>
-          <label class={styles.field}>Difficulty
-            <select value={preset().id} onChange={event => {
-              const next = props.computerOptions.presets.find(option => option.id === event.currentTarget.value);
-              if (next) setPreset(next);
-            }}>
-              <For each={props.computerOptions.presets}>{option => (
-                <option value={option.id}>{option.label}</option>
-              )}</For>
-            </select>
+          <label class={styles.slider}>
+            <Show when={computerFailed()} fallback="Difficulty">
+              <span role="alert">Computer unavailable</span>
+            </Show>
+            <strong>{preset().label}</strong>
+            <input type="range" min="0" max={presets.length - 1} value={difficulty()}
+              aria-label="Difficulty" aria-valuetext={preset().label}
+              onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
           </label>
-          <Show when={preset().credit}>{credit => (
-            <small>{credit().name} · <a href={credit().licenseUrl} target="_blank" rel="noopener">{credit().license}</a>
-              {" · "}<a href={credit().sourceUrl} target="_blank" rel="noopener">Source</a>
-            </small>
-          )}</Show>
-          <Show when={engineError()}><div role="alert">{engineError()}</div></Show>
-        </section>
+        </ToolPanel>
         <section class={styles.panel} aria-label="Game controls" inert={editor.unlocked()}>
           <Show when={claim()}>{available => (
             <button onClick={() => {

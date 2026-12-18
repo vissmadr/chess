@@ -43,6 +43,7 @@ export function Board(props: {
   game: Game;
   flipped: boolean;
   disabled: boolean;
+  preview: Move | undefined;
   onMove: (move: Move) => boolean;
   editor: { squares: BoardSquares; place: (index: number) => void } | undefined;
 }) {
@@ -160,6 +161,7 @@ export function Board(props: {
     }
     drawBoard(canvas, squares(), props.config.appearance, {
       flipped: props.flipped,
+      preview: props.preview,
       lastMove: props.editor ? null : props.game.lastMove,
       checkedKing: props.editor ? null : props.game.checkedKing,
       selected: selection(),
@@ -203,7 +205,7 @@ export function Board(props: {
     });
   });
 
-  createEffect(on([selection, squares, () => props.config.appearance], requestDraw));
+  createEffect(on([selection, squares, () => props.config.appearance, () => props.preview], requestDraw));
   createEffect(on([() => props.game, () => props.flipped, () => props.disabled, () => !!props.editor] as const, ([game, flipped], before) => {
     clearPointer();
     setSelection(null);

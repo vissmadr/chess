@@ -47,7 +47,7 @@ function search(game, difficulty) {
 test("analysis requests three lines and normalizes Black scores for White", () => {
   const commands = [];
   const game = play(createGame(), "f2f3", "e7e5", "g2g4");
-  const read = startAnalysis(game, command => commands.push(command));
+  const read = startAnalysis(game, 750, command => commands.push(command));
   read("uciok");
   read("readyok");
   assert.ok(commands.includes("setoption name MultiPV value 3"));
@@ -66,7 +66,7 @@ test("analysis requests three lines and normalizes Black scores for White", () =
 test("analysis rejects missing or illegal variations", () => {
   const commands = [];
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 0 1");
-  const read = startAnalysis(game, command => commands.push(command));
+  const read = startAnalysis(game, 750, command => commands.push(command));
   read("uciok");
   read("readyok");
   assert.ok(!commands.some(command => command.includes("MultiPV")));
@@ -81,7 +81,7 @@ test("analysis omits stale lower ranks when a partial search contradicts the bes
   const game = createGame();
   for (const [first, second] of [["cp 30", "cp 50"], ["cp 30", "mate 3"], ["mate 4", "mate 2"],
     ["mate -2", "cp -500"], ["mate -2", "mate -4"]]) {
-    const read = startAnalysis(game, () => {});
+    const read = startAnalysis(game, 750, () => {});
     read("uciok");
     read("readyok");
     read("info multipv 1 score " + first + " pv e2e4");
@@ -100,10 +100,11 @@ test("a forced defense uses the evaluation after the move, keeping the original 
   });
   const { analyze } = createComputerOptions("/");
   const game = createGame("8/pR4p1/2p2N1k/4p2p/2B1Pn1N/1P6/P1P2PPP/3r2K1 w - - 0 2");
-  const pending = analyze(game, new AbortController().signal);
+  const pending = analyze(game, 2500, new AbortController().signal);
   worker.onmessage({ data: "uciok" });
   worker.onmessage({ data: "readyok" });
   assert.match(worker.commands.at(-2), / moves c4f1$/);
+  assert.equal(worker.commands.at(-1), "go movetime 2500");
   worker.onmessage({ data: "info multipv 1 score mate 2 pv f4e2" });
   worker.onmessage({ data: "bestmove f4e2" });
   assert.deepEqual(await pending, [{ move: game.moves[0], mate: true, score: -2 }]);
@@ -113,7 +114,7 @@ test("a forced defense uses the evaluation after the move, keeping the original 
 test("a forced move ending the game needs no engine search", async () => {
   const { analyze } = createComputerOptions("/");
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 149 1");
-  const result = await analyze(game, new AbortController().signal);
+  const result = await analyze(game, 2500, new AbortController().signal);
   assert.deepEqual(result, [{ move: game.moves[0], mate: false, score: 0, forcedDraw: true }]);
 });
 

@@ -10,7 +10,7 @@ export type Candidate = Readonly<{
   mate: boolean;
   forcedDraw?: true;
 }>;
-export type Analyze = (game: Game, signal: AbortSignal) => Promise<readonly Candidate[]>;
+export type Analyze = (game: Game, milliseconds: number, signal: AbortSignal) => Promise<readonly Candidate[]>;
 
 type EngineCredit = Readonly<{
   name: string;

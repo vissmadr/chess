@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { Analyze, Candidate } from "../engines/types.ts";
 import { notation } from "../rules/index.ts";
 import type { Game, Move } from "../rules/index.ts";
@@ -23,27 +23,34 @@ function chances(game: Game, best?: Candidate): [number, number] {
 export function Evaluation(props: {
   game: Game | null;
   analyze: Analyze;
+  milliseconds: number;
+  setMilliseconds: (value: number) => void;
   play: (move: Move) => boolean;
   editing: boolean;
+  preview: (move: Move | undefined) => void;
 }) {
-  const [enabled, setEnabled] = createSignal(false);
+  // Show the time while dragging, but start a new search only on commit.
+  const [sliderTime, setSliderTime] = createSignal(props.milliseconds);
+  const timeLabel = () => sliderTime() + " ms";
   const [analysis, setAnalysis] = createSignal<{ game: Game; lines: readonly Candidate[] }>();
-  const lines = () => {
+  const lines = createMemo(() => {
     const result = analysis();
     return result && result.game === props.game ? result.lines : [];
-  };
+  });
   const [failed, setFailed] = createSignal(false);
 
   createEffect(() => {
     setAnalysis(undefined);
     setFailed(false);
-    if (!enabled()) return;
     const game = props.game;
     if (!game || game.result) return;
     const controller = new AbortController();
     const { signal } = controller;
-    onCleanup(() => controller.abort());
-    props.analyze(game, signal).then(result => {
+    onCleanup(() => {
+      controller.abort();
+      props.preview(undefined);
+    });
+    props.analyze(game, props.milliseconds, signal).then(result => {
       if (signal.aborted) return;
       if (!result.length) throw new Error("Analysis returned no moves.");
       setAnalysis({ game, lines: result });
@@ -54,47 +61,75 @@ export function Evaluation(props: {
     });
   });
 
-  function report(game: Game) {
+  const outcomes = createMemo(() => {
+    const game = props.game;
+    if (!game || (!game.result && !lines().length)) return;
     const [white, black] = chances(game, lines()[0]);
+    const draw = 100 - white - black;
+    const label = `White ${white}%, draw ${draw}%, Black ${black}%`;
+    return { white, draw, black, label };
+  });
+
+  const barRatios = createMemo<ReturnType<typeof outcomes>>(previous => outcomes() ?? previous);
+  const loading = () => !!props.game && !failed() && !outcomes();
+
+  function candidate(index: number) {
+    const move = () => lines()[index]?.move;
+    // Keep only the text during fade-out. The old move is immediately unavailable.
+    const text = createMemo<{ label: string; score: string }>(previous => {
+      const game = props.game;
+      const line = lines()[index];
+      if (!game || !line) return previous;
+      return { label: notation(game, line.move), score: scoreText(line) };
+    }, { label: "", score: "" });
+
+    function play() {
+      const current = move();
+      if (current && !props.editing) props.play(current);
+    }
+
     return (
-      <>
-        <div class={styles.odds}>
-          <span>White {white}%</span><span>Draw {100 - white - black}%</span><span>Black {black}%</span>
-        </div>
-        <div class={styles.bar} aria-hidden="true">
-          <div style={{ width: white + "%" }} /><div style={{ width: black + "%" }} />
-        </div>
-        <Show when={!game.result}>
-          <div class={styles.row}>
-            <For each={lines()}>{line => (
-              <button class={styles.candidate} disabled={props.editing} onClick={() => props.play(line.move)}>
-                {notation(game, line.move)} <small>{scoreText(line)}</small>
-              </button>
-            )}</For>
-          </div>
-          <small>Estimated outcomes · Scores from White’s side</small>
-        </Show>
-      </>
+      <button class={styles.candidate} disabled={!move()} aria-disabled={props.editing || !move()}
+        aria-label={move() ? undefined : "No suggestion"}
+        onMouseEnter={() => props.preview(move())} onMouseLeave={() => props.preview(undefined)}
+        onFocus={() => props.preview(move())} onBlur={() => props.preview(undefined)}
+        onClick={play}>
+        <span>{text().label}</span>
+        <small>{text().score}</small>
+      </button>
     );
   }
 
   return (
-    <section class={styles.panel} aria-label="Evaluation">
-      <h2>Evaluation
-        <button class={styles.toggle} aria-label="Evaluation" aria-pressed={enabled()}
-          onClick={() => setEnabled(!enabled())}>{enabled() ? "On" : "Off"}</button>
-      </h2>
-      <Show when={enabled()}>
-        <Show when={props.game} fallback={<p>Set a valid position to evaluate.</p>}>{game => (
-          <Show when={game().result || lines().length} fallback={
-            <Show when={failed()} fallback={<p class={styles.pending} role="status">Evaluating…</p>}>
-              <p role="alert">Evaluation unavailable. Toggle to retry.</p>
-            </Show>
+    <>
+      <Show when={props.game && !failed()} fallback={
+        <div class={styles.evaluationStatus}>
+          <Show when={failed()} fallback={
+            <span role="status">Set a valid position to evaluate.</span>
           }>
-            {report(game())}
+            <span role="alert">Evaluation unavailable. Toggle to retry.</span>
           </Show>
-        )}</Show>
+        </div>
+      }>
+        <div class={styles.bar} role="img" aria-busy={loading()} aria-label={outcomes()?.label ?? "Evaluating…"} title={outcomes()?.label}>
+          <For each={["white", "draw", "black"] as const}>{side => (
+            <div style={{ flex: barRatios()?.[side] ?? 100 / 3 }}>
+              <span>{barRatios()?.[side]}%</span>
+            </div>
+          )}</For>
+        </div>
       </Show>
-    </section>
+      <div class={styles.choices} role="group" aria-busy={loading()} aria-label="Suggested moves and scores for White">
+        <For each={[0, 1, 2]}>{candidate}</For>
+      </div>
+      <label class={styles.slider}>
+        Search time
+        <strong>{timeLabel()}</strong>
+        <input type="range" min="250" max="3000" step="50" value={sliderTime()}
+          aria-label="Search time" aria-valuetext={timeLabel()}
+          onInput={event => setSliderTime(event.currentTarget.valueAsNumber)}
+          onChange={event => props.setMilliseconds(event.currentTarget.valueAsNumber)} />
+      </label>
+    </>
   );
 }

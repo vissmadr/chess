@@ -1,12 +1,16 @@
 # Chess
 
-Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. Play and Editor work on static hosting. Puzzle search uses a small Node.js API with SQLite.
+Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor and evaluation work on static hosting. Puzzle search uses a small Node.js API with SQLite.
 
 ## Playing
 
-In **Play**, choose **Solo** to control both sides or **Vs AI** to play against a computer. The AI initially takes the side at the top. Use **Play as** to switch sides and **Difficulty** to select a level. The engine moves immediately on its turn. Switching sides or difficulty keeps the current game. **Flip board** changes the view without switching players.
+Play either side directly on the board. **Flip board** changes the view without switching players.
 
-All six levels use **Lozza 12**, loaded on the first computer turn. Beginner, Easy and Normal sometimes choose a lower-ranked move. Hard, Expert and Master play without random variation. Normal is the default. The levels have no calibrated ratings. For endgame practice, Expert and Master are more reliable at finishing a win against a lone king.
+Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Turning Computer off stops play for both sides and keeps your **Difficulty** setting.
+
+Turn on **Evaluation** to see estimated chances for White, a draw and Black in the bar. Hover over the bar to see all three percentages, including those too narrow to fit. Scores under the suggested moves are from White’s perspective. Hover over a move or focus it with the keyboard to preview it on the board. Click to play it. Empty slots are gray. Use **Search time** to give the engine between 250 ms and 3000 ms per position in 50 ms steps. Longer searches can find deeper tactics. This setting is independent of **Difficulty**.
+
+All six levels use **Lozza 12**, loaded when you request a move or an evaluation. Beginner, Easy and Normal sometimes choose a lower-ranked move. Hard, Expert and Master play without random variation. Normal is the default. The levels have no calibrated ratings. For endgame practice, Expert and Master are more reliable at finishing a win against a lone king.
 
 The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt). The 679 KB worker embeds the 256-wide network and uses WebAssembly SIMD.
 
@@ -16,25 +20,25 @@ With the keyboard, Tab into the board, navigate with the arrow keys, and press E
 
 The last move is highlighted in gold and a checked king in red. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. **New game** restores the starting position.
 
-Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Reviewing an earlier move pauses the AI. Playing a move or choosing **Continue from here** or **Resume vs AI here** replaces the remaining moves. You can switch to Solo at any point.
+Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
 
 **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
 
 ## Editor
 
-Open **Editor** from a game or puzzle to edit its current position. Select a piece and click squares to place it. Click the same piece again on the board to remove it, or use **Erase**. Set the turn and castling rights. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one and choose **Load FEN**.
+Choose **Unlock board** to edit the current position. Select a piece and click squares to place it. Click the same piece again on the board to remove it, or use **Erase**. Set the turn and castling rights. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one to update the board immediately.
 
-**Play solo** and **Play vs AI** validate the position and start a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions. Leaving the editor via the navigation discards the draft.
+**Lock board**, **Move** or enabling an AI side commits a valid position. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions. **Cancel** discards your edits.
 
 ## Puzzles
 
-Open **Puzzles** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
+Open **Puzzles** and choose **Load puzzle** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
 
-**Apply filters** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches without repeating. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
+**Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches without repeating. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
 Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies. Use **Retry** to reset the puzzle or browse the moves already played.
 
-**Play solo** and **Play vs AI** replace the game in Play with the displayed puzzle line up to the selected move. Starting against AI from either a puzzle or the editor gives you the side to move. The usual end-of-game rules still apply. The top navigation returns to your existing game or puzzle. Reloading the page clears both.
+You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
 ## Development
 

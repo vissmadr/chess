@@ -12,6 +12,7 @@ const paths = {
   last: "M18 5v14M6 5l7 7-7 7",
   undo: "M9 4L3 10l6 6M4 10h10q7 0 7 6v3",
   add: "M12 4v16M4 12h16",
+  evaluation: "M4 20v-6h3v6zM11 20V9h3v11zM18 20V4h3v16z",
   ai: "M4 7h16v13H4zM12 3v4M9 12v2M15 12v2M1 12v3M23 12v3",
   moves: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
 };

@@ -1,5 +1,5 @@
 import { boardSize, files, pieceAt } from "../rules/index.ts";
-import type { BoardSquares, Piece } from "../rules/index.ts";
+import type { BoardSquares, Move, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
 import { drawFragments, drawPiece } from "./piece-art";
 
@@ -14,6 +14,7 @@ type MovingPiece = { piece: Piece; position: BoardPoint; hiddenSquare: number };
 type BoardDrawing = {
   selected: number | null;
   flipped: boolean;
+  preview: Move | undefined;
   lastMove: { from: number; to: number } | null;
   checkedKing: number | null;
   moveHints: ReadonlyMap<number, boolean> | null;
@@ -61,6 +62,42 @@ export function orient(index: number, flipped: boolean) {
 
 export function squareCenter(index: number): BoardPoint {
   return { x: index % boardSize + 0.5, y: Math.floor(index / boardSize) + 0.5 };
+}
+
+function drawPreview(context: CanvasRenderingContext2D, step: number, move: Move, flipped: boolean) {
+  const from = squareCenter(orient(move.from, flipped));
+  const to = squareCenter(orient(move.to, flipped));
+  context.save();
+  context.setTransform(step, 0, 0, step, 0, 0);
+  context.lineJoin = "round";
+  context.strokeStyle = "#493216";
+  context.lineWidth = .09;
+  context.beginPath();
+  context.rect(from.x - .45, from.y - .45, .9, .9);
+  context.rect(to.x - .45, to.y - .45, .9, .9);
+  context.stroke();
+  context.strokeStyle = "#ffcc75";
+  context.lineWidth = .055;
+  context.stroke();
+
+  context.translate(from.x, from.y);
+  context.rotate(Math.atan2(to.y - from.y, to.x - from.x));
+  const tip = Math.hypot(to.x - from.x, to.y - from.y) - .08;
+  context.beginPath();
+  context.moveTo(.3, -.065);
+  context.lineTo(tip - .32, -.065);
+  context.lineTo(tip - .32, -.18);
+  context.lineTo(tip, 0);
+  context.lineTo(tip - .32, .18);
+  context.lineTo(tip - .32, .065);
+  context.lineTo(.3, .065);
+  context.closePath();
+  context.fillStyle = "#ffcc75";
+  context.fill();
+  context.strokeStyle = "#493216";
+  context.lineWidth = .025;
+  context.stroke();
+  context.restore();
 }
 
 export function drawBoard(
@@ -144,4 +181,6 @@ export function drawBoard(
     context.setTransform(scale, 0, 0, scale, (moving.position.x - 0.5) * step, (moving.position.y - 0.5) * step);
     drawPiece(context, moving.piece);
   }
+
+  if (drawing.preview) drawPreview(context, step, drawing.preview, drawing.flipped);
 }
