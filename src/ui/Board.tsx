@@ -4,8 +4,10 @@ import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter
 import type { BoardPoint, CoordinateMode, MovingPiece } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
 import type { CoordinateAnswer } from "./coordinate-training";
-import { boardSize, pieceAt, promotionPiece, promotions, squareName } from "../rules/index.ts";
+import { boardSize, pieceAt, promotionPiece, squareName } from "../rules/index.ts";
 import type { BoardSquares, Game, Move, Piece, Promotion } from "../rules/index.ts";
+import { Icon, PieceIcon } from "./Icon";
+import type { PromotionInput } from "./MoveInput";
 import { describe } from "./piece-art";
 import { easeOutRemaining, fadeOpacity, updateFades } from "./piece-transitions";
 import type { PieceFade } from "./piece-transitions";
@@ -34,6 +36,9 @@ type PointerPress = {
 };
 
 const ranks = Array.from({ length: boardSize }, (_, index) => index);
+const promotionChoices: readonly [Promotion, string][] = [
+  ["q", "Queen"], ["n", "Knight"], ["r", "Rook"], ["b", "Bishop"],
+];
 
 export function Board(props: {
   config: BoardConfig;
@@ -42,6 +47,7 @@ export function Board(props: {
   coordinates: CoordinateMode;
   disabled: boolean;
   preview: Move | undefined;
+  promotion: PromotionInput;
   onMove: (move: Move) => boolean;
   training: {
     showPieces: boolean;
@@ -61,8 +67,8 @@ export function Board(props: {
   const hidePieces = createMemo(() => props.training?.showPieces === false);
   const inPlayMode = () => !props.editor && !training();
   const pieceFadeDuration = () => props.config.animation.moveDurationMs * 0.8;
-  const [pending, setPending] = createSignal<BoardMove | null>(null);
-  let promotionDialog!: HTMLDialogElement;
+  const pending = props.promotion.pending;
+  let queen!: HTMLButtonElement;
   const [selection, setSelection] = createSignal<number | null>(null);
   const [focusIndex, setFocusIndex] = createSignal(0);
   const moveSources = createMemo(() => new Set(props.game.moves.map((move) => move.from)));
@@ -87,6 +93,7 @@ export function Board(props: {
   let animations: MoveAnimation[] = [];
   let fades: PieceFade[] = [];
   let capture: { piece: Piece; square: number; impactAt: number } | null = null;
+  let promotion: { piece: Piece; square: number; startedAt: number } | null = null;
   let drop: BoardMove | null = null;
 
   function canPickUp(index: number) {
@@ -138,6 +145,18 @@ export function Board(props: {
     return { piece: capture.piece, square: capture.square, progress };
   }
 
+  function animatePromotion(time: number) {
+    if (!promotion) return null;
+    const duration = props.config.animation.promotionDurationMs;
+    const elapsed = time - promotion.startedAt;
+    if (reducedMotion?.matches || duration === 0 || elapsed >= duration) {
+      promotion = null;
+      return null;
+    }
+    if (elapsed < 0) return null;
+    return { piece: promotion.piece, square: promotion.square, progress: elapsed / duration };
+  }
+
   const { requestDraw, cancelDraw } = createDrawLoop((time) => {
     const devicePixels = canvasWidth * window.devicePixelRatio;
     // Whole device pixels per square keep the painted edges crisp.
@@ -168,10 +187,22 @@ export function Board(props: {
       movingPieces.push(moving);
     }
     for (const animation of animations) movingPieces.push(animateMove(animation, time, moveDuration));
+    const burst = animatePromotion(time);
+    if (burst) {
+      movingPieces.push({
+        piece: burst.piece, position: center(burst.square), hiddenSquare: burst.square,
+        scale: 1 + 0.18 * (1 - burst.progress) ** 3,
+      });
+    }
     if (target && held?.piece) {
       movingPieces.push({ piece: held.piece, position: pickupPosition ?? target, hiddenSquare: held.from });
     } else if (target && tool && dropTarget !== null) {
       movingPieces.push({ piece: tool, position: target, opacity: 0.6 });
+    }
+    const pendingPromotion = pending();
+    if (pendingPromotion) {
+      const piece = pieceAt(squares(), pendingPromotion.from);
+      if (piece) movingPieces.push({ piece, position: center(pendingPromotion.to), hiddenSquare: pendingPromotion.from });
     }
     const hints = moveHints();
     const hintOpacity = hints && !reducedMotion?.matches
@@ -191,17 +222,19 @@ export function Board(props: {
       flipped: props.flipped,
       coordinates: props.coordinates,
       feedback: props.training?.feedback,
-      preview: props.preview,
-      lastMove: inPlayMode() ? props.game.lastMove : null,
-      checkedKing: inPlayMode() ? props.game.checkedKing : null,
+      preview: pendingPromotion ? undefined : props.preview,
+      lastMove: inPlayMode() ? pendingPromotion ?? props.game.lastMove : null,
+      checkedKing: inPlayMode() && !pendingPromotion ? props.game.checkedKing : null,
       selected: held?.from ?? selection(),
       moveHints: hints?.squares ?? null,
       hintOpacity,
       dropTarget,
       movingPieces,
       impact,
+      promotion: burst,
     });
-    return hintOpacity < 1 || pickupPosition !== null || animations.length > 0 || fades.length > 0 || impact !== null;
+    return hintOpacity < 1 || pickupPosition !== null || animations.length > 0 || fades.length > 0
+      || impact !== null || promotion !== null;
   });
 
   onMount(() => {
@@ -250,14 +283,13 @@ export function Board(props: {
     clearPointer();
     if (!tool) hover = null;
     setSelection(null);
-    setPending(null);
-    promotionDialog.close();
     const startedAt = performance.now();
     if (training() || flipped !== before?.flipped) {
       animations = [];
       fades = [];
     }
     capture = null;
+    promotion = null;
     const move = game.lastMove;
     if (before && inPlayMode() && game.previous === before.game && flipped === before.flipped && move) {
       animations = [];
@@ -266,15 +298,24 @@ export function Board(props: {
       const piece = pieceAt(game.position.squares, move.to);
       if (!piece) throw new Error("Missing moved piece at its destination.");
       const from = drop?.start ?? center(move.from);
-      animations.push({ piece, from, to: move.to, startedAt });
+      const to = center(move.to);
+      const distance = Math.hypot(to.x - from.x, to.y - from.y);
+      const moveDuration = props.config.animation.moveDurationMs;
+      if (move.promotion) {
+        const pawn = pieceAt(game.previous.position.squares, move.from);
+        if (!pawn) throw new Error("Missing promoting pawn.");
+        // The picker already displays the pawn on the destination square.
+        if (distance > 0) animations.push({ piece: pawn, from, to: move.to, startedAt });
+        promotion = { piece, square: move.to, startedAt: startedAt + (distance > 0 ? moveDuration : 0) };
+      } else {
+        animations.push({ piece, from, to: move.to, startedAt });
+      }
       if (move.capture !== undefined) {
         const victim = pieceAt(before.squares, move.capture);
         if (!victim) throw new Error("Missing captured piece.");
-        const to = center(move.to);
-        const distance = Math.hypot(to.x - from.x, to.y - from.y);
         // Invert the cubic ease-out to start breaking at half a square from arrival.
         const approach = distance > 0.5 ? 1 - Math.cbrt(0.5 / distance) : 0;
-        const impactAt = startedAt + approach * props.config.animation.moveDurationMs;
+        const impactAt = startedAt + approach * moveDuration;
         capture = { piece: victim, square: move.capture, impactAt };
       }
       if (move.castle) {
@@ -295,6 +336,24 @@ export function Board(props: {
     drop = null;
     requestDraw();
   }));
+  createEffect(on([pending, () => props.flipped], ([move, flipped], previous) => {
+    if (move) {
+      clearPointer();
+      setSelection(null);
+      drop = { ...move, start: center(move.to) };
+    } else if (previous?.[0]) {
+      const { from, to } = previous[0];
+      const canceled = !!pieceAt(squares(), from);
+      if (canceled) drop = null;
+      if (!props.promotion.inputFocused()) {
+        buttons[orient(canceled ? from : to, flipped)]?.focus({ preventScroll: true });
+      }
+    }
+    requestDraw();
+  }));
+  createEffect(() => {
+    if (pending() && !props.promotion.inputFocused()) queen.focus({ preventScroll: true });
+  });
   onCleanup(() => {
     cancelPickupTimer();
     cancelDraw();
@@ -308,27 +367,13 @@ export function Board(props: {
       return;
     }
     if (move.promotion) {
-      setPending({ from, to, start });
-      promotionDialog.showModal();
+      props.promotion.request({ from, to });
       return;
     }
-    submitMove({ from, to }, start);
-  }
-
-  function submitMove(move: Move, start: BoardPoint) {
-    drop = { from: move.from, to: move.to, start };
-    if (props.onMove(move)) return;
+    drop = { from, to, start };
+    if (props.onMove({ from, to })) return;
     drop = null;
     setSelection(null);
-    setPending(null);
-    promotionDialog.close();
-  }
-
-  function promote(promotion: Promotion) {
-    const move = pending();
-    if (!move || props.disabled) return;
-    const { from, to, start } = move;
-    submitMove({ from, to, promotion }, start);
   }
 
   function activateSquare(index: number, active = selection()) {
@@ -503,6 +548,7 @@ export function Board(props: {
         ref={inputLayer}
         class={styles.board}
         role="grid"
+        inert={!!pending()}
         aria-label="Chessboard"
         aria-disabled={props.disabled}
         style={{ "--board-size": boardSize }}
@@ -561,20 +607,29 @@ export function Board(props: {
           <Show when={props.training?.target} keyed>{target => <span>{squareName(target.square)}</span>}</Show>
         </div>
       </Show>
-      <dialog ref={promotionDialog} class={styles.promotion} aria-label="Promote pawn" onCancel={() => setPending(null)}>
-        <strong>Promote pawn</strong>
-        <For each={promotions}>
-          {(promotion) => (
-            <button type="button" onClick={() => promote(promotion)}>
-              {describe(promotionPiece(props.game.position.turn, promotion))}
-            </button>
-          )}
-        </For>
-        <button type="button" onClick={() => {
-          promotionDialog.close();
-          setPending(null);
-        }}>Cancel</button>
-      </dialog>
+      <Show when={pending()}>{move => {
+        const destination = () => orient(move().to, props.flipped);
+        const choice = () => props.promotion.inputFocused() ? props.promotion.choice() : undefined;
+        return (
+          <>
+            <div class={styles.promotionBackdrop} aria-hidden="true" onClick={props.promotion.cancel} />
+            <div class={styles.promotion} role="group" aria-label="Promote pawn"
+              data-bottom={destination() >= boardSize}
+              style={{ left: (destination() % boardSize) * 100 / boardSize + "%", width: 100 / boardSize + "%" }}>
+              <For each={promotionChoices}>{([piece, name]) => (
+                <button type="button" aria-label={name} ref={button => { if (piece === "q") queen = button; }}
+                  data-highlighted={choice() === piece} onClick={() => props.promotion.choose(piece)}>
+                  <PieceIcon piece={promotionPiece(props.game.position.turn, piece)} />
+                </button>
+              )}</For>
+              <button type="button" class={styles.cancel} aria-label="Cancel promotion" data-highlighted={choice() === "cancel"}
+                title="Cancel promotion" onClick={props.promotion.cancel}>
+                <Icon name="cancel" />
+              </button>
+            </div>
+          </>
+        );
+      }}</Show>
     </div>
   );
 }

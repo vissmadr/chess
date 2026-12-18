@@ -74,13 +74,15 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     setFlipped(first.position.turn === "black");
   });
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
-  const keyboard = createMoveInput(game, () => inPlayMode() && !game().result, flipped, play);
+  const puzzlesVisible = () => puzzles() && inPlayMode();
+  const keyboard = createMoveInput(game, () => inPlayMode() && (!game().result || puzzles()), flipped, play,
+    key => puzzlesVisible() ? practice.command(key) : undefined);
+  const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
   const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && !!game().result;
   const canRequestMove = () => !trainer.enabled() && !!editor.preview()?.moves.length;
-  const puzzlesVisible = () => puzzles() && inPlayMode();
   const players = createMemo(() => material(game()));
-  const searching = createMemo(() => inPlayMode() && !game().result
+  const searching = createMemo(() => inPlayMode() && !game().result && !promoting()
     && (once() || automatic()[game().position.turn]));
   const claim = createMemo(() => editor.unlocked() ? null : drawClaim(game()));
   const bottom = () => flipped() ? "black" : "white";
@@ -189,7 +191,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   }
 
   createEffect(() => {
-    if (!puzzlesVisible() || cursor() !== moveCount()) return;
+    if (!puzzlesVisible() || promoting() || cursor() !== moveCount()) return;
     const move = practice.reply();
     if (!move || game().result) return;
     const timer = window.setTimeout(() => play(move), 450);
@@ -250,22 +252,20 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     return (
       <div class={styles.strip}>
         <PieceIcon piece={color === "white" ? "K" : "k"} />
-        <div>
-          <strong class={styles.player}>
-            {color === "white" ? "White" : "Black"}
-            <Show when={automatic()[color]}><small>AI</small></Show>
-            {playerMarker(color)}
-          </strong>
-          <div class={styles.material} hidden={!inPlayMode()}>
-            <Show when={captures().length > 0}>
-              <span class={styles.captures} role="img" aria-label={label()} title={label()}>
-                <For each={captures()}>{piece => <PieceIcon piece={piece} />}</For>
-              </span>
-            </Show>
-            <Show when={player().advantage > 0}>
-              <span title="Material advantage">+{player().advantage}</span>
-            </Show>
-          </div>
+        <strong class={styles.player}>
+          {color === "white" ? "White" : "Black"}
+          {playerMarker(color)}
+          <Show when={automatic()[color]}><small>AI</small></Show>
+        </strong>
+        <div class={styles.material} hidden={!inPlayMode() || (captures().length === 0 && player().advantage <= 0)}>
+          <Show when={captures().length > 0}>
+            <span class={styles.captures} role="img" aria-label={label()} title={label()}>
+              <For each={captures()}>{piece => <PieceIcon piece={piece} />}</For>
+            </span>
+          </Show>
+          <Show when={player().advantage > 0}>
+            <span title="Material advantage">+{player().advantage}</span>
+          </Show>
         </div>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
@@ -275,7 +275,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
               title={edgeCoordinates() ? "Hide edge coordinates" : "Show edge coordinates"}>
               <Icon name="coordinates" />
             </button>
-            <keyboard.Toggle />
           </div>
         </Show>
       </div>
@@ -289,17 +288,13 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           editor={editor.board()} training={trainer.board()} disabled={boardDisabled()}
-          preview={boardPreview()} />
+          promotion={keyboard.promotion} preview={boardPreview()} />
         <div class={styles.lower}>
           {playerStrip(bottom())}
           <keyboard.Controls />
         </div>
       </div>
-      <div class={styles.tools}>
-        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={togglePuzzles}
-          detail={<Show when={history().puzzle}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
-          <practice.Controls stopAI={stopComputer} />
-        </ToolPanel>
+      <div class={styles.tools} inert={promoting()}>
         <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
           <editor.Controls />
         </ToolPanel>
@@ -314,28 +309,31 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           setComputerOpen(!computerOpen());
         }}>
           <div class={styles.choices} role="group" aria-busy={searching()} aria-label="Computer moves">
-            <button class={styles.moveButton} disabled={!canRequestMove() || searching()} onClick={requestMove}>Move</button>
+            <button class={[styles.moveButton, computerFailed() && styles.errorBorder].filter(Boolean).join(" ")}
+              disabled={!canRequestMove() || searching()} onClick={requestMove}>Move</button>
             <For each={["white", "black"] as const}>{side => (
               <button disabled={!canRequestMove()} aria-pressed={automatic()[side]} onClick={() => toggleSide(side)}>
                 {side === "white" ? "AI White" : "AI Black"}
               </button>
             )}</For>
           </div>
+          <span class={styles.spoken} role="alert">{computerFailed() ? "Computer unavailable" : ""}</span>
           <label class={styles.slider}>
-            <Show when={computerFailed()} fallback="Difficulty">
-              <span role="alert">Computer unavailable</span>
-            </Show>
+            Difficulty
             <strong>{preset().label}</strong>
             <input type="range" min="0" max={presets.length - 1} value={difficulty()}
               aria-label="Difficulty" aria-valuetext={preset().label}
               onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
           </label>
         </ToolPanel>
+        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={togglePuzzles}
+          detail={<Show when={history().puzzle}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
+          <practice.Controls stopAI={stopComputer} />
+        </ToolPanel>
         <ToolPanel title="Coordinates" enabled={trainer.enabled()} onToggle={toggleCoordinates}>
           <trainer.Controls />
         </ToolPanel>
-        <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}
-          detail={<Show when={moveCount()}><small>{cursor()} / {moveCount()}</small></Show>}>
+        <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}>
           <section class={styles.history} aria-label="Game controls" inert={!inPlayMode()}>
             <Show when={claim()}>{available => (
               <button onClick={() => {

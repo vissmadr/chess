@@ -6,20 +6,8 @@
 .entry {
   flex: 1 1 8.5rem;
   justify-content: flex-end;
-  gap: .75rem;
   min-width: 0;
   padding-block: .4rem;
-}
-
-.entry:has([aria-invalid="true"]) {
-  flex-basis: 18rem;
-}
-
-.error {
-  color: #ffad95;
-  font-size: .85rem;
-  line-height: 1.25;
-  text-align: right;
 }
 
 .field {
@@ -58,6 +46,6 @@
 }
 
 .field:has([aria-invalid="true"]) {
-  border-color: #ffad95;
-  outline-color: #ffad95;
+  border-color: var(--error-border);
+  outline-color: var(--error-border);
 }

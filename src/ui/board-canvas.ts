@@ -33,6 +33,7 @@ type BoardDrawing = {
   dropTarget: number | null;
   movingPieces: MovingPiece[];
   impact: { piece: Piece; square: number; progress: number } | null;
+  promotion: { square: number; progress: number } | null;
 };
 
 export function createDrawLoop(drawFrame: (time: number) => boolean) {
@@ -107,6 +108,46 @@ function drawPreview(context: CanvasRenderingContext2D, step: number, move: Move
   context.fill();
   context.strokeStyle = "#493216";
   context.lineWidth = .025;
+  context.stroke();
+  context.restore();
+}
+
+function drawPromotion(context: CanvasRenderingContext2D, progress: number) {
+  const remaining = 1 - progress;
+  const expansion = 1 - remaining ** 3;
+  const radius = 36 + 45 * expansion;
+  context.save();
+  context.translate(squareMiddle, squareMiddle);
+
+  const glow = context.createRadialGradient(0, 0, 14, 0, 0, radius + 16);
+  glow.addColorStop(0, "#fff3ba");
+  glow.addColorStop(0.55, "#ffca65a0");
+  glow.addColorStop(1, "#ffca6500");
+  context.globalAlpha = 0.7 * remaining ** 2;
+  context.fillStyle = glow;
+  context.fillRect(-radius - 16, -radius - 16, 2 * (radius + 16), 2 * (radius + 16));
+
+  context.globalAlpha = remaining ** 2;
+  context.strokeStyle = "#ffe197";
+  context.lineWidth = 1 + 2 * remaining;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, 2 * Math.PI);
+  context.stroke();
+
+  context.globalAlpha = remaining;
+  context.strokeStyle = "#fff0bc";
+  context.lineWidth = 2.5 * remaining;
+  context.lineCap = "round";
+  context.beginPath();
+  for (let spark = 0; spark < 10; spark++) {
+    const angle = (spark + 0.4) * Math.PI / 5;
+    const x = Math.cos(angle);
+    const y = Math.sin(angle);
+    const distance = radius + (spark % 2 === 0 ? 13 : 4) * expansion;
+    const tail = distance - 10 * remaining;
+    context.moveTo(x * tail, y * tail);
+    context.lineTo(x * distance, y * distance);
+  }
   context.stroke();
   context.restore();
 }
@@ -205,6 +246,13 @@ export function drawBoard(
         context.fillText(label, squareMiddle, squareMiddle);
       }
     }
+  }
+
+  if (drawing.promotion) {
+    const { square, progress } = drawing.promotion;
+    const position = squareCenter(orient(square, drawing.flipped));
+    context.setTransform(scale, 0, 0, scale, (position.x - 0.5) * step, (position.y - 0.5) * step);
+    drawPromotion(context, progress);
   }
 
   if (drawing.impact) {

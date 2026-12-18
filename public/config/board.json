@@ -7,7 +7,8 @@
     "pickupDurationMs": 65,
     "hintFadeDurationMs": 65,
     "moveDurationMs": 150,
-    "captureDurationMs": 310
+    "captureDurationMs": 310,
+    "promotionDurationMs": 380
   },
   "appearance": {
     "lightSquareColor": "#ced3d3",

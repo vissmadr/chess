@@ -5,7 +5,7 @@
   overflow: hidden;
 }
 
-.frame canvas {
+.frame > canvas {
   position: absolute;
   inset: 0;
   display: block;
@@ -88,9 +88,65 @@
   }
 }
 
-.promotion[open] {
-  display: grid;
-  gap: .6rem;
-  min-width: 12rem;
-  text-align: center;
+.promotionBackdrop {
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+}
+
+.promotion {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: .15rem;
+  box-shadow: 0 .2rem .8rem #0008;
+}
+
+.promotion[data-bottom="true"] {
+  top: auto;
+  bottom: 0;
+  flex-direction: column-reverse;
+}
+
+.promotion button {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: #fff;
+}
+
+.promotion canvas {
+  width: 100%;
+  pointer-events: none;
+}
+
+.promotion button:enabled:hover {
+  filter: none;
+}
+
+.promotion button:focus-visible {
+  outline: 2px solid #202427;
+  outline-offset: -2px;
+}
+
+.promotion .cancel {
+  aspect-ratio: 2;
+  min-height: 1.75rem;
+  background: #f0f0f0;
+  color: #858585;
+}
+
+.promotion .cancel svg {
+  stroke-width: 3;
+}
+
+.promotion:not(:has([data-highlighted="true"])) button:hover,
+.promotion button:is(:focus-visible, [data-highlighted="true"]) {
+  background: var(--gold);
+  color: #202427;
 }

@@ -13,7 +13,7 @@ loadBoardConfig(`${baseUrl}config/board.json`).then((config) => {
   const computerOptions = createComputerOptions(baseUrl);
   render(() => <GameView config={config} computerOptions={computerOptions} />, root);
 }).catch((error: unknown) => {
-  const detail = error instanceof Error ? error.message : String(error);
+  console.error("Chess could not start.", error);
   root.setAttribute("role", "alert");
-  root.textContent = `Chess could not start. ${detail}`;
+  root.textContent = "Chess could not start.";
 });

@@ -2,7 +2,9 @@
   --gold: #f0bf78;
   --muted: #aab2b8;
   --edge: #343a3e;
+  --error-border: #ffad95;
   --inset: .75rem;
+  --strip-height: 3.25rem;
   --size: min(48rem, 100svh - 6.5rem - 2 * var(--inset), 100vw - 26rem);
   margin: 0 auto;
   width: min(calc(var(--size) + 24rem), 100% - 2rem);
@@ -36,10 +38,14 @@
     position: sticky;
     top: var(--inset);
   }
+
+  .tools {
+    margin-block-start: var(--strip-height);
+  }
 }
 
 .strip {
-  min-height: 3.25rem;
+  min-height: var(--strip-height);
 }
 
 .lower {
@@ -73,6 +79,7 @@
 }
 
 .strip > canvas {
+  flex-shrink: 0;
   width: 2rem;
   background: #61696e;
   border-radius: .45rem;
@@ -88,18 +95,22 @@
 }
 
 .material {
+  min-width: 0;
   font-size: .8rem;
   font-weight: 600;
   color: var(--muted);
 }
 
 .captures {
+  overflow-x: auto;
+  scrollbar-width: none;
   background: #81898e;
   border-radius: .25rem;
   padding-inline: .12rem;
 }
 
 .captures canvas {
+  flex-shrink: 0;
   width: 1.25rem;
 }
 
@@ -144,7 +155,7 @@
   }
 
   .strip > canvas {
-    display: none;
+    width: 1.5rem;
   }
 
   .strip, .material {
@@ -258,25 +269,22 @@
 }
 
 .bar, .evaluationStatus {
-  display: flex;
   height: 1.75rem;
   border-radius: .55rem;
-  overflow: hidden;
-  font-size: .75rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .evaluationStatus {
-  align-items: center;
-  justify-content: center;
   background: #181c1e;
-  color: var(--muted);
-  line-height: 1.1;
+  border: 1px solid transparent;
 }
 
 .bar {
+  display: flex;
+  overflow: hidden;
+  font-size: .75rem;
   font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .bar div {
@@ -384,10 +392,6 @@
   font-size: .8rem;
 }
 
-.panel [role="alert"] {
-  color: #ffad95;
-}
-
 .row > button {
   flex: 1 1 auto;
   padding-inline: .4rem;
@@ -484,9 +488,9 @@
   color: #fff;
 }
 
-.panel textarea[aria-invalid="true"] {
-  border-color: #f18679;
-  outline-color: #f18679;
+.errorBorder, .errorBorder:enabled:hover, .panel textarea[aria-invalid="true"] {
+  border-color: var(--error-border);
+  outline-color: var(--error-border);
 }
 
 @media (max-width: 52rem) {
@@ -507,8 +511,8 @@
 }
 
 @media (max-width: 35rem) {
-  .strip {
-    min-height: 2.8rem;
+  .game {
+    --strip-height: 2.8rem;
   }
 
   .row button {
@@ -519,11 +523,8 @@
 @media (max-width: 52rem) and (max-height: 43rem) {
   .game {
     --inset: .35rem;
+    --strip-height: 2.4rem;
     gap: .25rem;
-  }
-
-  .strip {
-    min-height: 2.4rem;
   }
 
   .panel {
@@ -535,6 +536,7 @@
 @media (max-height: 37rem) and (orientation: landscape) {
   .game {
     --inset: .5rem;
+    --strip-height: 2.625rem;
     width: min(100% - 1rem, 100svh + 16rem);
     grid-template-columns: minmax(0, 1fr) min(50%, 21rem);
     gap: .8rem;
@@ -543,10 +545,6 @@
   .table {
     width: min(100%, 100svh - 6rem);
     margin-inline: auto;
-  }
-
-  .strip {
-    min-height: 2.5rem;
   }
 
   .panel {

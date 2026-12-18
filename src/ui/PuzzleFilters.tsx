@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup } from "solid-js";
 import { defaults, groups, ratingLimits, tagLabel } from "../puzzles.ts";
 import type { Filters, PuzzlePage } from "../puzzles.ts";
 import { fetchPuzzles } from "./puzzle";
@@ -82,11 +82,11 @@ export function PuzzleFilters(props: {
           </details>
         )}</For>
       </div>
-      <Show when={error()}><div role="alert">{error()}</div></Show>
+      <span class={game.spoken} role="alert">{error()}</span>
       <div class={game.row}>
         <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
         <button onClick={props.cancel}>Cancel</button>
-        <button class={game.primary} disabled={loading()} onClick={apply}>
+        <button class={error() ? game.errorBorder : game.primary} disabled={loading()} onClick={apply}>
           {loading() ? "Loading…" : "Apply"}
         </button>
       </div>

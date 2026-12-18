@@ -16,7 +16,9 @@ The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lo
 
 Click or tap a movable piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Click or tap another movable friendly piece to switch selection. Clicking or tapping the selected piece again or any other square without a legal move clears the selection. Dropping anywhere other than a legal destination cancels the drag.
 
-With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares. On promotion, choose a queen, rook, bishop or knight.
+With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares.
+
+When a pawn reaches the last rank, choose a piece from the picker. The queen sits on the promotion square, followed by the knight, rook, bishop and cancel button toward the center of the board. Type **Q**, **N**, **R** or **B** to highlight a piece, or **X** or **C** to highlight **×**. Press **Enter** to confirm the highlighted choice. You can also cancel the move by clicking **×** or the board outside the picker.
 
 The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
 
@@ -26,9 +28,9 @@ Click any move to see the position after it. Use the four buttons under the reco
 
 ### Typing moves
 
-Start typing during a game or puzzle, press **/**, or use the keyboard button above the board. A single legal match previews on the board. Press **Enter** to play. The field stays ready after a computer or puzzle reply. Press **/** from the board to refocus the field without clearing your entry.
+The move field stays below the board. Click it, start typing a move or press **/** to focus it. A single legal match previews on the board. Press **Enter** to play. The field stays ready after a computer or puzzle reply.
 
-The keyboard setting lasts until you turn it off or reload the page. Editor, Coordinates and finished games temporarily hide the field. When play resumes, the field returns empty and focused. **Escape** turns it off and returns focus to the keyboard button.
+Press **/** from the board to refocus the field without clearing your entry. **Escape** clears the field and releases focus. During promotion, **Escape** only clears the entry and leaves the picker open. The field is disabled during editing and coordinate training. After a game ends, you can still use [puzzle commands](#puzzles) with **Puzzles** open.
 
 Use the notation from the move list or type the starting and ending squares. For example, try `e4`, `e5`, then `nf3`, pressing Enter after each move.
 
@@ -43,7 +45,9 @@ Use the notation from the move list or type the starting and ending squares. For
 
 You can omit `x`, `=` and a final `+` or `#`. Lowercase piece letters work. If both a bishop and a b-file pawn can capture on c3, use `Bxc3` for the bishop and `bxc3` for the pawn, or type both squares.
 
-If several moves match, Enter shows the choices. For example, when two knights can reach d2, type `Nbd2` or `Nfd2` to choose by file. An illegal or ambiguous entry stays selected so you can type over it.
+You can also promote in two steps. Type the move without a piece, such as `e8` or `gxh8`, to preview the arrow. Press **Enter** to open the picker. Then type a letter such as `n` for knight and press **Enter** again.
+
+If a move is illegal or ambiguous, the field gets a red border and the entry stays selected so you can type over it. When two knights can reach d2, for example, type `Nbd2` or `Nfd2` to choose by file.
 
 ## Coordinates
 
@@ -75,9 +79,19 @@ Turn off **Editor** to apply a valid position. If the FEN is invalid, turning of
 
 ## Puzzles
 
-Open the **Puzzles** panel and choose **Load puzzle** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
+Open the **Puzzles** panel and choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
 
-**Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches without repeating. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
+**Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
+
+With **Puzzles** open, type one letter in the move field and press **Enter**. You can do this even after checkmate.
+
+| Entry | Action |
+| --- | --- |
+| `z` | Go to the previous puzzle |
+| `x` | Retry the current puzzle |
+| `c` | Load the first puzzle or go to the next one |
+
+The commands follow the panel buttons. Close **Filters** to use `c`. Longer entries such as `c4` and `cxd5` still play moves.
 
 Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 

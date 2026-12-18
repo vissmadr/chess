@@ -103,11 +103,7 @@ export function Evaluation(props: {
   return (
     <>
       <Show when={props.game && !failed()} fallback={
-        <div class={styles.evaluationStatus}>
-          <Show when={failed()}>
-            <span role="alert">Evaluation unavailable</span>
-          </Show>
-        </div>
+        <div class={[styles.evaluationStatus, failed() && styles.errorBorder].filter(Boolean).join(" ")} />
       }>
         <div class={styles.bar} role="img" aria-busy={loading()} aria-label={outcomes()?.label ?? "Evaluating…"} title={outcomes()?.label}>
           <For each={["white", "draw", "black"] as const}>{side => (
@@ -117,6 +113,7 @@ export function Evaluation(props: {
           )}</For>
         </div>
       </Show>
+      <span class={styles.spoken} role="alert">{failed() ? "Evaluation unavailable" : ""}</span>
       <div class={styles.choices} role="group" aria-busy={loading()} aria-label="Suggested moves and scores for White">
         <For each={[0, 1, 2]}>{candidate}</For>
       </div>

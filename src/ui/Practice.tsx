@@ -9,6 +9,7 @@ import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import styles from "./GameView.module.css";
 
 export type Solution = Readonly<{ rating: number; line: readonly Game[] }>;
+export type PuzzleCommand = { label: string; run: () => void } | { error: string };
 
 export function createPractice(
   solution: () => Solution | undefined,
@@ -18,14 +19,16 @@ export function createPractice(
 ) {
   const [filtering, setFiltering] = createSignal(false);
   const [filters, setFilters] = createSignal(defaults);
-  const [remaining, setRemaining] = createSignal<Puzzle[]>(starterPuzzles);
+  const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(starterPuzzles);
+  const [index, setIndex] = createSignal(-1);
+  const remaining = () => puzzles().length - index() - 1;
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   let cursor: string | null = null;
   let controller = new AbortController();
   onCleanup(() => controller.abort());
 
-  const [feedback, setFeedback] = createSignal("");
+  const [skipped, setSkipped] = createSignal(false);
   const [hintFor, setHintFor] = createSignal<Game>();
   const [guided, setGuided] = createSignal(true);
   const current = () => played()[positionIndex()];
@@ -35,11 +38,12 @@ export function createPractice(
     return solutionStep(puzzle.line, played(), positionIndex());
   });
   const expected = () => step() < 0 ? null : solution()?.line[step() + 1]?.lastMove;
+  const offSolution = () => !!solution() && step() < 0;
   const reply = () => guided() && step() % 2 === 1 ? expected() : null;
 
   function retry(puzzle: Solution) {
     setHintFor(undefined);
-    setFeedback("");
+    setSkipped(false);
     setGuided(true);
     start(puzzle);
   }
@@ -58,7 +62,8 @@ export function createPractice(
     setLoading(false);
     setFailed(false);
     setFilters(filters);
-    setRemaining(page.puzzles.slice(1));
+    setPuzzles(page.puzzles);
+    setIndex(0);
     setFiltering(false);
   }
 
@@ -71,7 +76,7 @@ export function createPractice(
       const page = await fetchPuzzles(filters(), cursor, signal);
       if (signal.aborted) return;
       cursor = page.cursor;
-      setRemaining(items => [...items, ...page.puzzles]);
+      setPuzzles(items => [...items, ...page.puzzles]);
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
@@ -81,17 +86,39 @@ export function createPractice(
     }
   }
 
+  function previous() {
+    const puzzle = puzzles()[index() - 1];
+    if (!puzzle) return;
+    choose(puzzle);
+    setIndex(index() - 1);
+  }
+
   function next() {
-    const [puzzle, ...rest] = remaining();
+    const target = index() + 1;
+    const puzzle = puzzles()[target];
     if (!puzzle) return;
     try {
       choose(puzzle);
+      setIndex(target);
     } catch (error) {
       console.error(error);
-      setFeedback("Invalid puzzle skipped");
+      setSkipped(true);
+      setPuzzles(items => items.filter((_, i) => i !== target));
     }
-    setRemaining(rest);
-    if (rest.length === 10) void loadMore();
+    if (remaining() === 10) void loadMore();
+  }
+
+  const nextLabel = () => loading() && !remaining() ? "Loading…" : solution() ? "Next puzzle" : "Load";
+
+  function command(key: string): PuzzleCommand | undefined {
+    const puzzle = solution();
+    if (key === "z" && puzzle) {
+      return index() > 0 ? { label: "Previous puzzle", run: previous } : { error: "No previous puzzle" };
+    }
+    if (key === "x" && puzzle) return { label: "Retry", run: () => retry(puzzle) };
+    if (key === "c" && !filtering()) {
+      return remaining() ? { label: nextLabel(), run: next } : { error: loading() ? "Loading…" : "No more puzzles" };
+    }
   }
 
   function Setup() {
@@ -99,7 +126,7 @@ export function createPractice(
   }
 
   function message() {
-    if (step() === -1) return "Off solution";
+    if (offSolution()) return "";
     const move = expected();
     if (!move) return "Solved";
     const game = current();
@@ -121,27 +148,29 @@ export function createPractice(
               Automatic puzzle replies
             </label>
             <div class={styles.row}>
-              <button onClick={() => retry(puzzle())}>Retry</button>
+              <button disabled={index() < 1} title="Previous puzzle (Z then Enter)" onClick={previous}>Previous</button>
+              <button class={offSolution() ? styles.errorBorder : undefined}
+                title="Retry (X then Enter)" onClick={() => retry(puzzle())}>Retry</button>
               <button disabled={!expected()} onClick={() => setHintFor(current())}>Hint</button>
             </div>
           </>
         )}</Show>
-        <Show when={feedback()}><div role="alert">{feedback()}</div></Show>
+        <span class={styles.spoken} role="status">{offSolution() ? "Off solution" : ""}</span>
+        <span class={styles.spoken} role="alert">{skipped() ? "Invalid puzzle skipped" : ""}</span>
         <Show when={!filtering()} fallback={<Setup />}>
           <div class={styles.row}>
-            <button onClick={() => setFiltering(true)}>Filters · {filters().min}–{filters().max}</button>
-            <button class={styles.primary} disabled={!remaining().length} onClick={next}>
-              {loading() && !remaining().length ? "Loading…" : solution() ? "Next puzzle" : "Load puzzle"}
+            <button onClick={() => setFiltering(true)}>Filters</button>
+            <button class={skipped() ? styles.errorBorder : styles.primary} disabled={!remaining()}
+              title={nextLabel() + " (C then Enter)"} onClick={next}>
+              {nextLabel()}
             </button>
           </div>
         </Show>
-        <Show when={failed()}>
-          <div role="alert">Could not load more puzzles.</div>
-          <button onClick={loadMore}>Try again</button>
-        </Show>
+        <span class={styles.spoken} role="alert">{failed() ? "Could not load more puzzles." : ""}</span>
+        <Show when={failed()}><button class={styles.errorBorder} onClick={loadMore}>Load more</button></Show>
       </>
     );
   }
 
-  return { reply, setGuided, Controls };
+  return { reply, setGuided, command, Controls };
 }

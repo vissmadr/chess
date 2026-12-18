@@ -50,14 +50,3 @@ button:disabled {
 a {
   color: inherit;
 }
-
-dialog {
-  background: #202427;
-  color: inherit;
-  border: 1px solid #41474a;
-  border-radius: .75rem;
-}
-
-dialog::backdrop {
-  background: #0c0f12cd;
-}

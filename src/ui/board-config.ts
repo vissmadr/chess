@@ -43,7 +43,7 @@ export async function loadBoardConfig(url: string) {
   const board = readObject(data, "board", ["input", "animation", "appearance"]);
   const input = readObject(board.input, "input", ["pickupDelayMs", "dragThresholdPx"]);
   const animation = readObject(board.animation, "animation", [
-    "pickupDurationMs", "hintFadeDurationMs", "moveDurationMs", "captureDurationMs",
+    "pickupDurationMs", "hintFadeDurationMs", "moveDurationMs", "captureDurationMs", "promotionDurationMs",
   ]);
   const appearance = readObject(board.appearance, "appearance", [
     "lightSquareColor",
@@ -69,6 +69,8 @@ export async function loadBoardConfig(url: string) {
       hintFadeDurationMs: readNonNegative(animation.hintFadeDurationMs, "animation.hintFadeDurationMs"),
       moveDurationMs: readNonNegative(animation.moveDurationMs, "animation.moveDurationMs"),
       captureDurationMs: readNonNegative(animation.captureDurationMs, "animation.captureDurationMs"),
+      promotionDurationMs: animation.promotionDurationMs === undefined ? 380
+        : readNonNegative(animation.promotionDurationMs, "animation.promotionDurationMs"),
     },
     appearance: {
       lightSquareColor: readColor(appearance.lightSquareColor, "appearance.lightSquareColor"),
