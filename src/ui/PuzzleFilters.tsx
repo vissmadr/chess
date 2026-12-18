@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup } from "solid-js";
-import { defaults, groups, ratingLimits, tagLabel } from "../puzzles.ts";
+import { defaults, groups, personalOpening, ratingLimits, tagLabel } from "../puzzles.ts";
 import type { Filters, PuzzlePage } from "../puzzles.ts";
 import { fetchPuzzles } from "./puzzle";
 import styles from "./PuzzleFilters.module.css";
@@ -65,6 +65,11 @@ export function PuzzleFilters(props: {
           <input type="checkbox" checked={draft().popular}
             onChange={event => change({ ...draft(), popular: event.currentTarget.checked })} />
           Popularity ≥ 95 · 1,000+ plays
+        </label>
+        <label>
+          <input type="checkbox" checked={draft().tags.includes(personalOpening)}
+            onChange={() => toggle(personalOpening)} />
+          Personal Opening
         </label>
         <For each={groups}>{group => (
           <details>

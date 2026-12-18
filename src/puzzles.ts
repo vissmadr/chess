@@ -1,3 +1,5 @@
+export const personalOpening = "personalOpening";
+
 export const groups = [
   { title: "Play as", tags: ["white", "black"] },
   { title: "Position", tags: ["opening", "middlegame", "endgame"] },

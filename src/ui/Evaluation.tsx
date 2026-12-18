@@ -3,22 +3,8 @@ import type { Analyze, Candidate } from "../engines/types.ts";
 import { notation } from "../rules/index.ts";
 import type { Game, Move } from "../rules/index.ts";
 import styles from "./GameView.module.css";
-
-function scoreText({ score, mate }: Candidate) {
-  const sign = score > 0 ? "+" : score < 0 ? "−" : "";
-  return sign + (mate ? "M" + Math.abs(score) : (Math.abs(score) / 100).toFixed(2));
-}
-
-function chances(game: Game, best?: Candidate): [number, number] {
-  if (game.result === "Checkmate") return game.position.turn === "black" ? [100, 0] : [0, 100];
-  if (game.result || best?.forcedDraw) return [0, 0];
-  if (!best) throw new Error("Missing best move for an unfinished game.");
-  if (best.mate) return best.score > 0 ? [100, 0] : [0, 100];
-
-  // Heuristic: each side reaches 50% win probability at a two-pawn advantage.
-  const win = (cp: number) => Math.round(100 / (1 + Math.exp((200 - cp) / 140)));
-  return [win(best.score), win(-best.score)];
-}
+import { chances, scoreText } from "./scores";
+import { SearchTime } from "./SearchTime";
 
 export function Evaluation(props: {
   game: Game | null;
@@ -29,9 +15,6 @@ export function Evaluation(props: {
   canPlay: boolean;
   preview: (move: Move | undefined) => void;
 }) {
-  // Show the time while dragging, but start a new search only on commit.
-  const [sliderTime, setSliderTime] = createSignal(props.milliseconds);
-  const timeLabel = () => sliderTime() + " ms";
   const [analysis, setAnalysis] = createSignal<{ game: Game; lines: readonly Candidate[] }>();
   const lines = createMemo(() => {
     const result = analysis();
@@ -117,14 +100,7 @@ export function Evaluation(props: {
       <div class={styles.choices} role="group" aria-busy={loading()} aria-label="Suggested moves and scores for White">
         <For each={[0, 1, 2]}>{candidate}</For>
       </div>
-      <label class={styles.slider}>
-        Search time
-        <strong>{timeLabel()}</strong>
-        <input type="range" min="250" max="3000" step="50" value={sliderTime()}
-          aria-label="Search time" aria-valuetext={timeLabel()}
-          onInput={event => setSliderTime(event.currentTarget.valueAsNumber)}
-          onChange={event => props.setMilliseconds(event.currentTarget.valueAsNumber)} />
-      </label>
+      <SearchTime milliseconds={props.milliseconds} setMilliseconds={props.setMilliseconds} />
     </>
   );
 }

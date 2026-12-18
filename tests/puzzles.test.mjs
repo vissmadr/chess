@@ -43,6 +43,18 @@ test("filters combine alternatives in each group and enforce exact bounds", t =>
   assert.deepEqual(find("tag=opening"), { puzzles: [], cursor: null });
 });
 
+test("personal opening combines with solver color and game phase", t => {
+  const { add, find } = database(t);
+  add("a", 1150, "popular white personalOpening middlegame");
+  add("b", 1150, "popular black personalOpening opening");
+  add("c", 1150, "popular white opening");
+  const ids = query => find("tag=personalOpening" + query).puzzles.map(p => p.id).sort();
+  assert.deepEqual(ids(""), ["a", "b"]);
+  assert.deepEqual(ids("&tag=white"), ["a"]);
+  assert.deepEqual(ids("&tag=opening"), ["b"]);
+  assert.deepEqual(ids("&tag=white&tag=opening"), []);
+});
+
 test("pages wrap once and stop after the final partial batch", t => {
   const { add, find } = database(t);
   for (let i = 1; i <= 237; i++) add(String(i), 1000, "popular");

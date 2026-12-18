@@ -1,0 +1,96 @@
+import { applyMove, createGame, uci } from "../rules/index.ts";
+import type { Game } from "../rules/index.ts";
+
+export type OpeningLine = Readonly<{
+  eco: string;
+  name: string;
+  moves: readonly string[];
+  ending?: string;
+}>;
+export type OpeningMove = Readonly<{
+  uci: string;
+  white: number;
+  draws: number;
+  black: number;
+  book: boolean;
+}>;
+export type OpeningPosition = Readonly<{ name?: string; moves: readonly OpeningMove[] }>;
+export type OpeningBook = Readonly<{
+  lines: readonly OpeningLine[];
+  positions: ReadonlyMap<string, OpeningPosition>;
+}>;
+
+export function gameCount(move: OpeningMove) {
+  return move.white + move.draws + move.black;
+}
+
+export function isBookMove(book: OpeningBook, game: Game) {
+  if (!game.previous || !game.lastMove || game.result) return false;
+  const move = uci(game.lastMove);
+  return book.positions.get(game.previous.key)?.moves.some(m => m.uci === move && m.book) ?? false;
+}
+
+export function openingName(book: OpeningBook, game: Game) {
+  for (let current: Game | null = game; current; current = current.previous) {
+    const name = book.positions.get(current.key)?.name;
+    if (name) return name;
+  }
+}
+
+export function openingHistory(line: OpeningLine) {
+  let game = createGame();
+  const history = [game];
+  for (const text of line.moves) {
+    const move = game.moves.find(m => uci(m) === text);
+    const next = move && applyMove(game, move);
+    if (!next) throw new Error(`Invalid move ${text} in ${line.name}.`);
+    game = next;
+    history.push(game);
+  }
+  return history;
+}
+
+function isMove(text: unknown): text is string {
+  return typeof text === "string" && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(text)
+    && text.slice(0, 2) !== text.slice(2, 4);
+}
+
+function isLine(line: unknown): line is OpeningLine {
+  return typeof line === "object" && !!line
+    && "eco" in line && typeof line.eco === "string" && /^[A-E]\d\d$/.test(line.eco)
+    && "name" in line && typeof line.name === "string" && !!line.name
+    && (!("ending" in line) || typeof line.ending === "string")
+    && "moves" in line && Array.isArray(line.moves) && !!line.moves.length && line.moves.every(isMove);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function readOpeningBook(lines: unknown, rows: unknown): OpeningBook {
+  if (!Array.isArray(lines) || !lines.length || !lines.every(isLine)) throw new Error("Invalid opening lines.");
+  if (!Array.isArray(rows) || !rows.length) throw new Error("Missing opening positions.");
+  const positions = new Map<string, OpeningPosition>();
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 3) throw new Error("Invalid opening position.");
+    const [key, name, entries] = row;
+    if (typeof key !== "string" || !key || positions.has(key) || typeof name !== "string" || !Array.isArray(entries)) {
+      throw new Error("Invalid opening position.");
+    }
+    const moves: OpeningMove[] = [];
+    for (const entry of entries) {
+      if (!Array.isArray(entry) || entry.length !== 5) throw new Error("Invalid opening move.");
+      const [uci, white, draws, black, book] = entry;
+      if (!isMove(uci) || !isCount(white) || !isCount(draws) || !isCount(black) || typeof book !== "boolean") {
+        throw new Error("Invalid opening move.");
+      }
+      if (moves.some(move => move.uci === uci)) throw new Error(`Duplicate opening move ${uci} in ${key}.`);
+      const move = { uci, white, draws, black, book };
+      if (book && !gameCount(move)) throw new Error(`No games for book move ${uci} in ${key}.`);
+      moves.push(move);
+    }
+    positions.set(key, name ? { name, moves } : { moves });
+  }
+  if (!positions.has(createGame().key)) throw new Error("Missing initial opening position.");
+  return { lines, positions };
+}

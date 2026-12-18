@@ -1,0 +1,184 @@
+.review {
+  display: grid;
+  gap: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.review[inert]:not([data-clearing="true"]) {
+  opacity: .5;
+}
+
+.opening {
+  overflow-wrap: anywhere;
+}
+
+.review [data-quality="Book"] {
+  --quality: #d7a982;
+}
+
+.review button[data-quality="Book"] small {
+  color: inherit;
+}
+
+.review [role="group"] {
+  position: relative;
+  /* Reserve the rows so the graph and slider stay put as moves appear. */
+  grid-template-rows: repeat(var(--rows), minmax(2rem, auto));
+  min-height: 0;
+  max-height: 12rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #50585d transparent;
+}
+
+.review button {
+  justify-content: space-between;
+  padding-inline: .4rem;
+  flex-wrap: wrap;
+  gap: 0 .25rem;
+  font-size: .9rem;
+}
+
+.review button[data-side="black"] {
+  flex-direction: row-reverse;
+}
+
+.review [data-quality="Best"] {
+  --quality: #8ed488;
+}
+
+.review [data-quality="Good"] {
+  --quality: #88c4ea;
+}
+
+.review [data-quality="Inaccuracy"] {
+  --quality: #f3d16f;
+}
+
+.review [data-quality="Mistake"] {
+  --quality: #ffa666;
+}
+
+.review [data-quality="Blunder"] {
+  --quality: #ff807c;
+}
+
+.review button[data-quality] {
+  color: var(--quality);
+}
+
+.review button[aria-current="true"] {
+  border-color: var(--gold);
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  margin-bottom: .4rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.readout span {
+  color: var(--quality);
+}
+
+.readout strong:last-child {
+  margin-left: auto;
+}
+
+.graph {
+  position: relative;
+  height: 6rem;
+  background: #15191b;
+  border-radius: .55rem;
+  overflow: hidden;
+}
+
+.graph:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.graph > svg {
+  padding-inline: 6px;
+  overflow: visible;
+}
+
+.graph circle {
+  fill: var(--quality, var(--gold));
+  stroke: #202427;
+  stroke-width: 1;
+}
+
+.graph input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+  appearance: none;
+}
+
+.graph input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 100%;
+}
+
+.graph input::-moz-range-thumb {
+  width: 12px;
+  border: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .review [role="group"] {
+    scroll-behavior: smooth;
+  }
+
+  .review, .review [role="group"] > span, .review button, .review button small,
+  .readout > *, .area, .guide {
+    transition: opacity .18s ease-in-out;
+  }
+
+  .review button {
+    transition-property: opacity, color, background-color, border-color;
+  }
+
+  .graph clipPath rect {
+    transition: width .22s ease-in-out;
+  }
+
+  .graph circle {
+    transition: opacity .18s ease-in-out, r .18s ease-out, fill .18s ease-in-out;
+  }
+
+  .marker {
+    transition: x .18s ease-out;
+  }
+
+  .graph:active .marker {
+    transition: none;
+  }
+
+  .review[data-clearing="true"] [role="group"] > *,
+  .review[data-clearing="true"] .readout > :not(:first-child),
+  .review[data-clearing="true"] :is(.area, circle) {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .review, .review [role="group"] > span, .review button,
+    .review button small, .readout > *, .area, .graph circle {
+      opacity: 0;
+    }
+
+    .graph circle {
+      r: 0;
+    }
+  }
+}

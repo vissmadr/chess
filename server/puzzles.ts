@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { batchSize, ratingLimits, groups } from "../src/puzzles.ts";
+import { batchSize, ratingLimits, groups, personalOpening } from "../src/puzzles.ts";
 
-const tags = new Set(groups.flatMap(group => group.tags));
+const tags = new Set([personalOpening, ...groups.flatMap(group => group.tags)]);
 
 type Query = { min: number; max: number; match: string; cursor: string | null };
 
@@ -19,6 +19,7 @@ export function readQuery(params: URLSearchParams): Query | null {
 
   const terms = [];
   if (popular === "true") terms.push("popular");
+  if (selected.includes(personalOpening)) terms.push(personalOpening);
   for (const group of groups) {
     const matches = group.tags.filter(tag => selected.includes(tag));
     if (matches.length) terms.push("(" + matches.join(" OR ") + ")");

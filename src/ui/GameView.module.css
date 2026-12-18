@@ -326,7 +326,8 @@
   border-radius: 50%;
 }
 
-.panel:has(.choices[aria-busy="true"]) .spinner {
+.panel:has([aria-busy="true"]) h2 .spinner,
+.moves button[aria-busy="true"] .spinner {
   opacity: 1;
   visibility: visible;
 }
@@ -344,7 +345,7 @@
     transition: box-shadow .15s, opacity .18s, background-color .18s, border-color .18s, filter .18s;
   }
 
-  .spinner {
+  h2 .spinner, .moves button[aria-busy="true"] .spinner {
     animation: spin .8s linear infinite;
   }
 }
@@ -421,7 +422,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-.moves span {
+.score {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+
+[data-side="black"] .score {
+  justify-items: start;
+}
+
+.score > * {
+  grid-area: 1 / 1;
+}
+
+.moves > span {
   align-self: center;
   color: var(--muted);
   max-width: 4rem;

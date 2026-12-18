@@ -1,0 +1,148 @@
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+}
+
+.modes button {
+  min-height: 2.25rem;
+  font-size: .8rem;
+  padding: .35rem .1rem;
+}
+
+.explorer, .picker, .feedback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+
+.feedback {
+  color: var(--gold);
+}
+
+.feedback small:empty {
+  display: none;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 3.4rem 4rem 1fr;
+  align-items: center;
+  font-size: .75rem;
+  gap: .25rem;
+  text-align: left;
+  padding: 0 .4rem;
+  color: var(--muted);
+}
+
+.columns > span:last-child {
+  text-align: center;
+}
+
+.list {
+  max-height: 13rem;
+  scrollbar-width: thin;
+  scrollbar-color: #50585d transparent;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.list button {
+  width: 100%;
+  min-height: 2.5rem;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 500;
+  font-size: .8rem;
+}
+
+.list button:nth-child(odd) {
+  background: #191d1f;
+}
+
+.list button > span:first-child {
+  color: #f3f2ea;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.list button > span[data-book="true"] {
+  color: #d7a982;
+}
+
+.results {
+  display: flex;
+  height: 1.4rem;
+  border-radius: .3rem;
+  overflow: hidden;
+  color: white;
+  font-size: .7rem;
+}
+
+.results > span {
+  display: grid;
+  place-items: center;
+  background: #657079;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.results > span:first-child {
+  background: #f3f2ea;
+  color: #141719;
+}
+
+.results > span:last-child {
+  background: #090b0d;
+}
+
+.picker input, .picker select {
+  min-width: 0;
+  height: 2.6rem;
+  background: #15191b;
+  border: 1px solid #3b4246;
+  border-radius: .55rem;
+  color: inherit;
+  font: inherit;
+  font-size: .875rem;
+  padding-inline: .5rem;
+  text-overflow: ellipsis;
+}
+
+.picker input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.picker input::placeholder {
+  color: var(--muted);
+}
+
+.picker select {
+  cursor: pointer;
+}
+
+@media (max-width: 22rem) {
+  .modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .columns {
+    grid-template-columns: 3rem 3.5rem 1fr;
+    font-size: .7rem;
+  }
+}
+
+.heading {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto auto;
+  gap: .4rem;
+}
+
+.heading button {
+  min-height: 2rem;
+  width: 2rem;
+  padding: 0;
+}

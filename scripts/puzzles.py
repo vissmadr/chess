@@ -7,6 +7,28 @@ from contextlib import closing
 from pathlib import Path
 
 
+PERSONAL_OPENING = {
+    "white": {"g2": "B", "f3": "N", "g3": "P", "d3": "P"},
+    "black": {"g7": "b", "f6": "n", "g6": "p", "d6": "p"},
+}
+EMPTY_SQUARES = str.maketrans({str(n): "." * n for n in range(1, 9)})
+
+
+def has_personal_opening(board, solver, moves):
+    setup = PERSONAL_OPENING[solver]
+    # The opponent can only remove a required piece by capturing on its square.
+    # Neither pawn is far enough advanced to be captured en passant.
+    if moves[2:4] in setup:
+        return False
+    ranks = board.split("/")
+    for square, piece in setup.items():
+        file, rank = square
+        row = ranks[8 - int(rank)]
+        if piece not in row or row.translate(EMPTY_SQUARES)[ord(file) - ord("a")] != piece:
+            return False
+    return True
+
+
 def build(source, database):
     database.executescript("""
         CREATE TABLE puzzles (
@@ -23,8 +45,11 @@ def build(source, database):
             rating = int(row["Rating"])
             fen = row["FEN"]
             # The first move is the opponent's setup move.
-            solver = {"w": "black", "b": "white"}[fen.split()[1]]
+            board, turn, _ = fen.split(" ", 2)
+            solver = {"w": "black", "b": "white"}[turn]
             tags = f"{row['Themes']} {solver} r{rating // 100}"
+            if has_personal_opening(board, solver, row["Moves"]):
+                tags += " personalOpening"
             if int(row["Popularity"]) >= 95 and int(row["NbPlays"]) >= 1000:
                 tags += " popular"
             database.execute("INSERT INTO puzzles(rowid, id, rating, fen, moves) VALUES (?, ?, ?, ?, ?)",

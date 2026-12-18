@@ -5,8 +5,10 @@ import styles from "./GameView.module.css";
 
 const icons = {
   Puzzles: "puzzle",
+  Openings: "book",
   Editor: "editor",
   Evaluation: "evaluation",
+  Analysis: "analysis",
   Computer: "ai",
   Coordinates: "coordinates",
   Moves: "moves",
