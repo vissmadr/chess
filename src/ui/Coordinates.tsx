@@ -1,6 +1,6 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js";
 import { files } from "../rules/index.ts";
-import { nextTarget, stopwatch, trainingSquares } from "./coordinate-training";
+import { crossedOptions, nextTarget, stopwatch, trainingSquares } from "./coordinate-training";
 import type { CoordinateAnswer } from "./coordinate-training";
 import styles from "./Coordinates.module.css";
 import game from "./GameView.module.css";
@@ -81,72 +81,78 @@ export function createCoordinates() {
     setTarget({ square: nextTarget(squares(), previous) });
   }
 
-  function options(label: string, values: string, selected: () => string, change: (value: string) => void) {
-    let row!: HTMLDivElement;
-    let drag: { id: number; include: boolean; last: number } | undefined;
+  function Selection() {
+    const rows = [
+      { label: "Files", values: files, selected: selectedFiles, change: setSelectedFiles },
+      { label: "Ranks", values: ranks, selected: selectedRanks, change: setSelectedRanks },
+    ];
+    type Row = typeof rows[number];
+    let selection!: HTMLDivElement;
+    let drag: { id: number; include: boolean; last: string | null } | undefined;
 
-    function setIncluded(value: string, include: boolean) {
-      const current = selected();
+    function setIncluded(row: Row, value: string, include: boolean) {
+      const current = row.selected();
       if (running() || current.includes(value) === include) return;
-      change(include ? current + value : current.replace(value, ""));
+      row.change(include ? current + value : current.replace(value, ""));
     }
 
-    function begin(event: PointerEvent, value: string) {
+    function begin(event: PointerEvent, row: Row, value: string) {
       if (drag || !event.isPrimary || event.button !== 0 || running()) return;
-      row.setPointerCapture(event.pointerId);
-      drag = { id: event.pointerId, include: !selected().includes(value), last: values.indexOf(value) };
-      setIncluded(value, drag.include);
+      selection.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, include: !row.selected().includes(value), last: value };
+      setIncluded(row, value, drag.include);
     }
 
     function move(event: PointerEvent) {
       if (!drag || drag.id !== event.pointerId) return;
       const hit = document.elementFromPoint(event.clientX, event.clientY);
-      if (!row.contains(hit)) {
-        drag.last = -1;
+      if (!selection.contains(hit) || hit === selection) {
+        drag.last = null;
         return;
       }
-      if (!(hit instanceof HTMLButtonElement)) return;
-      const index = values.indexOf(hit.value);
-      if (index === drag.last) return;
+      if (!(hit instanceof HTMLButtonElement) || hit.value === drag.last) return;
+      const row = rows.find(row => row.values.includes(hit.value));
+      if (!row) return;
 
-      // Fast swipes can cross several buttons between pointer events.
-      const step = index > drag.last ? 1 : -1;
-      const start = drag.last === -1 ? index : drag.last + step;
-      for (let i = start; i !== index + step; i += step) {
-        setIncluded(values.charAt(i), drag.include);
+      for (const value of crossedOptions(row.values, drag.last, hit.value)) {
+        setIncluded(row, value, drag.include);
       }
-      drag.last = index;
+      drag.last = hit.value;
     }
 
     function end(event: PointerEvent) {
-      if (drag?.id === event.pointerId) drag = undefined;
+      if (drag?.id !== event.pointerId) return;
+      if (event.type === "pointerup") move(event);
+      drag = undefined;
     }
 
     return (
-      <div ref={row} class={styles.options} role="group" aria-label={label}
+      <div ref={selection} class={styles.selection}
         onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-        <For each={[...values]}>{value => {
-          const included = () => selected().includes(value);
-          return (
-            <button value={value} aria-pressed={included()} disabled={running()}
-              onPointerDown={event => begin(event, value)}
-              onClick={event => {
-                if (event.detail === 0) setIncluded(value, !included());
-              }}>
-              {value}
-            </button>
-          );
-        }}</For>
+        <For each={rows}>{row => (
+          <div class={styles.options} role="group" aria-label={row.label}>
+            <For each={[...row.values]}>{value => {
+              const included = () => row.selected().includes(value);
+              return (
+                <button value={value} aria-pressed={included()} disabled={running()}
+                  onPointerDown={event => begin(event, row, value)}
+                  onClick={event => {
+                    if (event.detail === 0) setIncluded(row, value, !included());
+                  }}>
+                  {value}
+                </button>
+              );
+            }}</For>
+          </div>
+        )}</For>
       </div>
     );
   }
 
   function Controls() {
-    let summary!: HTMLDivElement;
-    onMount(() => summary.closest("section")?.scrollIntoView({ block: "start" }));
     return (
       <>
-        <div class={styles.summary} ref={summary}>
+        <div class={styles.summary}>
           <div><small>Time</small><strong role="timer">{stopwatch(elapsed())}</strong></div>
           <div><small>Correct</small><strong class={styles.correct}>{correct()}</strong></div>
           <div><small>Missed</small><strong class={styles.missed}>{missed()}</strong></div>
@@ -157,19 +163,16 @@ export function createCoordinates() {
           </button>
           <button disabled={!running() && !elapsed()} onClick={reset}>Reset</button>
         </div>
-        <div class={styles.selection}>
-          {options("Files", files, selectedFiles, setSelectedFiles)}
-          {options("Ranks", ranks, selectedRanks, setSelectedRanks)}
-        </div>
+        <Selection />
         <div class={game.checkboxes} role="group" aria-label="Board display">
           <label>
             <input type="checkbox" checked={showPieces()} onChange={event => setShowPieces(event.currentTarget.checked)} />
-            Show pieces
+            Display pieces
           </label>
           <label>
             <input type="checkbox" checked={largeCoordinates()}
               onChange={event => setLargeCoordinates(event.currentTarget.checked)} />
-            Large coordinates
+            Coordinates map
           </label>
         </div>
       </>

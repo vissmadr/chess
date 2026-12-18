@@ -21,7 +21,6 @@
   grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
   direction: ltr;
   touch-action: manipulation;
-  user-select: none;
 }
 
 .rank {
@@ -68,7 +67,6 @@
   display: grid;
   place-items: center;
   pointer-events: none;
-  user-select: none;
   color: white;
   font-size: 16cqi;
   line-height: 1;

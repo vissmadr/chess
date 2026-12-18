@@ -26,11 +26,11 @@ Click any move to see the position after it. Use the four buttons under the reco
 
 ## Coordinates
 
-Turn on **Coordinates** to practice finding squares on the current board. Choose which files and ranks to include. For example, files **c** and **f** with rank **4** give you c4 and f4. Pieces start hidden. Check **Show pieces** to see the current position during practice.
+Turn on **Coordinates** to practice finding squares on the current board. Choose which files and ranks to include. For example, files **c** and **f** with rank **4** give you c4 and f4. Pieces start hidden. Check **Display pieces** to see the current position during practice.
 
-The grid button above the board toggles small labels along the edges. Check **Large coordinates** in the panel to show the name of every square in its center. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
+The grid button above the board toggles small labels along the edges. Check **Coordinates map** in the panel to show the name of every square in its center. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
 
-Click a file or rank to toggle it. Hold and drag along the row to apply the first button’s new state to every button you cross. Dragging back over a button keeps that state. You can clear either row. **Start** and **Resume** stay disabled until you select at least one file and one rank.
+Click a file or rank to toggle it. Hold and drag across either or both rows to apply the first button’s new state to every button you cross. Dragging back over a button keeps that state. You can clear both rows in one drag. **Start** and **Resume** stay disabled until you select at least one file and one rank.
 
 Press **Start** and click the square named in the center of the board. The coordinate fades away in under a second. You can still answer after it disappears. With two or more squares selected, consecutive random targets always differ.
 

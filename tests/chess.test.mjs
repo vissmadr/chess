@@ -5,7 +5,7 @@ import { parseFen, startingFen } from "../src/rules/fen.ts";
 import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, squareName, toFen } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
-import { nextTarget, stopwatch, trainingSquares } from "../src/ui/coordinate-training.ts";
+import { crossedOptions, nextTarget, stopwatch, trainingSquares } from "../src/ui/coordinate-training.ts";
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
 import { fadeOpacity, updateFades } from "../src/ui/piece-transitions.ts";
@@ -36,6 +36,15 @@ for (const [fen, depth, count] of positions) {
     assert.equal(toFen(position), fen);
   });
 }
+
+test("coordinate drags fill skipped buttons only within the current row", () => {
+  assert.equal(crossedOptions("12345678", "1", "8"), "2345678");
+  assert.equal(crossedOptions("abcdefgh", "8", "h"), "h");
+  assert.equal(crossedOptions("abcdefgh", "h", "a"), "abcdefg");
+  assert.equal(crossedOptions("12345678", "a", "5"), "5");
+  assert.equal(crossedOptions("12345678", "5", "5"), "");
+  assert.equal(crossedOptions("abcdefgh", null, "f"), "f");
+});
 
 test("coordinate training uses the intersection of files and ranks in board order", () => {
   const all = trainingSquares("abcdefgh", "12345678");

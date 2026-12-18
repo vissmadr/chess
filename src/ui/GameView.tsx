@@ -64,7 +64,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [flipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
   const [puzzles, setPuzzles] = createSignal(false);
-  let tools!: HTMLDivElement;
   const trainer = createCoordinates();
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const practice = createPractice(() => history().puzzle, line, cursor, puzzle => {
@@ -115,7 +114,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
 
   function start(next: HistoryState) {
     trainer.close();
-    tools.scrollTop = 0;
     // Keep the original game available across retries and consecutive puzzles.
     if (!history().puzzle || !next.puzzle) setPrevious({ history: history(), flipped: flipped() });
     stopComputer();
@@ -136,7 +134,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (!editor.lock()) return;
     trainer.close();
     setPuzzles(opening);
-    tools.scrollTop = 0;
   }
 
   function toggleEditor() {
@@ -147,7 +144,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     trainer.close();
     stopComputer();
     editor.open();
-    tools.scrollTop = 0;
   }
 
   function toggleCoordinates() {
@@ -291,7 +287,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           preview={trainer.enabled() ? undefined : previewMove()} />
         {playerStrip(bottom())}
       </div>
-      <div class={styles.tools} ref={tools}>
+      <div class={styles.tools}>
         <Show when={puzzlesVisible()}>
           <practice.Controls stopAI={stopComputer} />
         </Show>

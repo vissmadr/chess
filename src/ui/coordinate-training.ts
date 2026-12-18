@@ -2,6 +2,13 @@ import { boardSize, squareName } from "../rules/index.ts";
 
 export type CoordinateAnswer = { target: number; clicked: number };
 
+export function crossedOptions(row: string, previous: string | null, current: string) {
+  const from = previous === null ? -1 : row.indexOf(previous);
+  if (from === -1) return current;
+  const to = row.indexOf(current);
+  return from < to ? row.slice(from + 1, to + 1) : row.slice(to, from);
+}
+
 export function trainingSquares(files: string, ranks: string) {
   const squares: number[] = [];
   for (let index = 0; index < boardSize ** 2; index++) {

@@ -1,4 +1,4 @@
-import { createEffect, For, onCleanup, onMount, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import { Icon } from "./Icon";
@@ -9,32 +9,11 @@ export function History(props: {
   cursor: number;
   go: (index: number) => void;
 }) {
-  let list!: HTMLDivElement;
   const last = () => props.line.length - 1;
-  function revealCurrentMove() {
-    if (!props.cursor) {
-      list.scrollTop = 0;
-      return;
-    }
-    const button = list.querySelector<HTMLButtonElement>('button[aria-current="true"]');
-    if (!button) throw new Error("Missing current move in history.");
-    const top = button.offsetTop;
-    if (top < list.scrollTop) list.scrollTop = top;
-    if (top + button.offsetHeight > list.scrollTop + list.clientHeight) {
-      list.scrollTop = top + button.offsetHeight - list.clientHeight;
-    }
-  }
-
-  createEffect(revealCurrentMove);
-  onMount(() => {
-    const observer = new ResizeObserver(revealCurrentMove);
-    observer.observe(list);
-    onCleanup(() => observer.disconnect());
-  });
 
   return (
     <>
-      <div class={styles.moves} ref={list} role="group" aria-label="Move history">
+      <div class={styles.moves} role="group" aria-label="Move history">
         <For each={props.line.slice(1)}>
           {(game, index) => {
             const previous = game.previous;
