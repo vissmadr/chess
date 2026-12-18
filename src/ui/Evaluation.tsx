@@ -26,7 +26,7 @@ export function Evaluation(props: {
   milliseconds: number;
   setMilliseconds: (value: number) => void;
   play: (move: Move) => boolean;
-  editing: boolean;
+  canPlay: boolean;
   preview: (move: Move | undefined) => void;
 }) {
   // Show the time while dragging, but start a new search only on commit.
@@ -85,11 +85,11 @@ export function Evaluation(props: {
 
     function play() {
       const current = move();
-      if (current && !props.editing) props.play(current);
+      if (current && props.canPlay) props.play(current);
     }
 
     return (
-      <button class={styles.candidate} disabled={!move()} aria-disabled={props.editing || !move()}
+      <button class={styles.candidate} disabled={!move()} aria-disabled={!props.canPlay || !move()}
         aria-label={move() ? undefined : "No suggestion"}
         onMouseEnter={() => props.preview(move())} onMouseLeave={() => props.preview(undefined)}
         onFocus={() => props.preview(move())} onBlur={() => props.preview(undefined)}

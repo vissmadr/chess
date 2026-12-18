@@ -5,6 +5,7 @@ import { parseFen, startingFen } from "../src/rules/fen.ts";
 import { applyMove, claimDraw, createGame, drawClaim, lastMoveText, squareName, toFen } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
+import { nextTarget, stopwatch, trainingSquares } from "../src/ui/coordinate-training.ts";
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
 import { fadeOpacity, updateFades } from "../src/ui/piece-transitions.ts";
@@ -35,6 +36,29 @@ for (const [fen, depth, count] of positions) {
     assert.equal(toFen(position), fen);
   });
 }
+
+test("coordinate training uses the intersection of files and ranks in board order", () => {
+  const all = trainingSquares("abcdefgh", "12345678");
+  assert.deepEqual(all, Array.from({ length: 64 }, (_, i) => i));
+  assert.deepEqual(trainingSquares("ha", "18"), [0, 7, 56, 63]);
+  assert.deepEqual(trainingSquares("cf", "4").map(squareName), ["c4", "f4"]);
+  assert.deepEqual(trainingSquares("", "4"), []);
+  assert.deepEqual(trainingSquares("cf", ""), []);
+});
+
+test("each coordinate target changes when another square is available", () => {
+  assert.equal(nextTarget([0, 63], 0), 63);
+  assert.equal(nextTarget([0, 63], 63), 0);
+  assert.equal(nextTarget([0], 0), 0);
+  assert.throws(() => nextTarget([]), /at least one square/);
+});
+
+test("the stopwatch displays elapsed tenths across minute boundaries", () => {
+  assert.equal(stopwatch(0), "00:00.0");
+  assert.equal(stopwatch(59999), "00:59.9");
+  assert.equal(stopwatch(60000), "01:00.0");
+  assert.equal(stopwatch(3600123), "60:00.1");
+});
 
 test("malformed FEN reports the invalid field", () => {
   assert.throws(() => createGame("8/8"), /six fields/);

@@ -1,6 +1,7 @@
 import { boardSize, colorOf, pieceAt, squareName } from "../rules/index.ts";
 import type { BoardSquares, Move, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
+import type { CoordinateAnswer } from "./coordinate-training";
 import { drawFragments, drawPiece } from "./piece-art";
 
 const squareSize = 100;
@@ -23,6 +24,7 @@ type BoardDrawing = {
   selected: number | null;
   flipped: boolean;
   coordinates: CoordinateMode;
+  feedback: CoordinateAnswer | undefined;
   preview: Move | undefined;
   lastMove: { from: number; to: number } | null;
   checkedKing: number | null;
@@ -111,7 +113,7 @@ function drawPreview(context: CanvasRenderingContext2D, step: number, move: Move
 
 export function drawBoard(
   canvas: HTMLCanvasElement,
-  squares: BoardSquares,
+  squares: BoardSquares | null,
   appearance: BoardConfig["appearance"],
   drawing: BoardDrawing,
 ) {
@@ -131,7 +133,7 @@ export function drawBoard(
   for (let row = 0; row < boardSize; row++) {
     for (let column = 0; column < boardSize; column++) {
       const index = orient(row * boardSize + column, drawing.flipped);
-      const piece = pieceAt(squares, index);
+      const piece = squares && pieceAt(squares, index);
       const light = (row + column) % 2 === 0;
       context.setTransform(scale, 0, 0, scale, column * step, row * step);
       context.fillStyle = light ? appearance.lightSquareColor : appearance.darkSquareColor;
@@ -148,6 +150,15 @@ export function drawBoard(
       if (index === drawing.selected) {
         context.fillStyle = appearance.sourceHighlightColor;
         context.fillRect(0, 0, squareSize, squareSize);
+      }
+      const answer = drawing.feedback;
+      if (index === answer?.clicked) {
+        context.fillStyle = index === answer.target ? "#28c566cf" : "#f53e42cf";
+        context.fillRect(0, 0, squareSize, squareSize);
+      } else if (index === answer?.target) {
+        context.strokeStyle = "#ffcc75";
+        context.lineWidth = 8;
+        context.strokeRect(4, 4, squareSize - 8, squareSize - 8);
       }
 
       if (drawing.hintOpacity > 0 && drawing.moveHints?.has(index)) {

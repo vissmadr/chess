@@ -44,7 +44,7 @@
   background: transparent;
 }
 
-.header button[aria-expanded="true"], .panel button[aria-pressed="true"] {
+.header button[aria-expanded="true"], .strip button[aria-pressed="true"], .panel button[aria-pressed="true"] {
   background: #42382b;
   color: var(--gold);
   border-color: #846641;
@@ -373,6 +373,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.tools label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .panel small, .panel p, .panel label {
   color: var(--muted);
   font-size: .875rem;
@@ -440,7 +445,7 @@
   background: #433829;
 }
 
-.palette, .editorChecks {
+.palette {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: .4rem;
@@ -460,15 +465,19 @@
   width: 100%;
 }
 
-.editorChecks {
-  grid-template-columns: 1fr 1fr;
+.checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
 }
 
-.editorChecks label {
+.checkboxes label {
+  flex: 1 0 40%;
+  white-space: nowrap;
   padding-inline-start: calc(.75rem + 1px);
 }
 
-.editorChecks input {
+.checkboxes input {
   margin: 0 .4rem 0 0;
   vertical-align: middle;
 }

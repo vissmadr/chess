@@ -75,7 +75,7 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
           <button onClick={clear}>Clear</button>
           <button onClick={() => edit(createGame().position)}>Initial</button>
         </div>
-        <div class={styles.editorChecks} role="group" aria-label="Castling and side to move">
+        <div class={styles.checkboxes} role="group" aria-label="Castling and side to move">
           <For each={castles}>{castle => (
             <label>
               <input type="checkbox" checked={position().castling.includes(castle.right)}

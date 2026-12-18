@@ -24,6 +24,22 @@ Click any move to see the position after it. Use the four buttons under the reco
 
 **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
 
+## Coordinates
+
+Turn on **Coordinates** to practice finding squares on the current board. Choose which files and ranks to include. For example, files **c** and **f** with rank **4** give you c4 and f4. Pieces start hidden. Check **Show pieces** to see the current position during practice.
+
+The grid button above the board toggles small labels along the edges. Check **Large coordinates** in the panel to show the name of every square in its center. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
+
+Click a file or rank to toggle it. Hold and drag along the row to apply the first button’s new state to every button you cross. Dragging back over a button keeps that state. You can clear either row. **Start** and **Resume** stay disabled until you select at least one file and one rank.
+
+Press **Start** and click the square named in the center of the board. The coordinate fades away in under a second. You can still answer after it disappears. With two or more squares selected, consecutive random targets always differ.
+
+A hit flashes green and gives you the next target immediately. A miss flashes red and outlines the correct square in gold. The board ignores clicks until the highlights clear and the next target appears.
+
+**Pause** stops the clock and lets you change files and ranks. **Resume** continues counting time, correct answers and misses. **Reset** clears the results and keeps the settings.
+
+Turning on Coordinates stops computer play and applies a valid editor draft. Puzzle replies wait until you leave practice. Turning Coordinates off pauses the session and returns the board to play.
+
 ## Editor
 
 Turn on the **Editor** panel to edit the current position. With **Select** active, drag either color to any square or click a piece to erase it. Dropping on an occupied square replaces its piece. Drop back on the starting square or outside the board to cancel.

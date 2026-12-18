@@ -1,8 +1,9 @@
-import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
 
 import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter } from "./board-canvas";
 import type { BoardPoint, CoordinateMode, MovingPiece } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
+import type { CoordinateAnswer } from "./coordinate-training";
 import { boardSize, pieceAt, promotionPiece, promotions, squareName } from "../rules/index.ts";
 import type { BoardSquares, Game, Move, Piece, Promotion } from "../rules/index.ts";
 import { describe } from "./piece-art";
@@ -42,6 +43,12 @@ export function Board(props: {
   disabled: boolean;
   preview: Move | undefined;
   onMove: (move: Move) => boolean;
+  training: {
+    showPieces: boolean;
+    target: { square: number } | undefined;
+    feedback: CoordinateAnswer | undefined;
+    answer: (index: number) => void;
+  } | undefined;
   editor: {
     squares: BoardSquares;
     tool: Piece | null;
@@ -50,6 +57,9 @@ export function Board(props: {
   } | undefined;
 }) {
   const squares = () => props.editor?.squares ?? props.game.position.squares;
+  const training = createMemo(() => !!props.training);
+  const hidePieces = createMemo(() => props.training?.showPieces === false);
+  const inPlayMode = () => !props.editor && !training();
   const pieceFadeDuration = () => props.config.animation.moveDurationMs * 0.8;
   const [pending, setPending] = createSignal<BoardMove | null>(null);
   let promotionDialog!: HTMLDialogElement;
@@ -80,7 +90,7 @@ export function Board(props: {
   let drop: BoardMove | null = null;
 
   function canPickUp(index: number) {
-    if (props.disabled || pending()) return false;
+    if (props.disabled || training() || pending()) return false;
     if (props.editor) return !props.editor.tool && !!pieceAt(props.editor.squares, index);
     return moveSources().has(index);
   }
@@ -177,12 +187,13 @@ export function Board(props: {
     } else if (frame.style.translate) {
       frame.style.translate = "";
     }
-    drawBoard(canvas, squares(), props.config.appearance, {
+    drawBoard(canvas, hidePieces() ? null : squares(), props.config.appearance, {
       flipped: props.flipped,
       coordinates: props.coordinates,
+      feedback: props.training?.feedback,
       preview: props.preview,
-      lastMove: props.editor ? null : props.game.lastMove,
-      checkedKing: props.editor ? null : props.game.checkedKing,
+      lastMove: inPlayMode() ? props.game.lastMove : null,
+      checkedKing: inPlayMode() ? props.game.checkedKing : null,
       selected: held?.from ?? selection(),
       moveHints: hints?.squares ?? null,
       hintOpacity,
@@ -224,12 +235,15 @@ export function Board(props: {
     });
   });
 
-  createEffect(on([selection, () => props.config.appearance, () => props.coordinates, () => props.preview], requestDraw));
+  createEffect(on([
+    selection, () => props.config.appearance, () => props.coordinates, () => props.preview, () => props.training,
+  ], requestDraw));
   const boardState = () => ({
     game: props.game,
     flipped: props.flipped,
     squares: squares(),
     disabled: props.disabled,
+    training: training(),
     tool: props.editor?.tool,
   });
   createEffect(on(boardState, ({ game, flipped, squares: next, tool }, before) => {
@@ -239,13 +253,13 @@ export function Board(props: {
     setPending(null);
     promotionDialog.close();
     const startedAt = performance.now();
-    if (flipped !== before?.flipped) {
+    if (training() || flipped !== before?.flipped) {
       animations = [];
       fades = [];
     }
     capture = null;
     const move = game.lastMove;
-    if (before && !props.editor && game.previous === before.game && flipped === before.flipped && move) {
+    if (before && inPlayMode() && game.previous === before.game && flipped === before.flipped && move) {
       animations = [];
       fades = fades.filter(fade => fade.square !== move.from && fade.square !== move.to
         && fade.square !== move.capture && fade.square !== move.castle?.rook && fade.square !== move.castle?.through);
@@ -269,7 +283,7 @@ export function Board(props: {
         if (!piece) throw new Error("Missing rook at its castling destination.");
         animations.push({ piece, from: center(rook), to: through, startedAt });
       }
-    } else if (before && before.squares !== next) {
+    } else if (before && !training() && before.squares !== next) {
       animations = animations.filter(animation => animation.to !== drop?.to && pieceAt(next, animation.to) === animation.piece);
       updateFades(fades, before.squares, next, startedAt, pieceFadeDuration(), drop);
       if (drop) {
@@ -319,6 +333,7 @@ export function Board(props: {
 
   function activateSquare(index: number, active = selection()) {
     if (props.disabled || pending()) return;
+    if (props.training) return props.training.answer(index);
     if (props.editor) return props.editor.place(index);
     if (active === index) setSelection(null);
     else if (canPickUp(index)) setSelection(index);
@@ -509,8 +524,9 @@ export function Board(props: {
                   const piece = () => pieceAt(squares(), index());
                   const hint = () => moveHints()?.squares.get(index());
                   const label = () => {
+                    if (hidePieces()) return squareName(index());
                     let text = squareName(index()) + ", " + describe(piece());
-                    if (!props.editor && index() === props.game.checkedKing) text += ", in check";
+                    if (inPlayMode() && index() === props.game.checkedKing) text += ", in check";
                     const destination = hint();
                     if (destination !== undefined) text += destination ? ", legal capture" : ", legal move";
                     return text;
@@ -522,7 +538,7 @@ export function Board(props: {
                         type="button"
                         aria-label={label()}
                         aria-pressed={selection() === index()}
-                        data-destination={!!props.editor || hint() !== undefined}
+                        data-destination={training() ? !props.disabled : !!props.editor || hint() !== undefined}
                         data-drag-source={canPickUp(index())}
                         tabIndex={focusIndex() === screen ? 0 : -1}
                         onFocus={() => setFocusIndex(screen)}
@@ -540,6 +556,11 @@ export function Board(props: {
           )}
         </Index>
       </div>
+      <Show when={training()}>
+        <div class={styles.prompt} role="status">
+          <Show when={props.training?.target} keyed>{target => <span>{squareName(target.square)}</span>}</Show>
+        </div>
+      </Show>
       <dialog ref={promotionDialog} class={styles.promotion} aria-label="Promote pawn" onCancel={() => setPending(null)}>
         <strong>Promote pawn</strong>
         <For each={promotions}>

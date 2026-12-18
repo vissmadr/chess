@@ -7,6 +7,7 @@ const icons = {
   Editor: "editor",
   Evaluation: "evaluation",
   Computer: "ai",
+  Coordinates: "coordinates",
   Moves: "moves",
 } as const;
 
