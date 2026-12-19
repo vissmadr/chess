@@ -41,9 +41,10 @@ export function OpeningExplorer(props: {
 
   const entries = createMemo(() => {
     const current = props.game;
-    if (current.result) return [];
+    const rows = props.book.positions.get(current.key)?.moves;
+    if (current.result || !rows?.length) return [];
     const moves = new Map(current.moves.map(move => [uci(move), move]));
-    return (props.book.positions.get(current.key)?.moves ?? []).map(row => {
+    return rows.map(row => {
       const move = moves.get(row.uci);
       if (!move) throw new Error("Illegal opening move " + row.uci);
       return { row, move, san: notation(current, move) };

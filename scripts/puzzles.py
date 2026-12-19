@@ -5,6 +5,7 @@ import sys
 from compression import zstd
 from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 PERSONAL_OPENING = {
@@ -61,13 +62,20 @@ def build(source, database):
     return count
 
 
-if __name__ == "__main__":
-    target = Path("data/puzzles.sqlite")
+def import_puzzles(export, target):
     target.parent.mkdir(exist_ok=True)
-    temporary = target.with_suffix(".tmp")
-    temporary.unlink(missing_ok=True)
-    with zstd.open(sys.argv[1], "rt", encoding="utf-8", newline="") as source:
-        with closing(sqlite3.connect(temporary)) as database:
-            count = build(source, database)
-    temporary.replace(target)
+    with TemporaryDirectory(dir=target.parent) as directory:
+        temporary = Path(directory) / target.name
+        with zstd.open(export, "rt", encoding="utf-8", newline="") as source:
+            with closing(sqlite3.connect(temporary)) as database:
+                count = build(source, database)
+        temporary.replace(target)
+    return count
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python3 scripts/puzzles.py /path/to/lichess_db_puzzle.csv.zst")
+    target = Path("data/puzzles.sqlite")
+    count = import_puzzles(sys.argv[1], target)
     print(f"Imported {count:,} puzzles into {target}")

@@ -46,7 +46,3 @@ button:disabled {
   outline: 2px solid #f4c77c;
   outline-offset: 2px;
 }
-
-a {
-  color: inherit;
-}

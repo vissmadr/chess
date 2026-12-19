@@ -1,6 +1,8 @@
 import { createSignal } from "solid-js";
 import styles from "./GameView.module.css";
 
+export const defaultSearchMs = 750;
+
 export function SearchTime(props: {
   milliseconds: number;
   setMilliseconds: (value: number) => void;

@@ -3,9 +3,10 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { readQuery, searchPuzzles } from "../server/puzzles.ts";
 import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
-import { play, uci } from "./fixtures.mjs";
-import { puzzleLine, solutionStep } from "../src/ui/puzzle.ts";
-import { defaults } from "../src/puzzles.ts";
+import { uci } from "../src/rules/index.ts";
+import { play } from "./fixtures.mjs";
+import { fetchPuzzles, puzzleLine, solutionStep } from "../src/ui/puzzle.ts";
+import { batchSize, defaults } from "../src/puzzles.ts";
 
 function database(t) {
   const db = new DatabaseSync(":memory:");
@@ -55,6 +56,17 @@ test("personal opening combines with solver color and game phase", t => {
   assert.deepEqual(ids("&tag=white&tag=opening"), []);
 });
 
+test("a wide rating range without tags still filters both sides of the wrap", t => {
+  const { add, find } = database(t);
+  add("a", 900, "fork");
+  add("b", 899, "popular");
+  add("c", 2100, "popular");
+  add("d", 2101, "fork");
+  const page = find("popular=false&min=900&max=2100&cursor=3.3");
+  assert.deepEqual(page.puzzles.map(puzzle => puzzle.id), ["c", "a"]);
+  assert.equal(page.cursor, null);
+});
+
 test("pages wrap once and stop after the final partial batch", t => {
   const { add, find } = database(t);
   for (let i = 1; i <= 237; i++) add(String(i), 1000, "popular");
@@ -76,6 +88,21 @@ test("invalid queries are rejected before reaching SQLite", () => {
   }
 });
 
+test("downloads validate ratings and reject malformed or stalled pages", async t => {
+  const signal = new AbortController().signal;
+  let page = { puzzles: starterPuzzles, cursor: null };
+  t.mock.method(globalThis, "fetch", async () => Response.json(page));
+  assert.deepEqual(await fetchPuzzles(defaults, null, signal), page);
+  page = { puzzles: [{ ...starterPuzzles[0], rating: defaults.max + 1 }], cursor: null };
+  await assert.rejects(fetchPuzzles(defaults, null, signal), /batch/);
+  page = { puzzles: [], cursor: "1.2" };
+  await assert.rejects(fetchPuzzles(defaults, null, signal), /cursor/);
+  page = { puzzles: Array(batchSize).fill(starterPuzzles[0]), cursor: "1.2" };
+  await assert.rejects(fetchPuzzles(defaults, "1.2", signal), /cursor/);
+  page.cursor = "invalid";
+  await assert.rejects(fetchPuzzles(defaults, null, signal), /cursor/);
+});
+
 test("starter puzzles fit the default range and have playable solutions", () => {
   assert.deepEqual([defaults.min, defaults.max], [500, 1500]);
   for (const puzzle of starterPuzzles) {
@@ -83,6 +110,19 @@ test("starter puzzles fit the default range and have playable solutions", () => 
     assert.ok(puzzleLine(puzzle).length >= 2);
   }
   assert.ok(readQuery(new URLSearchParams("min=300&max=3400")));
+});
+
+test("practice starts after the setup move and replays a legal solution", () => {
+  const puzzle = {
+    id: "0339N",
+    fen: "4r1k1/p3Nppp/1n2p3/3q4/8/P1Q1PP2/6PP/2R3K1 b - - 5 26",
+    moves: "e8e7 c3c8 b6c8 c1c8 d5d8 c8d8 e7e8 d8e8",
+  };
+  const line = puzzleLine(puzzle);
+  assert.equal(line[0].position.turn, "white");
+  assert.deepEqual(line.map(game => uci(game.lastMove)), puzzle.moves.split(" "));
+  assert.throws(() => puzzleLine({ ...puzzle, moves: "e8e7" }), /Incomplete/);
+  assert.throws(() => puzzleLine({ ...puzzle, moves: "a1a2" }), /Invalid move/);
 });
 
 test("puzzle progress follows the displayed moves through detours, review and continued play", () => {

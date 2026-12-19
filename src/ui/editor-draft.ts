@@ -1,5 +1,5 @@
-import { castles, createGame, pieceAt, toFen } from "../rules/index.ts";
-import type { BoardSquares, Game, Piece, Rank } from "../rules/index.ts";
+import { createGame, pieceAt, remainingCastlingRights, toFen, writeSquare } from "../rules/index.ts";
+import type { BoardSquares, Game, Piece } from "../rules/index.ts";
 
 type Position = Game["position"];
 
@@ -26,20 +26,13 @@ export function movePiece(position: Position, from: number, to: number): Positio
   if (from === to) return position;
   const piece = pieceAt(position.squares, from);
   if (!piece) throw new Error(`Missing editor piece at ${from}.`);
-  const cleared = setPiece(position, from, null);
-  return setPiece(cleared, to, piece);
+  return setPiece(position, to, piece, from);
 }
 
-function setPiece(position: Position, index: number, piece: Piece | null): Position {
+function setPiece(position: Position, to: number, piece: Piece | null, from?: number): Position {
   const squares: [...BoardSquares] = [...position.squares];
-  const row = Math.floor(index / 8);
-  const rank = squares[row];
-  if (!rank) throw new Error("Missing editor rank.");
-  const changed: [...Rank] = [...rank];
-  changed[index % 8] = piece;
-  squares[row] = changed;
-
-  const castling = castles.filter(castle => position.castling.includes(castle.right)
-    && castle.king !== index && castle.rook !== index).map(castle => castle.right).join("");
+  if (from !== undefined) writeSquare(squares, from, null);
+  writeSquare(squares, to, piece);
+  const castling = remainingCastlingRights(position.castling, from, to);
   return { ...position, squares, castling, enPassant: null, halfmoves: 0 };
 }

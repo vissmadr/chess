@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import config from "../public/config/board.json" with { type: "json" };
+import { createGame, squareName, toFen } from "../src/rules/index.ts";
+import { parseBoardConfig } from "../src/ui/board-config.ts";
+import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingTargets } from "../src/ui/coordinate-training.ts";
+import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
+import { material } from "../src/ui/material.ts";
+import { createPieceTransitions } from "../src/ui/piece-transitions.ts";
+import { play } from "./fixtures.mjs";
+
+test("board settings validate the shipped file and allow the previous promotion default", () => {
+  assert.deepEqual(parseBoardConfig(config), config);
+  const animation = { ...config.animation, moveDurationMs: 0 };
+  delete animation.promotionDurationMs;
+  const parsed = parseBoardConfig({ ...config, animation });
+  assert.equal(parsed.animation.promotionDurationMs, 380);
+  assert.equal(parsed.animation.moveDurationMs, 0);
+});
+
+test("board settings reject unknown fields, unsafe timer delays, invalid colors and sizes", () => {
+  assert.throws(() => parseBoardConfig({ ...config, extra: {} }), /board.extra/);
+  for (const [section, key, value] of [
+    ["input", "pickupDelayMs", 2 ** 31], ["animation", "slide", 50],
+    ["animation", "promotionDurationMs", null], ["animation", "moveDurationMs", -1],
+    ["appearance", "lightSquareColor", "#888"], ["appearance", "moveDotRadiusPercent", 51],
+  ]) {
+    const invalid = { ...config, [section]: { ...config[section], [key]: value } };
+    assert.throws(() => parseBoardConfig(invalid), new RegExp(section + "\\." + key));
+  }
+});
+
+test("coordinate drags fill skipped buttons only within the current row", () => {
+  assert.equal(crossedOptions("12345678", "1", "8"), "2345678");
+  assert.equal(crossedOptions("abcdefgh", "8", "h"), "h");
+  assert.equal(crossedOptions("abcdefgh", "h", "a"), "abcdefg");
+  assert.equal(crossedOptions("12345678", "a", "5"), "5");
+  assert.equal(crossedOptions("12345678", "5", "5"), "");
+  assert.equal(crossedOptions("abcdefgh", null, "f"), "f");
+});
+
+test("square training uses the intersection of files and ranks in board order", () => {
+  const all = trainingTargets("Squares", "abcdefgh", "12345678");
+  assert.deepEqual(all, Array.from({ length: 64 }, (_, i) => squareName(i)));
+  assert.deepEqual(trainingTargets("Squares", "ha", "18"), ["a8", "h8", "a1", "h1"]);
+  assert.deepEqual(trainingTargets("Squares", "cf", "4"), ["c4", "f4"]);
+  assert.deepEqual(trainingTargets("Squares", "", "4"), []);
+  assert.deepEqual(trainingTargets("Squares", "cf", ""), []);
+});
+
+test("file and rank training use only the active filter", () => {
+  assert.deepEqual(trainingTargets("Files", "cf", ""), ["c", "f"]);
+  assert.deepEqual(trainingTargets("Ranks", "", "48"), ["4", "8"]);
+  assert.deepEqual(trainingTargets("Files", "", "4"), []);
+  assert.deepEqual(trainingTargets("Ranks", "cf", ""), []);
+});
+
+test("the prompt matches exactly one square, one whole file or one whole rank", () => {
+  const board = Array.from({ length: 64 }, (_, index) => index);
+  const matches = (mode, prompt) => board.filter(index => coordinateLabel(mode, index) === prompt).map(squareName);
+  assert.deepEqual(matches("Squares", "f4"), ["f4"]);
+  assert.deepEqual(matches("Files", "f"), ["f8", "f7", "f6", "f5", "f4", "f3", "f2", "f1"]);
+  assert.deepEqual(matches("Ranks", "4"), ["a4", "b4", "c4", "d4", "e4", "f4", "g4", "h4"]);
+});
+
+test("each coordinate target changes when another target is available", () => {
+  assert.equal(nextTarget(["a8", "h1"], "a8"), "h1");
+  assert.equal(nextTarget(["a", "f"], "f"), "a");
+  assert.equal(nextTarget(["1", "8"], "1"), "8");
+  assert.equal(nextTarget(["f"], "f"), "f");
+  assert.throws(() => nextTarget([]), /at least one target/);
+});
+
+test("the stopwatch displays elapsed tenths across minute boundaries", () => {
+  assert.equal(stopwatch(0), "00:00.0");
+  assert.equal(stopwatch(59999), "00:59.9");
+  assert.equal(stopwatch(60000), "01:00.0");
+  assert.equal(stopwatch(3600123), "60:00.1");
+});
+
+test("editing a FEN previews only the validated text and preserves an unchanged game", () => {
+  const startingFen = toFen(createGame().position);
+  const game = play(createGame(), "e2e4", "e7e5");
+  const original = toFen(game.position);
+  const edited = editorDraft(game, game.position, startingFen);
+  assert.equal(edited.game.previous, null);
+  assert.equal(edited.position, edited.game.position);
+  assert.equal(toFen(edited.position), startingFen);
+
+  const incomplete = editorDraft(game, edited.position, "8/8");
+  assert.equal(incomplete.game, null);
+  assert.equal(incomplete.position, edited.position);
+  assert.equal(incomplete.fen, "8/8");
+  assert.equal(editorDraft(game, incomplete.position, " " + original).game, game);
+});
+
+test("erasing an empty square preserves history and editing a rook clears only its castling right", () => {
+  const game = play(createGame(), "e2e4");
+  const unchanged = placePiece(game.position, 44, null);
+  assert.equal(unchanged, game.position);
+  assert.equal(editorDraft(game, unchanged).game, game);
+
+  const edited = placePiece(game.position, 63, null);
+  assert.equal(edited.castling, "Qkq");
+  assert.equal(edited.enPassant, null);
+  assert.equal(game.position.castling, "KQkq");
+  assert.equal(game.position.enPassant, 44);
+  const missingKing = placePiece(edited, 60, null);
+  const invalid = editorDraft(game, missingKing);
+  assert.equal(invalid.position, missingKing);
+  assert.equal(invalid.game, null);
+  assert.equal(invalid.fen, toFen(missingKing));
+});
+
+test("an extra pawn invalidates the draft until removed", () => {
+  const game = createGame();
+  const extraPawn = placePiece(game.position, 36, "P");
+  const draft = editorDraft(game, extraPawn);
+  assert.equal(draft.game, null);
+  assert.equal(draft.position, extraPawn);
+  assert.equal(editorDraft(game, game.position, draft.fen).game, null);
+  assert.equal(editorDraft(game, placePiece(draft.position, 36, null)).game, game);
+});
+
+test("editor drags ignore turns and move rules while updating both squares' castling rights", () => {
+  const game = createGame("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 12 23");
+  const edited = movePiece(game.position, 0, 63);
+  assert.equal(toFen(edited), "4k2r/8/8/8/8/8/8/R3K2r w Qk - 0 23");
+  assert.equal(toFen(game.position), "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 12 23");
+  assert.equal(movePiece(game.position, 0, 0), game.position);
+  assert.equal(movePiece(game.position, 0, 60).castling, "k");
+});
+
+test("editor drops replace identical pieces and work on incomplete drafts", () => {
+  const game = play(createGame(), "e2e4");
+  const edited = movePiece(game.position, 8, 9);
+  assert.equal(toFen(edited), "rnbqkbnr/1ppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+  const missingKing = placePiece(edited, 60, null);
+  const moved = movePiece(missingKing, 36, 8);
+  const draft = editorDraft(game, moved);
+  assert.equal(draft.game, null);
+  assert.equal(draft.fen, "rnbqkbnr/Pppppppp/8/8/8/8/PPPP1PPP/RNBQ1BNR b kq - 0 1");
+});
+
+const center = index => ({ x: index % 8 + 0.5, y: Math.floor(index / 8) + 0.5 });
+const timing = { ...config.animation, moveDurationMs: 150, captureDurationMs: 300, promotionDurationMs: 380 };
+
+test("position changes ease only changed pieces and reverse from the current opacity", () => {
+  const initial = createGame().position.squares;
+  const kings = createGame("4k3/8/8/8/8/8/8/4K3 w - - 0 1").position.squares;
+  const transitions = createPieceTransitions(center, () => timing);
+  transitions.change(initial, kings, null, 0);
+  const leaving = transitions.frame(60).movingPieces;
+  assert.equal(leaving.length, 30);
+  for (const move of leaving) {
+    assert.notEqual(move.piece.toLowerCase(), "k");
+    assert.equal(move.opacity, 0.125);
+  }
+  transitions.change(kings, initial, null, 60);
+  const returning = transitions.frame(60).movingPieces;
+  assert.equal(returning.length, 30);
+  for (const move of returning) assert.equal(move.opacity, 0.125);
+  assert.equal(transitions.frame(180).active, false);
+  const instant = createPieceTransitions(center, () => ({ ...timing, moveDurationMs: 0 }));
+  instant.change(initial, kings, null, 0);
+  assert.equal(instant.frame(0).active, false);
+});
+
+test("placing a replacement fades both pieces while a drag fades only the displaced piece", () => {
+  const initial = createGame().position;
+  const placed = placePiece(initial, 0, "Q");
+  const transitions = createPieceTransitions(center, () => timing);
+  transitions.change(initial.squares, placed.squares, null, 0);
+  const replacement = transitions.frame(0).movingPieces;
+  assert.deepEqual(replacement.map(m => [m.piece, m.opacity]), [["r", 1], ["Q", 0]]);
+  assert.equal(replacement[1].hiddenSquare, 0);
+  transitions.reset();
+
+  const moved = movePiece(initial, 8, 9);
+  transitions.change(initial.squares, moved.squares, { from: 8, to: 9, start: center(8) }, 0);
+  const drag = transitions.frame(0).movingPieces;
+  assert.deepEqual(drag.map(m => [m.position, m.opacity]), [[center(9), 1], [center(8), undefined]]);
+  assert.equal(drag[1].hiddenSquare, 9);
+});
+
+test("castling slides both pieces until the same frame and resetting stops all motion", () => {
+  const game = play(createGame("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"), "e1g1");
+  const transitions = createPieceTransitions(center, () => timing);
+  transitions.play(game, undefined, 0);
+  assert.deepEqual(transitions.frame(0).movingPieces, [
+    { piece: "K", position: center(60), hiddenSquare: 62 },
+    { piece: "R", position: center(63), hiddenSquare: 61 },
+  ]);
+  assert.equal(transitions.frame(150).active, false);
+  transitions.play(game, undefined, 200);
+  transitions.reset();
+  assert.equal(transitions.frame(210).active, false);
+});
+
+test("a capture promotion shows the pawn until arrival and the promoted piece on contact from the picker", () => {
+  const game = play(createGame("1r5k/P7/8/8/8/8/8/6K1 w - - 0 1"), "a7b8q");
+  const transitions = createPieceTransitions(center, () => timing);
+  transitions.play(game, undefined, 0);
+  const start = transitions.frame(0);
+  assert.equal(start.movingPieces[0].piece, "P");
+  assert.equal(start.promotion, null);
+  assert.ok(start.impact.progress < 0);
+  const landed = transitions.frame(150);
+  assert.equal(landed.impact.piece, "r");
+  assert.equal(landed.movingPieces[0].piece, "Q");
+  assert.equal(landed.promotion.progress, 0);
+  assert.equal(transitions.frame(530).active, false);
+  transitions.play(game, center(1), 600);
+  assert.equal(transitions.frame(600).promotion.progress, 0);
+});
+
+test("en passant breaks the captured pawn on its square and zero durations stay idle", () => {
+  const game = play(createGame(), "e2e4", "a7a5", "e4e5", "d7d5", "e5d6");
+  const transitions = createPieceTransitions(center, () => timing);
+  transitions.play(game, undefined, 0);
+  assert.equal(transitions.frame(100).impact.square, 27);
+  const instant = createPieceTransitions(center, () => ({ ...timing, moveDurationMs: 0, captureDurationMs: 0 }));
+  instant.play(game, undefined, 0);
+  assert.equal(instant.frame(0).active, false);
+});
+
+test("material follows captures in the selected line, including en passant", () => {
+  const game = play(createGame(), "e2e4", "a7a6", "e4e5", "d7d5", "e5d6");
+  assert.deepEqual(material(game).white, { captures: ["p"], advantage: 1 });
+  assert.deepEqual(material(game.previous).white, { captures: [], advantage: 0 });
+  const reply = material(play(game, "c7d6"));
+  assert.deepEqual(reply.black.captures, ["P"]);
+  assert.equal(reply.white.advantage, 0);
+});
+
+test("material counts starting pieces and promotions separately from captures", () => {
+  const game = createGame("1r5k/P7/8/8/8/8/8/7K w - - 0 1");
+  assert.deepEqual(material(game).black, { captures: [], advantage: 4 });
+  assert.deepEqual(material(play(game, "a7b8q")).white, { captures: ["r"], advantage: 9 });
+});

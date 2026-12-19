@@ -20,6 +20,7 @@ function isBoard(rows: Rank[]): rows is [...BoardSquares] {
 
 function readRank(text: string, row: number): Rank {
   const rank: (Piece | null)[] = [];
+  if (text.length > 8) throw new Error(`FEN rank ${8 - row} is too long.`);
   if (/\d\d/.test(text)) throw new Error("FEN cannot contain consecutive empty counts.");
   for (const token of text) {
     if (isPiece(token)) {
@@ -94,7 +95,7 @@ export function parseFen(fen: string): Position {
   }
   const halfmoves = Number(half);
   if (!/^\d+$/.test(half) || !Number.isSafeInteger(halfmoves)) throw new Error("Invalid FEN halfmove clock.");
-  if (!/^\d*[1-9]\d*$/.test(full)) throw new Error("FEN fullmove number must be a positive integer.");
+  if (!/^0*[1-9]\d*$/.test(full)) throw new Error("FEN fullmove number must be a positive integer.");
   const fullmove = BigInt(full);
   const enPassant = readEnPassant(target, turn, squares, halfmoves);
   return { squares, turn, castling, enPassant, halfmoves, fullmove };
@@ -121,10 +122,8 @@ function fields(position: Position, target: number | null) {
   return `${board} ${side} ${position.castling || "-"} ${target === null ? "-" : squareName(target)}`;
 }
 
-export function toFen(position: Position, legalMoves?: readonly LegalMove[]) {
-  // When legal moves are supplied, include only an en passant target that can be used.
-  const positionFields = legalMoves ? repetitionKey(position, legalMoves) : fields(position, position.enPassant);
-  return `${positionFields} ${position.halfmoves} ${position.fullmove}`;
+export function toFen(position: Position) {
+  return `${fields(position, position.enPassant)} ${position.halfmoves} ${position.fullmove}`;
 }
 
 export function repetitionKey(position: Position, moves: readonly LegalMove[]) {

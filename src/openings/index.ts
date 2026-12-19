@@ -1,7 +1,7 @@
-import { applyMove, createGame, uci } from "../rules/index.ts";
+import { applyMove, createGame, findUciMove, uci } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
 
-export type OpeningLine = Readonly<{
+type OpeningLine = Readonly<{
   family: string;
   name: string;
   moves: readonly string[];
@@ -13,11 +13,15 @@ export type OpeningMove = Readonly<{
   black: number;
   book: boolean;
 }>;
-export type OpeningPosition = Readonly<{
-  name?: string;
+type Repertoire = Readonly<{
   moves: readonly OpeningMove[];
-  practice?: Readonly<Record<Color, readonly OpeningMove[]>>;
-  variations?: Readonly<Record<Color, readonly OpeningLine[]>>;
+  variations: readonly OpeningLine[];
+}>;
+type OpeningPosition = Readonly<{
+  name: string;
+  moves: readonly OpeningMove[];
+  white: Repertoire | undefined;
+  black: Repertoire | undefined;
 }>;
 export type OpeningBook = Readonly<{
   lines: readonly OpeningLine[];
@@ -45,7 +49,7 @@ export function openingHistory(line: OpeningLine) {
   let game = createGame();
   const history = [game];
   for (const text of line.moves) {
-    const move = game.moves.find(m => uci(m) === text);
+    const move = findUciMove(game, text);
     const next = move && applyMove(game, move);
     if (!next) throw new Error(`Invalid move ${text} in ${line.name}.`);
     game = next;
@@ -70,24 +74,47 @@ function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-function readChoices(entries: unknown, moves: readonly OpeningMove[]) {
+function readMoves(key: string, entries: unknown) {
+  if (!Array.isArray(entries)) throw new Error("Missing opening moves in " + key);
+  const moves: OpeningMove[] = [];
+  for (const entry of entries) {
+    if (!Array.isArray(entry) || entry.length !== 5) throw new Error("Invalid opening move in " + key);
+    const [uci, white, draws, black, book] = entry;
+    if (!isMove(uci) || !isCount(white) || !isCount(draws) || !isCount(black) || typeof book !== "boolean") {
+      throw new Error("Invalid opening move in " + key);
+    }
+    if (moves.some(move => move.uci === uci)) throw new Error(`Duplicate opening move ${uci} in ${key}.`);
+    moves.push({ uci, white, draws, black, book });
+  }
+  return moves;
+}
+
+function readRepertoire(
+  side: Color, row: readonly unknown[], moves: readonly OpeningMove[], lines: readonly OpeningLine[],
+): Repertoire | undefined {
+  if (row.length === 3) return;
+  const entries = row[side === "white" ? 3 : 4];
+  const indexes = row[side === "white" ? 5 : 6];
   if (!Array.isArray(entries) || new Set(entries).size !== entries.length) throw new Error("Invalid repertoire moves.");
-  return entries.map(text => {
+  if (!Array.isArray(indexes) || new Set(indexes).size !== indexes.length) {
+    throw new Error("Invalid repertoire variations.");
+  }
+  if (!indexes.length) {
+    if (entries.length) throw new Error(`Missing ${side} repertoire variation in ${row[0]}.`);
+    return;
+  }
+
+  const choices = entries.map(text => {
     const move = moves.find(move => move.uci === text);
     if (!move) throw new Error("Unknown repertoire move.");
     return move;
   });
-}
-
-function readVariations(indexes: unknown, lines: readonly OpeningLine[]) {
-  if (!Array.isArray(indexes) || new Set(indexes).size !== indexes.length) {
-    throw new Error("Invalid repertoire variations.");
-  }
-  return indexes.map(index => {
+  const variations = indexes.map(index => {
     const line = Number.isInteger(index) && lines[index];
     if (!line) throw new Error("Unknown repertoire variation.");
     return line;
   });
+  return { moves: choices, variations };
 }
 
 export function readOpeningBook(lines: unknown, rows: unknown): OpeningBook {
@@ -97,34 +124,25 @@ export function readOpeningBook(lines: unknown, rows: unknown): OpeningBook {
   for (const row of rows) {
     if (!Array.isArray(row) || (row.length !== 3 && row.length !== 7)) throw new Error("Invalid opening position.");
     const [key, name, entries] = row;
-    if (typeof key !== "string" || !key || positions.has(key) || typeof name !== "string" || !Array.isArray(entries)) {
+    if (typeof key !== "string" || !key || positions.has(key) || typeof name !== "string") {
       throw new Error("Invalid opening position.");
     }
-    const moves: OpeningMove[] = [];
-    for (const entry of entries) {
-      if (!Array.isArray(entry) || entry.length !== 5) throw new Error("Invalid opening move.");
-      const [uci, white, draws, black, book] = entry;
-      if (!isMove(uci) || !isCount(white) || !isCount(draws) || !isCount(black) || typeof book !== "boolean") {
-        throw new Error("Invalid opening move.");
-      }
-      if (moves.some(move => move.uci === uci)) throw new Error(`Duplicate opening move ${uci} in ${key}.`);
-      moves.push({ uci, white, draws, black, book });
-    }
-    const repertoire = row.length === 7 ? {
-      practice: { white: readChoices(row[3], moves), black: readChoices(row[4], moves) },
-      variations: { white: readVariations(row[5], lines), black: readVariations(row[6], lines) },
-    } : undefined;
-    const practice = repertoire?.practice;
+    const moves = readMoves(key, entries);
+    const white = readRepertoire("white", row, moves, lines);
+    const black = readRepertoire("black", row, moves, lines);
     for (const move of moves) {
-      if (move.book && !gameCount(move) && !practice?.white.includes(move) && !practice?.black.includes(move)) {
+      if (move.book && !gameCount(move) && !white?.moves.includes(move) && !black?.moves.includes(move)) {
         throw new Error(`No games for book move ${move.uci} in ${key}.`);
       }
     }
-    const position = name ? { name, moves } : { moves };
-    positions.set(key, repertoire ? { ...position, ...repertoire } : position);
+    positions.set(key, { name, moves, white, black });
   }
   const start = positions.get(createGame().key);
   if (!start) throw new Error("Missing initial opening position.");
-  if (!start.practice?.white.length || !start.practice.black.length) throw new Error("Missing repertoire.");
+  if (!start.white?.moves.length || !start.black?.moves.length) throw new Error("Missing repertoire.");
+  const menu = [...start.white.variations, ...start.black.variations];
+  if (menu.length !== lines.length || new Set(menu).size !== lines.length) {
+    throw new Error("Opening lines do not match the repertoire index.");
+  }
   return { lines, positions };
 }

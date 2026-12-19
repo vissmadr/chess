@@ -1,19 +1,22 @@
 import { batch, createMemo, createSignal, For } from "solid-js";
-import { castles, createGame } from "../rules/index.ts";
+import { castles, colorOf, createGame } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
 import { editorDraft, movePiece, placePiece } from "./editor-draft";
 import { describe } from "./piece-art";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
 
-const pieces: Piece[] = ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"];
+const pieces = ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"] as const;
 
 export function createEditor(current: () => Game, commit: (game: Game) => void) {
-  const [unlocked, setUnlocked] = createSignal(false);
   const [tool, setTool] = createSignal<Piece | null>(null);
-  const [draft, setDraft] = createSignal(editorDraft(current(), current().position));
-  const position = () => draft().position;
-  const preview = createMemo(() => unlocked() ? draft().game : current());
+  const [draft, setDraft] = createSignal<ReturnType<typeof editorDraft>>();
+  const unlocked = createMemo(() => draft() !== undefined);
+  const position = () => draft()?.position ?? current().position;
+  const preview = createMemo(() => {
+    const active = draft();
+    return active ? active.game : current();
+  });
   let fenField: HTMLTextAreaElement | undefined;
 
   function edit(position: Game["position"], fen?: string) {
@@ -22,7 +25,6 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
 
   function open() {
     edit(current().position);
-    setUnlocked(true);
   }
 
   function clear() {
@@ -44,11 +46,11 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
   }
 
   function close() {
-    if (!unlocked()) return;
-    const game = draft().game;
+    const active = draft();
+    if (!active) return;
     batch(() => {
-      if (game && game !== current()) commit(game);
-      setUnlocked(false);
+      if (active.game && active.game !== current()) commit(active.game);
+      setDraft(undefined);
     });
   }
 
@@ -84,7 +86,7 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
                     ? event.currentTarget.checked : position().castling.includes(option.right));
                   edit({ ...position(), castling: rights.map(option => option.right).join("") });
                 }} />
-              {castle.king === 60 ? "White" : "Black"} {castle.rook > castle.king ? "O-O" : "O-O-O"}
+              {colorOf(castle.right) === "white" ? "White" : "Black"} {castle.rook > castle.king ? "O-O" : "O-O-O"}
             </label>
           )}</For>
           <For each={["white", "black"] as const}>{turn => (
@@ -98,8 +100,8 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
             </label>
           )}</For>
         </div>
-        <textarea ref={fenField} aria-label="FEN" rows="3" spellcheck={false} value={draft().fen}
-          aria-invalid={!draft().game} onFocus={event => event.currentTarget.select()}
+        <textarea ref={fenField} aria-label="FEN" rows="3" spellcheck={false} value={draft()?.fen}
+          aria-invalid={!draft()?.game} onFocus={event => event.currentTarget.select()}
           onInput={event => edit(position(), event.currentTarget.value)} />
       </>
     );

@@ -1,6 +1,6 @@
 import type { OpeningHint } from "../openings/training.ts";
 import { boardSize, colorOf, pieceAt, squareName } from "../rules/index.ts";
-import type { BoardSquares, Move, Piece } from "../rules/index.ts";
+import type { BoardSquares, LegalMove, Move, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
 import { coordinateLabel } from "./coordinate-training";
 import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
@@ -31,7 +31,7 @@ type BoardDrawing = {
   openingHint: OpeningHint | undefined;
   lastMove: { from: number; to: number } | null;
   checkedKing: number | null;
-  moveHints: ReadonlyMap<number, boolean> | null;
+  moveHints: ReadonlyMap<number, LegalMove> | null;
   hintOpacity: number;
   dropTarget: number | null;
   movingPieces: MovingPiece[];
@@ -173,6 +173,11 @@ export function drawBoard(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Chess requires a 2D canvas context.");
 
+  // Eight-digit colors can let the previous frame show through.
+  if (appearance.lightSquareColor.length === 9 || appearance.darkSquareColor.length === 9) {
+    context.resetTransform();
+    context.clearRect(0, 0, canvas.width, canvas.height);
+  }
   const scale = canvas.width / (boardSize * squareSize);
   const step = canvas.width / boardSize;
   const moveDotRadius = squareSize * appearance.moveDotRadiusPercent / 100;
@@ -221,8 +226,9 @@ export function drawBoard(
         }
       }
 
-      if (drawing.hintOpacity > 0 && drawing.moveHints?.has(index)) {
-        const capture = drawing.moveHints.get(index);
+      const hint = drawing.moveHints?.get(index);
+      if (drawing.hintOpacity > 0 && hint) {
+        const capture = hint.capture !== undefined;
         context.globalAlpha = drawing.hintOpacity;
         context.beginPath();
         context.arc(squareMiddle, squareMiddle, capture ? captureRingRadius : moveDotRadius, 0, 2 * Math.PI);

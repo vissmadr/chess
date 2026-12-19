@@ -52,7 +52,7 @@ export function createMoveInput(
   const [hasFocus, setHasFocus] = createSignal(false);
   const [error, setError] = createSignal("");
   const [pending, setPending] = createSignal<Move>();
-  const choice = createMemo(() => pending() ? matchPromotion(entry().trim()) : undefined);
+  const choice = createMemo(() => pending() ? matchPromotion(entry()) : undefined);
   const matches = createMemo(() => {
     const text = entry();
     return text && !pending() ? matchingMoves(game(), text) : [];
@@ -68,7 +68,7 @@ export function createMoveInput(
     const first = moves[0];
     if (!first) return;
     if (moves.length === 1) return { move: first, needsChoice: false };
-    if (first.promotion && moves.every(move =>
+    if (moves.every(move =>
       move.promotion && move.from === first.from && move.to === first.to)) {
       return { move: first, needsChoice: true };
     }

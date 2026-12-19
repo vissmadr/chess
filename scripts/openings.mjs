@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { repertoire, transpositions } from "./repertoire.mjs";
-import { applyMove, createGame, matchingMoves, uci } from "../src/rules/index.ts";
+import { readOpeningBook } from "../src/openings/index.ts";
+import { applyMove, createGame, findUciMove, matchingMoves, uci } from "../src/rules/index.ts";
 
 const revision = "48a8c0e733facfdc9a3723fe882e51ec28014074";
 const source = "https://raw.githubusercontent.com/lichess-org/chess-openings/" + revision;
@@ -16,9 +17,8 @@ function position(game, side, variations) {
     positions.set(game.key, entry);
   }
   if (side) {
-    entry.practice ??= { white: new Set(), black: new Set() };
-    entry.variations ??= { white: new Set(), black: new Set() };
-    for (const index of variations) entry.variations[side].add(index);
+    entry[side] ??= { moves: new Set(), variations: new Set() };
+    for (const index of variations) entry[side].variations.add(index);
   }
   return entry;
 }
@@ -34,7 +34,7 @@ function indexLine(name, pgn, side, variations) {
     const move = uci(legal[0]);
     moves.push(move);
     entry.moves.add(move);
-    if (side) entry.practice[side].add(move);
+    if (side) entry[side].moves.add(move);
     game = applyMove(game, legal[0]);
     entry = position(game, side, variations);
   }
@@ -67,6 +67,7 @@ for (const { family, side, lines: variations, routes } of repertoire) {
   }
 
   for (const [name, line] of variations) {
+    if (indexes.has(name)) throw new Error(`Duplicate variation ${name} in ${family}.`);
     indexes.set(name, lines.length);
     const { end, moves } = indexOrders(line, [lines.length]);
     lines.push({ family, name, moves });
@@ -74,7 +75,7 @@ for (const { family, side, lines: variations, routes } of repertoire) {
   }
   for (const [name, line] of routes) {
     if (name === null) {
-      const matches = indexLine(family, line).end.variations?.[side];
+      const matches = indexLine(family, line).end[side]?.variations;
       if (!matches?.size) throw new Error("Route does not rejoin the repertoire: " + line);
       indexOrders(line, [...matches]);
       continue;
@@ -100,37 +101,63 @@ function games([, white, draws, black]) {
   return white + draws + black;
 }
 
+function passesEngineCheck(game, next, inRepertoire) {
+  if (next.result) return false;
+  // UCI scores are relative to the side to move, which flips after a move.
+  const advantage = scores.get(next.key);
+  const loss = scores.get(game.key) + advantage;
+  if (!Number.isFinite(loss)) throw new Error("Missing evaluation for " + next.key);
+  return loss <= (inRepertoire ? 100 : 65) && advantage < 120;
+}
+
+function connectTranspositions(game, position) {
+  // Append shortcuts after the authored moves so the preferred hint stays first.
+  for (const move of game.moves) {
+    const next = applyMove(game, move);
+    const target = positions.get(next.key);
+    if (!target) continue;
+    const text = uci(move);
+    for (const side of ["white", "black"]) {
+      const choices = position[side]?.moves;
+      const destination = target[side];
+      if (!choices?.size || choices.has(text) || !destination) continue;
+      // Only a player move may finish a line.
+      if (game.position.turn !== side && !destination.moves.size) continue;
+      if (!passesEngineCheck(game, next, true)) continue;
+      position.moves.add(text);
+      choices.add(text);
+    }
+  }
+}
+
 const rows = [];
 let approved = 0;
 for (const [key, position] of positions) {
   const game = createGame(key + " 0 1");
+  const { white, black } = position;
+  if (white || black) connectTranspositions(game, position);
   const entries = [...position.moves].map(move => [move, ...(counts.get(key + " " + move) ?? [0, 0, 0])]);
   entries.sort((a, b) => games(b) - games(a));
   const total = entries.reduce((sum, entry) => sum + games(entry), 0);
   for (const entry of entries) {
-    const legal = game.moves.find(m => uci(m) === entry[0]);
-    if (!legal) throw new Error("Illegal opening move " + entry[0] + " in " + key);
+    const [move] = entry;
+    const legal = findUciMove(game, move);
+    if (!legal) throw new Error("Illegal opening move " + move + " in " + key);
     const next = applyMove(game, legal);
     const popular = games(entry) >= (positions.has(next.key) ? 5 : 20) && games(entry) >= total / 1000;
-    const practice = position.practice;
-    const inRepertoire = practice?.white.has(entry[0]) || practice?.black.has(entry[0]);
-    let book = false;
-    if ((popular || inRepertoire) && !next.result) {
-      // UCI scores are relative to the side to move, which flips after a move.
-      const loss = scores.get(key) + scores.get(next.key);
-      if (!Number.isFinite(loss)) throw new Error("Missing evaluation for " + next.key);
-      book = loss <= (inRepertoire ? 100 : 65) && scores.get(next.key) < 120;
-    }
+    const inRepertoire = Boolean(white?.moves.has(move) || black?.moves.has(move));
+    const book = (popular || inRepertoire) && passesEngineCheck(game, next, inRepertoire);
     entry.push(book);
     if (book) approved++;
   }
   const row = [key, position.name ?? "", entries];
-  if (position.practice) {
-    row.push([...position.practice.white], [...position.practice.black]);
-    row.push([...position.variations.white], [...position.variations.black]);
+  if (white || black) {
+    row.push(Array.from(white?.moves ?? []), Array.from(black?.moves ?? []));
+    row.push(Array.from(white?.variations ?? []), Array.from(black?.variations ?? []));
   }
   rows.push(row);
 }
+readOpeningBook(lines, rows);
 mkdirSync("public/openings", { recursive: true });
 writeFileSync("public/openings/lines.json", JSON.stringify(lines) + "\n");
 writeFileSync("public/openings/positions.json", JSON.stringify(rows) + "\n");

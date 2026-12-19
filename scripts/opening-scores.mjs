@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { applyMove, createGame, uci } from "../src/rules/index.ts";
+import { applyMove, createGame, findUciMove } from "../src/rules/index.ts";
 
 // Run the bundled UCI engine in Node's CommonJS mode, outside the browser.
 const engine = "data/openings/lozza.cjs";
@@ -12,7 +12,7 @@ const stats = JSON.parse(readFileSync("data/opening-stats.json", "utf8"));
 for (const [key, move, white, draws, black] of stats) {
   if (white + draws + black < 20) continue;
   const game = createGame(key + " 0 1");
-  const legal = game.moves.find(m => uci(m) === move);
+  const legal = findUciMove(game, move);
   if (!legal) throw new Error(`Illegal broadcast move ${move} in ${key}.`);
   const next = applyMove(game, legal);
   if (indexed.has(next.key)) continue;

@@ -8,7 +8,7 @@ import { defaults } from "../puzzles.ts";
 import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import styles from "./GameView.module.css";
 
-export type Solution = Readonly<{ rating: number; line: readonly Game[] }>;
+export type Solution = Readonly<{ index: number; rating: number; line: readonly Game[] }>;
 
 export function createPractice(
   solution: () => Solution | undefined,
@@ -19,7 +19,7 @@ export function createPractice(
   const [filtering, setFiltering] = createSignal(false);
   const [filters, setFilters] = createSignal(defaults);
   const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(starterPuzzles);
-  const [index, setIndex] = createSignal(-1);
+  const index = () => solution()?.index ?? -1;
   const remaining = () => puzzles().length - index() - 1;
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -47,14 +47,14 @@ export function createPractice(
     start(puzzle);
   }
 
-  function choose(puzzle: Puzzle) {
-    retry({ rating: puzzle.rating, line: puzzleLine(puzzle) });
+  function choose(puzzle: Puzzle, index: number) {
+    retry({ index, rating: puzzle.rating, line: puzzleLine(puzzle) });
   }
 
   function apply(filters: Filters, page: PuzzlePage) {
     const first = page.puzzles[0];
     if (!first) throw new Error("Missing first puzzle.");
-    choose(first);
+    choose(first, 0);
     controller.abort();
     controller = new AbortController();
     cursor = page.cursor;
@@ -62,7 +62,6 @@ export function createPractice(
     setFailed(false);
     setFilters(filters);
     setPuzzles(page.puzzles);
-    setIndex(0);
     setFiltering(false);
   }
 
@@ -88,8 +87,7 @@ export function createPractice(
   function previous() {
     const puzzle = puzzles()[index() - 1];
     if (!puzzle) return;
-    choose(puzzle);
-    setIndex(index() - 1);
+    choose(puzzle, index() - 1);
   }
 
   function next() {
@@ -97,8 +95,7 @@ export function createPractice(
     const puzzle = puzzles()[target];
     if (!puzzle) return;
     try {
-      choose(puzzle);
-      setIndex(target);
+      choose(puzzle, target);
     } catch (error) {
       console.error(error);
       setSkipped(true);
@@ -114,10 +111,6 @@ export function createPractice(
 
   function startOrAdvance() {
     if (canStart()) next();
-  }
-
-  function Setup() {
-    return <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />;
   }
 
   function message() {
@@ -152,7 +145,9 @@ export function createPractice(
         )}</Show>
         <span class={styles.spoken} role="status">{offSolution() ? "Off solution" : ""}</span>
         <span class={styles.spoken} role="alert">{skipped() ? "Invalid puzzle skipped" : ""}</span>
-        <Show when={!filtering()} fallback={<Setup />}>
+        <Show when={!filtering()} fallback={
+          <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />
+        }>
           <div class={styles.row}>
             <button onClick={() => setFiltering(true)}>Filters</button>
             <button class={skipped() ? styles.errorBorder : styles.primary} disabled={!remaining()}

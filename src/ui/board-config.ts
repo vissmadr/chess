@@ -5,12 +5,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readObject(value: unknown, name: string, fields: readonly string[]) {
+function readObject<T extends object>(
+  value: unknown, name: string, parse: (fields: Record<string, unknown>) => T,
+): Readonly<T> {
   if (!isRecord(value)) throw new Error(`${name} must be an object.`);
+  const result = parse(value);
   for (const field of Object.keys(value)) {
-    if (!fields.includes(field)) throw new Error(`Unknown setting ${name}.${field}.`);
+    if (!Object.hasOwn(result, field)) throw new Error(`Unknown setting ${name}.${field}.`);
   }
-  return value;
+  return result;
 }
 
 function readNonNegative(value: unknown, name: string, maximum = Infinity) {
@@ -39,40 +42,24 @@ export async function loadBoardConfig(url: string) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load ${url} (HTTP ${response.status}).`);
 
-  const data: unknown = await response.json();
-  const board = readObject(data, "board", ["input", "animation", "appearance"]);
-  const input = readObject(board.input, "input", ["pickupDelayMs", "dragThresholdPx"]);
-  const animation = readObject(board.animation, "animation", [
-    "pickupDurationMs", "hintFadeDurationMs", "moveDurationMs", "captureDurationMs", "promotionDurationMs",
-  ]);
-  const appearance = readObject(board.appearance, "appearance", [
-    "lightSquareColor",
-    "darkSquareColor",
-    "lightSquareLabelColor",
-    "darkSquareLabelColor",
-    "lastMoveColor",
-    "checkColor",
-    "sourceHighlightColor",
-    "moveHintColor",
-    "moveDotRadiusPercent",
-    "captureRingWidthPercent",
-    "dropOutlineColor",
-    "dropOutlineWidthPercent",
-  ]);
-  return {
-    input: {
+  return parseBoardConfig(await response.json());
+}
+
+export function parseBoardConfig(data: unknown) {
+  return readObject(data, "board", board => ({
+    input: readObject(board.input, "input", input => ({
       pickupDelayMs: readNonNegative(input.pickupDelayMs, "input.pickupDelayMs", maxTimeoutMs),
       dragThresholdPx: readNonNegative(input.dragThresholdPx, "input.dragThresholdPx"),
-    },
-    animation: {
+    })),
+    animation: readObject(board.animation, "animation", animation => ({
       pickupDurationMs: readNonNegative(animation.pickupDurationMs, "animation.pickupDurationMs"),
       hintFadeDurationMs: readNonNegative(animation.hintFadeDurationMs, "animation.hintFadeDurationMs"),
       moveDurationMs: readNonNegative(animation.moveDurationMs, "animation.moveDurationMs"),
       captureDurationMs: readNonNegative(animation.captureDurationMs, "animation.captureDurationMs"),
       promotionDurationMs: animation.promotionDurationMs === undefined ? 380
         : readNonNegative(animation.promotionDurationMs, "animation.promotionDurationMs"),
-    },
-    appearance: {
+    })),
+    appearance: readObject(board.appearance, "appearance", appearance => ({
       lightSquareColor: readColor(appearance.lightSquareColor, "appearance.lightSquareColor"),
       darkSquareColor: readColor(appearance.darkSquareColor, "appearance.darkSquareColor"),
       lightSquareLabelColor: readColor(appearance.lightSquareLabelColor, "appearance.lightSquareLabelColor"),
@@ -85,8 +72,8 @@ export async function loadBoardConfig(url: string) {
       captureRingWidthPercent: readSizePercent(appearance.captureRingWidthPercent, "appearance.captureRingWidthPercent"),
       dropOutlineColor: readColor(appearance.dropOutlineColor, "appearance.dropOutlineColor"),
       dropOutlineWidthPercent: readSizePercent(appearance.dropOutlineWidthPercent, "appearance.dropOutlineWidthPercent"),
-    },
-  } as const;
+    })),
+  }));
 }
 
-export type BoardConfig = Awaited<ReturnType<typeof loadBoardConfig>>;
+export type BoardConfig = ReturnType<typeof parseBoardConfig>;

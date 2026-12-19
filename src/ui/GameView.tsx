@@ -1,6 +1,6 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 
-import type { ComputerOptions, EngineSearch } from "../engines/types.ts";
+import type { ComputerOptions } from "../engines/types.ts";
 import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
@@ -9,6 +9,7 @@ import { Analysis } from "./Analysis";
 import { Board } from "./Board";
 import type { CoordinateMode } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
+import { createComputer } from "./Computer";
 import { createCoordinates } from "./Coordinates";
 import { createEditor } from "./Editor";
 import { Evaluation } from "./Evaluation";
@@ -24,8 +25,6 @@ import type { Solution } from "./Practice";
 import { createPractice } from "./Practice";
 import { createPanelShortcuts, PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
-
-const selfPlayPauseMs = 1000;
 
 function status(game: Game) {
   const { turn } = game.position;
@@ -63,27 +62,12 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (!current) throw new Error("Missing board position.");
     return current;
   });
-  const [automatic, setAutomatic] = createSignal({ white: false, black: false });
-  const [once, setOnce] = createSignal(false);
-  const [computerOpen, setComputerOpen] = createSignal(false);
-  const [evaluationOpen, setEvaluationOpen] = createSignal(false);
   const [movesOpen, setMovesOpen] = createSignal(false);
-  const [evaluationTime, setEvaluationTime] = createSignal(750);
   const [previewMove, setPreviewMove] = createSignal<Move>();
-  let awaitingReply: Game | undefined;
-  const { presets, defaultPreset } = props.computerOptions;
-  const [difficulty, setDifficulty] = createSignal(presets.findIndex(option => option.id === defaultPreset.id));
-  const preset = createMemo(() => {
-    const option = presets[difficulty()];
-    if (!option) throw new Error("Missing computer difficulty.");
-    return option;
-  });
-  const [computerFailed, setComputerFailed] = createSignal(false);
   const [flipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
   const [exploreOpen, setExploreOpen] = createSignal(false);
-  const [openingsOpen, setOpeningsOpen] = createSignal(false);
-  const [puzzles, setPuzzles] = createSignal(false);
+  const [practicePanel, setPracticePanel] = createSignal<"opening" | "puzzle">();
   const trainer = createCoordinates();
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const practice = createPractice(puzzle, line, cursor, puzzle => {
@@ -93,27 +77,26 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     setFlipped(first.position.turn === "black");
   });
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
-  const puzzlesVisible = () => puzzles() && inPlayMode();
-  const openingsVisible = () => openingsOpen() && inPlayMode();
+  const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
+  const openingsVisible = () => practicePanel() === "opening" && inPlayMode();
   const openingBook = createOpeningBook();
   const activeOpening = createMemo(() => {
     const current = session();
     if (openingsVisible() && current?.kind === "opening") return current.training;
   });
   const openings = createOpenings(openingBook.book, game, activeOpening, atEnd, chooseSide);
-  const waitingForOpening = () => !!activeOpening() && (!openingBook.book() || !!openings.reply());
+  const waitingForOpening = () => !!activeOpening() && (openingBook.book() === undefined || !!openings.reply());
   const canPlay = () => inPlayMode() && !waitingForOpening();
   const keyboard = createMoveInput(game,
-    () => !shortcuts.active() && inPlayMode() && (!game().result || puzzles() || !!activeOpening()),
+    () => !shortcuts.active() && inPlayMode() && (!game().result || !!practicePanel()),
     () => waitingForOpening() || !!game().result, flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
   const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && (waitingForOpening() || !!game().result);
-  const canRequestMove = () => !trainer.enabled() && !!editor.preview()?.moves.length;
+  const computer = createComputer(props.computerOptions, game,
+    () => !promoting() && !trainer.enabled() && !!editor.preview()?.moves.length, prepareComputer, record);
   const players = createMemo(() => material(game()));
-  const searching = createMemo(() => inPlayMode() && !game().result && !promoting()
-    && (once() || automatic()[game().position.turn]));
-  const claim = createMemo(() => editor.unlocked() ? null : drawClaim(game()));
+  const claim = createMemo(() => movesOpen() && inPlayMode() ? drawClaim(game()) : null);
   const bottom = () => flipped() ? "black" : "white";
   const flip = () => setFlipped(value => !value);
 
@@ -122,30 +105,11 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     return edgeCoordinates() ? "edges" : "none";
   }
 
-  function stopComputer() {
-    awaitingReply = undefined;
-    setOnce(false);
-    setAutomatic({ white: false, black: false });
-    setComputerFailed(false);
-  }
-
-  function requestMove() {
-    if (searching() || !canRequestMove() || !editor.lock()) return;
-    if (activeOpening()) setOpeningsOpen(false);
+  function prepareComputer() {
+    if (!editor.lock()) return false;
+    if (activeOpening()) setPracticePanel(undefined);
     practice.setGuided(false);
-    setComputerFailed(false);
-    setOnce(true);
-  }
-
-  function toggleSide(color: Color) {
-    if (!canRequestMove() || !editor.lock()) return;
-    if (activeOpening()) setOpeningsOpen(false);
-    practice.setGuided(false);
-    setComputerFailed(false);
-    setAutomatic(sides => ({ ...sides, [color]: !sides[color] }));
-    // Enabling this side takes over any single move already in flight.
-    if (color === game().position.turn) setOnce(false);
-    if (awaitingReply?.position.turn === color) awaitingReply = undefined;
+    return true;
   }
 
   function start(next: HistoryState) {
@@ -154,15 +118,16 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (!next.session || next.session.kind !== session()?.kind) {
       setPrevious({ history: history(), flipped: flipped() });
     }
-    stopComputer();
+    computer.stop();
     setHistory(next);
-    setPuzzles(next.session?.kind === "puzzle");
-    setOpeningsOpen(next.session?.kind === "opening");
+    const tool = next.session?.kind;
+    setPracticePanel(tool === "explore" ? undefined : tool);
   }
 
   function chooseSide(side: Color, fromHere: boolean) {
     const position = fromHere ? { line: line(), cursor: cursor() } : { line: [createGame()], cursor: 0 };
-    start({ ...position, session: { kind: "opening", training: createTrainingLine(side) } });
+    const training = createTrainingLine(side, position.line);
+    start({ ...position, session: { kind: "opening", training } });
     setFlipped(side === "black");
   }
 
@@ -177,22 +142,15 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     setFlipped(saved.flipped);
   }
 
-  function toggleOpenings() {
-    if (openingsVisible()) return setOpeningsOpen(false);
+  function togglePractice(panel: "opening" | "puzzle") {
+    if (inPlayMode() && practicePanel() === panel) return setPracticePanel(undefined);
     if (!editor.lock()) return;
     trainer.close();
-    if (session()?.kind !== "opening") return chooseSide("white", true);
-    stopComputer();
-    setPuzzles(false);
-    setOpeningsOpen(true);
-  }
-
-  function togglePuzzles() {
-    const opening = !puzzlesVisible();
-    if (!editor.lock()) return;
-    trainer.close();
-    setOpeningsOpen(false);
-    setPuzzles(opening);
+    if (panel === "opening") {
+      if (session()?.kind !== "opening") return chooseSide("white", true);
+      computer.stop();
+    }
+    setPracticePanel(panel);
   }
 
   function toggleEditor() {
@@ -201,25 +159,26 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       return;
     }
     trainer.close();
-    stopComputer();
+    computer.stop();
     editor.open();
   }
 
   function toggleCoordinates() {
     if (trainer.enabled()) return trainer.close();
     if (!editor.lock()) return;
-    stopComputer();
+    computer.stop();
     trainer.open();
   }
 
   function record(next: Game) {
     const index = cursor() + (next.beforeClaim ? 0 : 1);
-    setOnce(false);
+    const current = session();
+    if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
     setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index });
   }
 
   function setCursor(index: number) {
-    stopComputer();
+    computer.stop();
     setHistory({ ...history(), cursor: index });
   }
 
@@ -242,6 +201,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     const previousMove = key === "," || key === "<";
     if (previousMove || key === "." || key === ">") {
       event.preventDefault();
+      if (promoting()) return;
       const index = cursor() + (previousMove ? -1 : 1);
       if (index >= 0 && index <= moveCount()) setCursor(index);
       return;
@@ -257,20 +217,24 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   function undo() {
     const before = game().beforeClaim;
     if (before) {
-      stopComputer();
+      computer.stop();
       setHistory({ ...history(), line: [...line().slice(0, cursor()), before] });
       return;
     }
     // Undo returns to the player's turn. Previous move always steps one ply.
-    const count = openings.step()?.status === "play" || game().previous === awaitingReply ? 2 : 1;
+    const count = openings.step()?.status === "play" || computer.replied() ? 2 : 1;
     setCursor(Math.max(0, cursor() - count));
   }
 
   function play(move: Move) {
     if (!canPlay()) return false;
     const next = applyMove(game(), move);
-    if (!next || !openings.accept(move)) return false;
-    awaitingReply = automatic()[next.position.turn] ? next : undefined;
+    if (!next) return false;
+    if (!openings.accept(move)) {
+      setPreviewMove(undefined);
+      return false;
+    }
+    computer.manualMove(next);
     record(next);
     return true;
   }
@@ -284,40 +248,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       if (!next) throw new Error("Invalid practice reply.");
       record(next);
     }, 450);
-    onCleanup(() => window.clearTimeout(timer));
-  });
-
-  async function playComputerTurn(current: Game, search: EngineSearch, signal: AbortSignal) {
-    let next: Game | null;
-    try {
-      const reply = await search(current, signal);
-      if (signal.aborted || game() !== current) return;
-      next = "claim" in reply ? claimDraw(current) : applyMove(current, reply.move);
-      if (!next) throw new Error("The computer returned an illegal reply.");
-    } catch (error) {
-      if (signal.aborted || game() !== current) return;
-      console.error("Chess computer failed.", error);
-      stopComputer();
-      setComputerFailed(true);
-      return;
-    }
-    batch(() => record(next));
-  }
-
-  createEffect(() => {
-    if (!searching()) return;
-    const current = game();
-    const search = preset().search;
-    const controller = new AbortController();
-    onCleanup(() => controller.abort());
-    const startSearch = () => playComputerTurn(current, search, controller.signal);
-    // Pace self-play without restarting a turn when the other side is toggled.
-    const sides = untrack(automatic);
-    if (!sides.white || !sides.black) {
-      void startSearch();
-      return;
-    }
-    const timer = window.setTimeout(startSearch, selfPlayPauseMs);
     onCleanup(() => window.clearTimeout(timer));
   });
 
@@ -347,7 +277,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         <strong class={styles.player}>
           {color === "white" ? "White" : "Black"}
           {playerMarker(color)}
-          <Show when={automatic()[color]}><small>AI</small></Show>
+          <Show when={computer.automatic()[color]}><small>AI</small></Show>
         </strong>
         <div class={styles.material} hidden={!inPlayMode() || (captures().length === 0 && player().advantage <= 0)}>
           <Show when={captures().length > 0}>
@@ -391,12 +321,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
           <editor.Controls />
         </ToolPanel>
-        <ToolPanel title="Evaluation" detail={<PanelSpinner />} enabled={evaluationOpen()}
-          onToggle={() => setEvaluationOpen(!evaluationOpen())}>
-          <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
-            milliseconds={evaluationTime()} setMilliseconds={setEvaluationTime}
-            play={play} canPlay={canPlay()} preview={setPreviewMove} />
-        </ToolPanel>
+        <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
+          play={play} canPlay={canPlay()} preview={setPreviewMove} />
         <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
           canNavigate={inPlayMode()} book={openingBook.book()} onOpen={openingBook.load} />
         <ToolPanel title="Explore" enabled={exploreOpen()} onToggle={() => setExploreOpen(!exploreOpen())}
@@ -407,35 +333,14 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
               cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} canNavigate={inPlayMode()} />
           )}</Show>
         </ToolPanel>
-        <ToolPanel title="Repertoire" enabled={openingsVisible()} onToggle={toggleOpenings} detail={<PanelSpinner />}>
+        <ToolPanel title="Repertoire" enabled={openingsVisible()} onToggle={() => togglePractice("opening")} detail={<PanelSpinner />}>
           <openingBook.Status />
           <openings.Controls play={play} />
         </ToolPanel>
-        <ToolPanel title="Computer" detail={<PanelSpinner />} enabled={computerOpen()} onToggle={() => {
-          if (computerOpen()) stopComputer();
-          setComputerOpen(!computerOpen());
-        }}>
-          <div class={styles.choices} role="group" aria-busy={searching()} aria-label="Computer moves">
-            <button class={[styles.moveButton, computerFailed() && styles.errorBorder].filter(Boolean).join(" ")}
-              disabled={!canRequestMove() || searching()} onClick={requestMove}>Move</button>
-            <For each={["white", "black"] as const}>{side => (
-              <button disabled={!canRequestMove()} aria-pressed={automatic()[side]} onClick={() => toggleSide(side)}>
-                {side === "white" ? "AI White" : "AI Black"}
-              </button>
-            )}</For>
-          </div>
-          <span class={styles.spoken} role="alert">{computerFailed() ? "Computer unavailable" : ""}</span>
-          <label class={styles.slider}>
-            Difficulty
-            <strong>{preset().label}</strong>
-            <input type="range" min="0" max={presets.length - 1} value={difficulty()}
-              aria-label="Difficulty" aria-valuetext={preset().label}
-              onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
-          </label>
-        </ToolPanel>
-        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={togglePuzzles}
+        <computer.Panel />
+        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}
           detail={<Show when={puzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
-          <practice.Controls stopAI={stopComputer} />
+          <practice.Controls stopAI={computer.stop} />
         </ToolPanel>
         <ToolPanel title="Coordinates" enabled={trainer.enabled()} onToggle={toggleCoordinates}>
           <trainer.Controls />

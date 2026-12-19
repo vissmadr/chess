@@ -2,16 +2,16 @@ import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMo
 
 import type { OpeningHint } from "../openings/training.ts";
 import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter } from "./board-canvas";
-import type { BoardPoint, CoordinateMode, MovingPiece } from "./board-canvas";
+import type { BoardPoint, CoordinateMode } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
 import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
 import { boardSize, pieceAt, promotionPiece, squareName } from "../rules/index.ts";
-import type { BoardSquares, Game, Move, Piece, Promotion } from "../rules/index.ts";
+import type { BoardSquares, Game, LegalMove, Move, Piece, Promotion } from "../rules/index.ts";
 import { Icon, PieceIcon } from "./Icon";
 import type { PromotionInput } from "./MoveInput";
 import { describe } from "./piece-art";
-import { easeOutRemaining, fadeOpacity, updateFades } from "./piece-transitions";
-import type { PieceFade } from "./piece-transitions";
+import { createPieceTransitions, easeOutRemaining } from "./piece-transitions";
+import type { Drop } from "./piece-transitions";
 import styles from "./Board.module.css";
 
 const directions: Record<string, number | undefined> = {
@@ -20,8 +20,6 @@ const directions: Record<string, number | undefined> = {
   ArrowUp: -boardSize,
   ArrowDown: boardSize,
 };
-type MoveAnimation = { from: BoardPoint; to: number; piece: Piece; startedAt: number };
-type BoardMove = { from: number; to: number; start: BoardPoint };
 type Pickup = { offset: BoardPoint; startedAt: number };
 type PointerPress = {
   id: number;
@@ -69,7 +67,7 @@ export function Board(props: {
   const training = createMemo(() => !!props.training);
   const hidePieces = createMemo(() => props.training?.showPieces === false);
   const inPlayMode = () => !props.editor && !training();
-  const pieceFadeDuration = () => props.config.animation.moveDurationMs * 0.8;
+  const transitions = createPieceTransitions(center, () => props.config.animation);
   const pending = props.promotion.pending;
   let queen!: HTMLButtonElement;
   const [selection, setSelection] = createSignal<number | null>(null);
@@ -78,11 +76,11 @@ export function Board(props: {
   const moveHints = createMemo(() => {
     const index = selection();
     if (index === null) return null;
-    const squares = new Map<number, boolean>();
+    const destinations = new Map<number, LegalMove>();
     for (const move of props.game.moves) {
-      if (move.from === index) squares.set(move.to, move.capture !== undefined);
+      if (move.from === index) destinations.set(move.to, move);
     }
-    return { squares, startedAt: performance.now() };
+    return { destinations, startedAt: performance.now() };
   });
   const buttons: HTMLButtonElement[] = [];
   let frame!: HTMLDivElement;
@@ -93,11 +91,7 @@ export function Board(props: {
   let pointer: PointerPress | null = null;
   let hover: { clientX: number; clientY: number } | null = null;
   let pickupTimer: number | null = null;
-  let animations: MoveAnimation[] = [];
-  let fades: PieceFade[] = [];
-  let capture: { piece: Piece; square: number; impactAt: number } | null = null;
-  let promotion: { piece: Piece; square: number; startedAt: number } | null = null;
-  let drop: BoardMove | null = null;
+  let drop: Drop | null = null;
 
   function canPickUp(index: number) {
     if (props.disabled || training() || pending()) return false;
@@ -126,40 +120,6 @@ export function Board(props: {
     };
   }
 
-  function animateMove(animation: MoveAnimation, time: number, duration: number): MovingPiece {
-    const remaining = easeOutRemaining(time, animation.startedAt, duration);
-    const { piece, from, to } = animation;
-    const destination = center(to);
-    const position = {
-      x: destination.x + (from.x - destination.x) * remaining,
-      y: destination.y + (from.y - destination.y) * remaining,
-    };
-    return { piece, position, hiddenSquare: to };
-  }
-
-  function animateCapture(time: number) {
-    if (!capture) return null;
-    const duration = props.config.animation.captureDurationMs;
-    if (reducedMotion?.matches || duration === 0 || time >= capture.impactAt + duration) {
-      capture = null;
-      return null;
-    }
-    const progress = (time - capture.impactAt) / duration;
-    return { piece: capture.piece, square: capture.square, progress };
-  }
-
-  function animatePromotion(time: number) {
-    if (!promotion) return null;
-    const duration = props.config.animation.promotionDurationMs;
-    const elapsed = time - promotion.startedAt;
-    if (reducedMotion?.matches || duration === 0 || elapsed >= duration) {
-      promotion = null;
-      return null;
-    }
-    if (elapsed < 0) return null;
-    return { piece: promotion.piece, square: promotion.square, progress: elapsed / duration };
-  }
-
   const { requestDraw, cancelDraw } = createDrawLoop((time) => {
     const devicePixels = canvasWidth * window.devicePixelRatio;
     // Whole device pixels per square keep the painted edges crisp.
@@ -176,27 +136,8 @@ export function Board(props: {
     const target = cursor ? boardPointAt(canvas, cursor.clientX, cursor.clientY) : null;
     const dropTarget = target ? targetSquare(target) : null;
     const pickupPosition = target && held ? animatePickup(held, target, time) : null;
-    const moveDuration = reducedMotion?.matches ? 0 : props.config.animation.moveDurationMs;
-    const fadeDuration = reducedMotion?.matches ? 0 : pieceFadeDuration();
-    fades = fades.filter(fade => fadeDuration > 0 && time < fade.startedAt + fadeDuration);
-    animations = animations.filter(move => moveDuration > 0 && time < move.startedAt + moveDuration);
-    const movingPieces: MovingPiece[] = [];
-    for (const fade of fades) {
-      const opacity = fadeOpacity(fade, time, fadeDuration);
-      const moving: MovingPiece = {
-        piece: fade.piece, position: center(fade.square), opacity, scale: 0.8 + 0.2 * opacity,
-      };
-      if (fade.to === 1) moving.hiddenSquare = fade.square;
-      movingPieces.push(moving);
-    }
-    for (const animation of animations) movingPieces.push(animateMove(animation, time, moveDuration));
-    const burst = animatePromotion(time);
-    if (burst) {
-      movingPieces.push({
-        piece: burst.piece, position: center(burst.square), hiddenSquare: burst.square,
-        scale: 1 + 0.18 * (1 - burst.progress) ** 3,
-      });
-    }
+    if (reducedMotion?.matches) transitions.reset();
+    const { movingPieces, impact, promotion, active } = transitions.frame(time);
     if (target && held?.piece) {
       movingPieces.push({ piece: held.piece, position: pickupPosition ?? target, hiddenSquare: held.from });
     } else if (target && tool && dropTarget !== null) {
@@ -211,7 +152,6 @@ export function Board(props: {
     const hintOpacity = hints && !reducedMotion?.matches
       ? 1 - easeOutRemaining(time, hints.startedAt, props.config.animation.hintFadeDurationMs)
       : 1;
-    const impact = animateCapture(time);
     const shake = (impact?.progress ?? 0) * 2;
     if (shake > 0 && shake < 1) {
       const amplitude = Math.min(2.5, canvasWidth / 240) * (1 - shake);
@@ -230,15 +170,14 @@ export function Board(props: {
       lastMove: inPlayMode() ? pendingPromotion ?? props.game.lastMove : null,
       checkedKing: inPlayMode() && !pendingPromotion ? props.game.checkedKing : null,
       selected: held?.from ?? selection(),
-      moveHints: hints?.squares ?? null,
+      moveHints: hints?.destinations ?? null,
       hintOpacity,
       dropTarget,
       movingPieces,
       impact,
-      promotion: burst,
+      promotion,
     });
-    return hintOpacity < 1 || pickupPosition !== null || animations.length > 0 || fades.length > 0
-      || impact !== null || promotion !== null;
+    return hintOpacity < 1 || pickupPosition !== null || active;
   });
 
   onMount(() => {
@@ -289,54 +228,11 @@ export function Board(props: {
     if (!tool) hover = null;
     setSelection(null);
     const startedAt = performance.now();
-    if (training() || flipped !== before?.flipped) {
-      animations = [];
-      fades = [];
-    }
-    capture = null;
-    promotion = null;
-    const move = game.lastMove;
-    if (before && inPlayMode() && game.previous === before.game && flipped === before.flipped && move) {
-      animations = [];
-      fades = fades.filter(fade => fade.square !== move.from && fade.square !== move.to
-        && fade.square !== move.capture && fade.square !== move.castle?.rook && fade.square !== move.castle?.through);
-      const piece = pieceAt(game.position.squares, move.to);
-      if (!piece) throw new Error("Missing moved piece at its destination.");
-      const from = drop?.start ?? center(move.from);
-      const to = center(move.to);
-      const distance = Math.hypot(to.x - from.x, to.y - from.y);
-      const moveDuration = props.config.animation.moveDurationMs;
-      if (move.promotion) {
-        const pawn = pieceAt(game.previous.position.squares, move.from);
-        if (!pawn) throw new Error("Missing promoting pawn.");
-        // The picker already displays the pawn on the destination square.
-        if (distance > 0) animations.push({ piece: pawn, from, to: move.to, startedAt });
-        promotion = { piece, square: move.to, startedAt: startedAt + (distance > 0 ? moveDuration : 0) };
-      } else {
-        animations.push({ piece, from, to: move.to, startedAt });
-      }
-      if (move.capture !== undefined) {
-        const victim = pieceAt(before.squares, move.capture);
-        if (!victim) throw new Error("Missing captured piece.");
-        // Invert the cubic ease-out to start breaking at half a square from arrival.
-        const approach = distance > 0.5 ? 1 - Math.cbrt(0.5 / distance) : 0;
-        const impactAt = startedAt + approach * moveDuration;
-        capture = { piece: victim, square: move.capture, impactAt };
-      }
-      if (move.castle) {
-        const { rook, through } = move.castle;
-        const piece = pieceAt(game.position.squares, through);
-        if (!piece) throw new Error("Missing rook at its castling destination.");
-        animations.push({ piece, from: center(rook), to: through, startedAt });
-      }
+    if (training() || flipped !== before?.flipped) transitions.reset();
+    if (before && inPlayMode() && game.previous === before.game && flipped === before.flipped) {
+      transitions.play(game, drop?.start, startedAt);
     } else if (before && !training() && before.squares !== next) {
-      animations = animations.filter(animation => animation.to !== drop?.to && pieceAt(next, animation.to) === animation.piece);
-      updateFades(fades, before.squares, next, startedAt, pieceFadeDuration(), drop);
-      if (drop) {
-        const piece = pieceAt(next, drop.to);
-        if (!piece) throw new Error("Missing editor piece at its destination.");
-        animations.push({ piece, from: drop.start, to: drop.to, startedAt });
-      }
+      transitions.change(before.squares, next, drop, startedAt);
     }
     drop = null;
     requestDraw();
@@ -364,14 +260,8 @@ export function Board(props: {
     cancelDraw();
   });
 
-  function placePiece(from: number, to: number, start?: BoardPoint) {
-    const move = props.game.moves.find((move) => move.from === from && move.to === to);
-    if (props.disabled) return;
-    if (!move) {
-      setSelection(null);
-      return;
-    }
-    if (move.promotion) {
+  function placePiece({ from, to, promotion }: Move, start?: BoardPoint) {
+    if (promotion) {
       props.promotion.request({ from, to });
       return;
     }
@@ -381,8 +271,8 @@ export function Board(props: {
     setSelection(null);
     const piece = pieceAt(squares(), from);
     if (!piece) throw new Error("Missing piece on rejected move.");
-    animations = animations.filter(animation => animation.to !== from);
-    animations.push({ piece, from: start ?? center(to), to: from, startedAt: performance.now() });
+    transitions.pickup(from);
+    transitions.slide(piece, start ?? center(to), from, performance.now());
     requestDraw();
   }
 
@@ -392,7 +282,11 @@ export function Board(props: {
     if (props.editor) return props.editor.place(index);
     if (active === index) setSelection(null);
     else if (canPickUp(index)) setSelection(index);
-    else if (active !== null) placePiece(active, index);
+    else if (active !== null) {
+      const move = moveHints()?.destinations.get(index);
+      if (move) placePiece(move);
+      else setSelection(null);
+    }
   }
 
   function cancelPickupTimer() {
@@ -409,8 +303,7 @@ export function Board(props: {
       offset: { x: origin.x - position.x, y: origin.y - position.y },
       startedAt: performance.now(),
     };
-    animations = animations.filter(animation => animation.to !== press.from);
-    fades = fades.filter(fade => fade.square !== press.from);
+    transitions.pickup(press.from);
     inputLayer.setAttribute("data-holding", "");
     requestDraw();
   }
@@ -495,7 +388,7 @@ export function Board(props: {
     const startedAt = performance.now();
     const target = boardPointAt(canvas, press.clientX, press.clientY);
     const from = animatePickup(press, target, startedAt) ?? target;
-    animations.push({ piece: press.piece, from, to: press.from, startedAt });
+    transitions.slide(press.piece, from, press.from, startedAt);
     requestDraw();
   }
 
@@ -520,20 +413,23 @@ export function Board(props: {
     if (destination === press.from && !dragged && !heldInEditor) {
       buttons[orient(press.from, props.flipped)]?.focus({ preventScroll: true });
       activateSquare(press.from, press.previousSelection);
-    } else if (destination !== null && destination !== press.from && press.piece
-      && (props.editor || moveHints()?.squares.has(destination))) {
-      buttons[orient(destination, props.flipped)]?.focus({ preventScroll: true });
-      const start = press.pickup
-        ? animatePickup(press, position, performance.now()) ?? position
-        : center(press.from);
-      if (props.editor) {
-        drop = { from: press.from, to: destination, start };
-        return props.editor.move(press.from, destination);
-      }
-      placePiece(press.from, destination, start);
-    } else {
+      return;
+    }
+    const move = destination !== null ? moveHints()?.destinations.get(destination) : undefined;
+    if (destination === null || destination === press.from || !press.piece || (!props.editor && !move)) {
       returnPiece(press);
       setSelection(press.previousSelection);
+      return;
+    }
+    buttons[orient(destination, props.flipped)]?.focus({ preventScroll: true });
+    const start = press.pickup
+      ? animatePickup(press, position, performance.now()) ?? position
+      : center(press.from);
+    if (props.editor) {
+      drop = { from: press.from, to: destination, start };
+      props.editor.move(press.from, destination);
+    } else if (move) {
+      placePiece(move, start);
     }
   }
 
@@ -578,7 +474,7 @@ export function Board(props: {
                   const screen = row * boardSize + column;
                   const index = () => orient(screen, props.flipped);
                   const piece = () => pieceAt(squares(), index());
-                  const hint = () => moveHints()?.squares.get(index());
+                  const hint = () => moveHints()?.destinations.get(index());
                   const label = () => {
                     if (hidePieces()) return squareName(index());
                     let text = squareName(index()) + ", " + describe(piece());
@@ -586,7 +482,7 @@ export function Board(props: {
                     if (index() === props.openingHint?.from) text += ", move from here";
                     if (index() === props.openingHint?.to) text += ", move here";
                     const destination = hint();
-                    if (destination !== undefined) text += destination ? ", legal capture" : ", legal move";
+                    if (destination) text += destination.capture !== undefined ? ", legal capture" : ", legal move";
                     return text;
                   };
                   return (

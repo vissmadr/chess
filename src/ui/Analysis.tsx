@@ -8,7 +8,7 @@ import { reviewLine } from "./game-analysis";
 import type { AnalyzedPosition } from "./game-analysis";
 import { MoveList } from "./History";
 import type { HistoryProps } from "./History";
-import { SearchTime } from "./SearchTime";
+import { defaultSearchMs, SearchTime } from "./SearchTime";
 import { PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./Analysis.module.css";
 import shared from "./GameView.module.css";
@@ -121,12 +121,15 @@ export function Analysis(props: HistoryProps & {
   book: OpeningBook | null | undefined;
 }) {
   const [open, setOpen] = createSignal(false);
-  const [milliseconds, setMilliseconds] = createSignal(750);
+  const [milliseconds, setMilliseconds] = createSignal(defaultSearchMs);
   const [results, setResults] = createSignal(new WeakMap<Game, Candidate>(), { equals: false });
   const [failed, setFailed] = createSignal<Game>();
   const count = () => props.line.length - 1;
   const loading = () => open() && props.book === undefined;
-  const review = createMemo(() => reviewLine(open() && count() && !loading() ? props.line : [], results(), props.book));
+  const review = createMemo(() => {
+    const line = open() && count() && !loading() ? props.line : [];
+    return reviewLine(line, results(), props.book);
+  });
   const opening = createMemo(() => {
     const current = props.line[props.cursor];
     if (open() && current && props.book) return openingName(props.book, current);

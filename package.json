@@ -7,8 +7,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "check": "tsc --noEmit",
-    "test": "tsc -p tests && node .test-build/tests/chess.test.mjs && node .test-build/tests/engines.test.mjs && node .test-build/tests/analysis.test.mjs && node .test-build/tests/openings.test.mjs && node .test-build/tests/training.test.mjs && node .test-build/tests/puzzles.test.mjs",
+    "check": "tsc",
+    "test": "node --test \"tests/*.test.mjs\"",
     "build": "npm run check && vite build",
     "api": "node server/api.ts"
   },

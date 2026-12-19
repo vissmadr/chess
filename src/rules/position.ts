@@ -1,5 +1,5 @@
-import { pieceAt } from "./board-position.ts";
-import type { BoardSquares, Piece, Rank } from "./board-position.ts";
+import { pieceAt, writeSquare } from "./board-position.ts";
+import type { BoardSquares, Piece } from "./board-position.ts";
 
 export type Color = "white" | "black";
 export type Position = Readonly<{
@@ -62,37 +62,31 @@ export function movedSquares(position: Position, move: LegalMove): BoardSquares 
   if (!piece) throw new Error(`Missing piece at ${from}.`);
   const next: [...BoardSquares] = [...squares];
 
-  function put(index: number, value: Piece | null) {
-    const row = Math.floor(index / 8);
-    const rank = next[row];
-    if (!rank) throw new Error(`Invalid square index ${index}.`);
-    const changed: [...Rank] = [...rank];
-    changed[index % 8] = value;
-    next[row] = changed;
-  }
-
-  put(from, null);
-  put(to, promotion ? promotionPiece(turn, promotion) : piece);
-  if (capture !== undefined && capture !== to) put(capture, null);
+  writeSquare(next, from, null);
+  writeSquare(next, to, promotion ? promotionPiece(turn, promotion) : piece);
+  if (capture !== undefined && capture !== to) writeSquare(next, capture, null);
   if (castle) {
-    put(castle.rook, null);
-    put(castle.through, turn === "white" ? "R" : "r");
+    writeSquare(next, castle.rook, null);
+    writeSquare(next, castle.through, turn === "white" ? "R" : "r");
   }
   return next;
+}
+
+export function remainingCastlingRights(castling: string, from: number | undefined, to: number) {
+  for (const { right, king, rook } of castles) {
+    if (from === king || to === king || from === rook || to === rook) castling = castling.replace(right, "");
+  }
+  return castling;
 }
 
 // Only called with a move generated for this position.
 export function advance(position: Position, move: LegalMove): Position {
   const { from, to, capture } = move;
   const pawn = pieceAt(position.squares, from)?.toLowerCase() === "p";
-  let castling = position.castling;
-  for (const { right, king, rook } of castles) {
-    if (from === king || from === rook || to === rook) castling = castling.replace(right, "");
-  }
   return {
     squares: movedSquares(position, move),
     turn: opposite(position.turn),
-    castling,
+    castling: remainingCastlingRights(position.castling, from, to),
     enPassant: pawn && Math.abs(from - to) === 16 ? (from + to) / 2 : null,
     halfmoves: pawn || capture !== undefined ? 0 : position.halfmoves + 1,
     fullmove: position.turn === "black" ? position.fullmove + 1n : position.fullmove,

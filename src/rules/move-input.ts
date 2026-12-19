@@ -56,10 +56,13 @@ export function matchingMoves(game: Game, text: string): readonly LegalMove[] {
     return spellings(game, move, target).includes(lower);
   });
 
-  // Preserve exact notation when folding case would confuse a bishop with the b-file.
-  if (matches.length > 1) {
-    const exact = matches.find(move => notation(game, move) === input || uci(move) === input);
-    if (exact) return [exact];
-  }
-  return matches;
+  // Case distinguishes a bishop from the b-file, even before a promotion is chosen.
+  if (matches.length < 2) return matches;
+  const exact = matches.filter(move => {
+    const san = notation(game, move);
+    const coordinates = uci(move);
+    if (san === input || coordinates === input) return true;
+    return move.promotion && (san.startsWith(input + "=") || coordinates.slice(0, 4) === input);
+  });
+  return exact.length ? exact : matches;
 }

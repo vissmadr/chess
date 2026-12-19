@@ -7,8 +7,8 @@ import { startAnalysis, startLozza } from "../src/engines/lozza.ts";
 import { createComputerOptions } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
 import { startingFen } from "../src/rules/fen.ts";
-import { applyMove, createGame, drawClaim, toFen } from "../src/rules/index.ts";
-import { play, uci } from "./fixtures.mjs";
+import { applyMove, createGame, drawClaim, toFen, uci } from "../src/rules/index.ts";
+import { play } from "./fixtures.mjs";
 
 const easy = { depth: 2, milliseconds: 150, variation: { chance: 0.35, lines: 6 } };
 
@@ -18,14 +18,10 @@ function uciSession(game, difficulty = { milliseconds: 500 }, random = Math.rand
   return { commands, read };
 }
 
-test("all six difficulties share Lozza and default to Normal", () => {
-  const { presets, defaultPreset } = createComputerOptions("/chess/");
-  assert.deepEqual(presets.map(preset => preset.id), ["beginner", "easy", "normal", "hard", "expert", "master"]);
-  assert.equal(defaultPreset, presets[2]);
-  for (const preset of presets) {
-    assert.equal(preset.credit.name, "Lozza 12");
-    assert.equal(preset.credit.licenseUrl, "/chess/lozza/LICENCE.txt");
-  }
+test("the computer defaults to Normal", () => {
+  const { presets, defaultIndex } = createComputerOptions("/chess/");
+  assert.deepEqual(presets.map(preset => preset.label), ["Beginner", "Easy", "Normal", "Hard", "Expert", "Master"]);
+  assert.equal(presets[defaultIndex].label, "Normal");
 });
 
 const lozza = new Script(readFileSync("public/lozza/lozza12_256.js", "utf8"));
@@ -93,12 +89,15 @@ test("analysis omits stale lower ranks when a partial search contradicts the bes
 test("a forced defense uses the evaluation after the move, keeping the original move and White's perspective", async t => {
   const worker = fakeWorker();
   const original = globalThis.Worker;
-  globalThis.Worker = function Worker() { return worker; };
+  globalThis.Worker = function Worker(url) {
+    assert.equal(url, "/chess/lozza/lozza12_256.js");
+    return worker;
+  };
   t.after(() => {
     if (original) globalThis.Worker = original;
     else delete globalThis.Worker;
   });
-  const { analyze } = createComputerOptions("/");
+  const { analyze } = createComputerOptions("/chess/");
   const game = createGame("8/pR4p1/2p2N1k/4p2p/2B1Pn1N/1P6/P1P2PPP/3r2K1 w - - 0 2");
   const pending = analyze(game, 2500, new AbortController().signal);
   worker.onmessage({ data: "uciok" });
@@ -112,7 +111,7 @@ test("a forced defense uses the evaluation after the move, keeping the original 
 });
 
 test("a forced move ending the game needs no engine search", async () => {
-  const { analyze } = createComputerOptions("/");
+  const { analyze } = createComputerOptions("/chess/");
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 149 1");
   const result = await analyze(game, 2500, new AbortController().signal);
   assert.deepEqual(result, [{ move: game.moves[0], mate: false, score: 0, forcedDraw: true }]);
@@ -172,7 +171,11 @@ test("an incomplete report or a forced loss cannot replace the best move", () =>
 });
 
 test("a partial MultiPV iteration cannot reuse duplicate or out-of-order lines", () => {
-  for (const [second, third] of [["33 pv e2e4", "32 pv e2e4"], ["35 pv e2e4", "36 pv g1f3"]]) {
+  for (const [second, third] of [
+    ["33 pv e2e4", "32 pv e2e4"],
+    ["35 pv e2e4", "36 pv g1f3"],
+    ["35 pv e2e4", "32 pv g1f3"],
+  ]) {
     const rolls = [0.1, 0.25];
     const { read } = uciSession(createGame(), easy, () => rolls.shift());
     read("uciok");

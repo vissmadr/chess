@@ -5,7 +5,7 @@ const outcomes = ["1-0", "1/2-1/2", "0-1"];
 
 // Lichess exports a single main line with clock and evaluation comments.
 export function readBroadcast(record) {
-  const split = record.indexOf("\n\n");
+  const split = record.search(/\r?\n\r?\n/);
   if (split < 0) return;
   const tags = record.slice(0, split);
   if (!tags.includes('[Variant "Standard"]')) return;
@@ -15,7 +15,7 @@ export function readBroadcast(record) {
   const result = outcomes.indexOf(tags.match(/\[Result "(.*?)"\]/)?.[1]);
   if (result < 0) return;
 
-  const text = record.slice(split).replace(/\{[^}]*\}/g, "").trim();
+  const text = record.slice(split).replace(/\{[^}]*\}/g, " ").trim();
   if (text.includes("(") || !text.startsWith("1.")) return;
   const moves = text.replace(/[?!]|\$\d+|\d+\.+/g, "").trim().split(/\s+/);
   if (outcomes.includes(moves.at(-1))) moves.pop();

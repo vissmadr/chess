@@ -14,6 +14,16 @@ export function pieceAt(squares: BoardSquares, index: number) {
   return piece;
 }
 
+// Mutate only the caller's shallow board copy. Ranks can be shared with prior positions.
+export function writeSquare(squares: [...BoardSquares], index: number, value: Square) {
+  const row = Math.floor(index / boardSize);
+  const rank = squares[row];
+  if (!rank || !Number.isInteger(index)) throw new Error(`Invalid square index ${index}.`);
+  const changed: [...Rank] = [...rank];
+  changed[index % boardSize] = value;
+  squares[row] = changed;
+}
+
 export function squareName(index: number) {
   if (!Number.isInteger(index) || index < 0 || index >= boardSize ** 2) {
     throw new Error(`Invalid square index ${index}.`);

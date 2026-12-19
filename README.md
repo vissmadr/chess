@@ -42,7 +42,7 @@ As you type, the first character that rules out every legal move turns red, alon
 
 The field accepts files `a`–`h`, ranks `1`–`8`, piece letters `KQRBN`, `O` or `0` for castling, `-`, `x`, `=`, `+` and `#`. Both uppercase and lowercase work. Other characters are ignored. The field disables text selection, copying, cutting and pasting.
 
-Press **I** or click outside the field to leave it and clear your entry. Press **I** twice to start over. **Escape** clears the field and releases focus. During promotion, **Escape** only clears the entry and leaves the picker open. The field is disabled during editing and coordinate training. The **S** shortcut for the active practice panel works immediately with or without focus, even after checkmate.
+Press **I** or click outside the field to leave it and clear your entry. Press **I** twice to start over. **Escape** clears the field and releases focus. During promotion, **Escape** only clears the entry and leaves the picker open. History shortcuts pause until you choose a promotion or cancel. The field is disabled during editing and coordinate training. The **S** shortcut for the active practice panel works immediately with or without focus, even after checkmate.
 
 Use the notation from the move list or type the starting and ending squares. For example, try `e4`, `e5`, then `nf3`, pressing Enter or J after each move.
 
@@ -85,19 +85,21 @@ The bundled data covers 3,865 lines from [Lichess openings](https://github.com/l
 
 ## Repertoire
 
-**Repertoire** opens on the displayed position with **White** selected for the King’s Indian Attack. Choose **Black** to practice the King’s Indian Defense and Pirc. Switching colors keeps the position if the new side has repertoire moves there. Otherwise it starts a new game. Reopening the panel resumes the same color and line. As White, try `Nf3`, `g3`, `d3` or `e4`. The opponent varies its replies. Move orders that reach the same position share the same continuations.
+**Repertoire** opens on the displayed position with **White** selected for the King’s Indian Attack. Choose **Black** to practice the King’s Indian Defense and Pirc. Switching colors keeps the position if it belongs to the new side’s repertoire, including the last move of a loaded variation. Otherwise it starts a new game. Reopening the panel resumes the same color and line. As White, try `Nf3`, `g3`, `d3` or `e4`. The opponent varies its replies. Move orders that reach the same position share the same continuations.
 
 The name below the buttons follows the displayed position. It shows the opening family first, then the variation as it becomes clear. For example, playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
 
 A legal move outside the repertoire returns to its starting square and leaves history unchanged. The first miss highlights a piece to move. The second also highlights its destination. **Hint** reveals the same two steps. Other repertoire moves remain available.
 
-Against the [Pirc 150 Attack](https://www.chess.com/openings/Pirc-Defense-Main-Line-150-Attack), the hints favor `4...c6` and `5...b5`. If you already played `4...Bg7` and White plays `5.Qd2`, try `5...c6` or `5...a6`. Delaying castling keeps the rook on h8 defending h7 and leaves White without a fixed kingside target. White can still play `Bh6` to trade bishops. In the [King’s Indian main line](https://www.chess.com/openings/Kings-Indian-Defense), the usual plan after `5.Nf3` is still `5...O-O` followed by `...e5`.
+Against the [Pirc 150 Attack](https://www.youtube.com/watch?v=LO1Tkje_qvk&t=192s), meet `4.Be3` or `4.f3` with `4...c6`. If White continues with the bishop and queen battery or adds `f3`, play `...b5` before committing the king. If White plays `5.a4` or `5.Nf3` after `4.Be3 c6`, develop with `...Bg7` instead. Already played `4...Bg7`? Against `5.Qd2`, try `5...c6` or `5...a6`.
+
+In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc), try `5.Nf3 O-O 6.Be2 Na6 7.O-O e5`. After `8.d5`, the knight goes to c5 to attack e4. Against the Sämisch, Four Pawns and Averbakh setups, the hints favor an early `...c5` to challenge d4.
 
 **Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Moves**, **Analysis** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
 
 **New line** starts another game on the same side. A checkmark beside your color means you’ve finished the line. Keep playing freely or choose **Next line**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Moves → Previous board** restores the line and orientation from before the session.
 
-Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move gives you the same automatic reply at a position you’ve already reached.
+Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
 ## Coordinates
 
@@ -147,24 +149,29 @@ You can keep playing from any puzzle position. **Move** and the AI side toggles 
 
 ## Development
 
-Use Node.js 22.18 or newer. To enable puzzles, download the [Lichess puzzle export](https://database.lichess.org/#puzzles) and run the importer once with Python 3.14 or newer. Both SQLite builds need FTS5.
+Use Node.js 22.18 or newer. The six starter puzzles are bundled with the app.
 
 ```bash
 npm ci
-python3 scripts/puzzles.py /path/to/lichess_db_puzzle.csv.zst
 npm run dev
+```
+
+For puzzle search, download the [Lichess puzzle export](https://database.lichess.org/#puzzles) and run the importer once with Python 3.14 or newer. Both SQLite builds need FTS5.
+
+```bash
+python3 scripts/puzzles.py /path/to/lichess_db_puzzle.csv.zst
 ```
 
 Rebuild any puzzle database created before the Personal Opening filter by rerunning the importer with the same export.
 
-- `npm test` runs the move-count, rules, analysis, opening, puzzle and computer tests.
+- `npm test` runs every `tests/*.test.mjs` file against the TypeScript source using Node’s built-in test runner.
 - `python3 -B -m unittest discover -s tests` tests the puzzle importer.
 - `npm run check` checks TypeScript.
 - `npm run build` checks types and builds the app and worker in `dist/`.
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The browser code uses `src/ui/`, `src/rules/`, and `src/engines/`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
+The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

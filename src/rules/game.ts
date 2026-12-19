@@ -14,7 +14,6 @@ export type Game = Readonly<{
   moves: readonly LegalMove[];
   checkedKing: number | null;
   result: Result | null;
-  claim: Claim | null;
   key: string;
   repetitionCount: number;
   previous: Game | null;
@@ -44,13 +43,12 @@ function insufficientMaterial(squares: BoardSquares) {
 }
 
 function repetitions(previous: Game | null, key: string, halfmoves: number) {
-  let count = 1;
-  let game = previous;
-  for (let i = 0; game && i < halfmoves; i++) {
-    if (game.key === key) count++;
-    game = game.previous;
+  let game = previous?.previous;
+  for (let distance = 2; game && distance <= halfmoves; distance += 2) {
+    if (game.key === key) return game.repetitionCount + 1;
+    game = game.previous?.previous;
   }
-  return count;
+  return 1;
 }
 
 function evaluate(position: Position, previous: Game | null, lastMove: LegalMove | null): Game {
@@ -61,15 +59,12 @@ function evaluate(position: Position, previous: Game | null, lastMove: LegalMove
   const key = repetitionKey(position, moves);
   const repetitionCount = repetitions(previous, key, halfmoves);
   let result: Result | null = null;
-  let claim: Claim | null = null;
   if (!moves.length) result = checkedKing === null ? "Stalemate" : "Checkmate";
   else if (insufficientMaterial(squares)) result = "Insufficient material";
   else if (repetitionCount >= 5) result = "Fivefold repetition";
   else if (halfmoves >= 150) result = "75-move rule";
-  else if (repetitionCount >= 3) claim = "Threefold repetition";
-  else if (halfmoves >= 100) claim = "Fifty-move rule";
   return {
-    position, moves: result ? [] : moves, checkedKing, result, claim, key,
+    position, moves: result ? [] : moves, checkedKing, result, key,
     repetitionCount, previous, lastMove, beforeClaim: null,
   };
 }
@@ -97,8 +92,9 @@ function canRepeatOnNextMove(game: Game) {
 
 export function drawClaim(game: Game): DrawClaim | null {
   if (game.result) return null;
-  if (game.claim) return { reason: game.claim, intended: null };
   const { position } = game;
+  if (game.repetitionCount >= 3) return { reason: "Threefold repetition", intended: null };
+  if (position.halfmoves >= 100) return { reason: "Fifty-move rule", intended: null };
   // An intended move can complete a claim without being played on the board.
   const canReachFiftyMoves = position.halfmoves === 99;
   const canReachThreefold = position.halfmoves >= 7 && canRepeatOnNextMove(game);
@@ -120,7 +116,7 @@ export function drawClaim(game: Game): DrawClaim | null {
 export function claimDraw(game: Game): Game | null {
   const claim = drawClaim(game);
   if (!claim) return null;
-  return { ...game, result: claim.reason, claim: null, moves: [], beforeClaim: game };
+  return { ...game, result: claim.reason, moves: [], beforeClaim: game };
 }
 
 export function notation(game: Game, move: LegalMove) {
@@ -155,4 +151,8 @@ export function lastMoveText(game: Game): string {
 
 export function uci(move: Move) {
   return squareName(move.from) + squareName(move.to) + (move.promotion ?? "");
+}
+
+export function findUciMove(game: Game, text: string) {
+  return game.moves.find(move => uci(move) === text);
 }

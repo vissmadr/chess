@@ -4,17 +4,30 @@ import { notation } from "../rules/index.ts";
 import type { Game, Move } from "../rules/index.ts";
 import styles from "./GameView.module.css";
 import { chances, scoreText } from "./scores";
-import { SearchTime } from "./SearchTime";
+import { defaultSearchMs, SearchTime } from "./SearchTime";
+import { PanelSpinner, ToolPanel } from "./ToolPanel";
 
-export function Evaluation(props: {
+type EvaluationProps = {
   game: Game | null;
   analyze: Analyze;
-  milliseconds: number;
-  setMilliseconds: (value: number) => void;
   play: (move: Move) => boolean;
   canPlay: boolean;
   preview: (move: Move | undefined) => void;
-}) {
+};
+
+export function Evaluation(props: EvaluationProps) {
+  const [open, setOpen] = createSignal(false);
+  const [milliseconds, setMilliseconds] = createSignal(defaultSearchMs);
+
+  return (
+    <ToolPanel title="Evaluation" detail={<PanelSpinner />} enabled={open()} onToggle={() => setOpen(!open())}>
+      <Suggestions {...props} milliseconds={milliseconds()} />
+      <SearchTime milliseconds={milliseconds()} setMilliseconds={setMilliseconds} />
+    </ToolPanel>
+  );
+}
+
+function Suggestions(props: EvaluationProps & { milliseconds: number }) {
   const [analysis, setAnalysis] = createSignal<{ game: Game; lines: readonly Candidate[] }>();
   const lines = createMemo(() => {
     const result = analysis();
@@ -100,7 +113,6 @@ export function Evaluation(props: {
       <div class={styles.choices} role="group" aria-busy={loading()} aria-label="Suggested moves and scores for White">
         <For each={[0, 1, 2]}>{candidate}</For>
       </div>
-      <SearchTime milliseconds={props.milliseconds} setMilliseconds={props.setMilliseconds} />
     </>
   );
 }

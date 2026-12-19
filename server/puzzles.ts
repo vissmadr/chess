@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { batchSize, ratingLimits, groups, personalOpening } from "../src/puzzles.ts";
+import { batchSize, groups, isCursor, personalOpening, ratingLimits } from "../src/puzzles.ts";
 
 const tags = new Set([personalOpening, ...groups.flatMap(group => group.tags)]);
 
@@ -15,7 +15,7 @@ export function readQuery(params: URLSearchParams): Query | null {
   if (!Number.isInteger(min) || !Number.isInteger(max) || min < ratingLimits.min || max > ratingLimits.max || min > max) return null;
   if (popular !== "true" && popular !== "false") return null;
   if (selected.some(tag => !tags.has(tag))) return null;
-  if (cursor !== null && !/^[1-9]\d{0,8}\.[1-9]\d{0,8}$/.test(cursor)) return null;
+  if (cursor !== null && !isCursor(cursor)) return null;
 
   const terms = [];
   if (popular === "true") terms.push("popular");
@@ -24,8 +24,9 @@ export function readQuery(params: URLSearchParams): Query | null {
     const matches = group.tags.filter(tag => selected.includes(tag));
     if (matches.length) terms.push("(" + matches.join(" OR ") + ")");
   }
-  // Use rating bands to narrow the index scan. SQL checks the exact bounds.
-  if (!terms.length || min > ratingLimits.min || max < ratingLimits.max) {
+  // Merging many FTS posting lists costs more than checking ratings on the rows.
+  // Reserve the band index for narrow ranges. SQL always checks the exact bounds.
+  if (max - min < 1000) {
     const bands = [];
     for (let band = Math.floor(min / 100); band <= Math.floor(max / 100); band++) bands.push("r" + band);
     terms.push("(" + bands.join(" OR ") + ")");
@@ -41,14 +42,19 @@ export function searchPuzzles(db: DatabaseSync, query: Query) {
   const [origin, next] = query.cursor?.split(".").map(Number) ?? [];
   const start = origin ?? 1 + Math.floor(Math.random() * last);
   const from = next ?? start;
-  const statement = db.prepare(`
+  const statement = db.prepare(query.match ? `
     SELECT search.rowid AS position, id, rating, fen, moves
     FROM search JOIN puzzles ON puzzles.rowid = search.rowid
     WHERE search MATCH ? AND search.rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ?
     ORDER BY search.rowid LIMIT ?
+  ` : `
+    SELECT rowid AS position, id, rating, fen, moves
+    FROM puzzles WHERE rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ?
+    ORDER BY rowid LIMIT ?
   `);
+  const terms = query.match ? [query.match] : [];
   function read(low: number, high: number, limit: number) {
-    return statement.all(query.match, low, high, query.min, query.max, limit);
+    return statement.all(...terms, low, high, query.min, query.max, limit);
   }
 
   const rows = read(from, from < start ? start - 1 : last, batchSize + 1);
@@ -60,11 +66,15 @@ export function searchPuzzles(db: DatabaseSync, query: Query) {
   return { puzzles, cursor: extra ? start + "." + extra.position : null };
 }
 
-export function servePuzzles(request: IncomingMessage, response: ServerResponse) {
-  const [path, params] = (request.url ?? "").split("?");
-  if (path !== "/api/puzzles") return response.writeHead(404).end();
+export function servePuzzles(request: IncomingMessage, response: ServerResponse, next?: () => void) {
+  const url = request.url ?? "";
+  const path = "/api/puzzles";
+  if (url !== path && !url.startsWith(path + "?")) {
+    if (next) return next();
+    return response.writeHead(404).end();
+  }
   if (request.method !== "GET") return response.writeHead(405, { Allow: "GET" }).end();
-  const query = readQuery(new URLSearchParams(params));
+  const query = readQuery(new URLSearchParams(url.slice(path.length)));
   if (!query) return response.writeHead(400).end();
 
   response.setHeader("Cache-Control", "no-store");

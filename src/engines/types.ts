@@ -12,22 +12,13 @@ export type Candidate = Readonly<{
 }>;
 export type Analyze = (game: Game, milliseconds: number, signal: AbortSignal) => Promise<readonly Candidate[]>;
 
-type EngineCredit = Readonly<{
-  name: string;
-  license: string;
-  licenseUrl: string;
-  sourceUrl: string;
-}>;
-
 export type EnginePreset = Readonly<{
-  id: string;
   label: string;
   search: EngineSearch;
-  credit?: EngineCredit;
 }>;
 
 export type ComputerOptions = Readonly<{
   analyze: Analyze;
   presets: readonly EnginePreset[];
-  defaultPreset: EnginePreset;
+  defaultIndex: number;
 }>;

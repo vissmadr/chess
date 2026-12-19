@@ -24,13 +24,15 @@ export function createCoordinates() {
   const [missed, setMissed] = createSignal(0);
   const [elapsed, setElapsed] = createSignal(0);
   let startedAt = 0;
+  let lastPrompt: string | undefined;
 
   function tick() {
     setElapsed(performance.now() - startedAt);
   }
 
-  function prompt(previous?: string) {
-    setTarget({ label: nextTarget(targets(), previous) });
+  function prompt() {
+    lastPrompt = nextTarget(targets(), lastPrompt);
+    setTarget({ label: lastPrompt });
   }
 
   createEffect(() => {
@@ -43,7 +45,7 @@ export function createCoordinates() {
     const last = feedback();
     if (!last) return;
     const timer = window.setTimeout(() => {
-      if (last.clicked !== last.target) prompt(last.target);
+      if (last.clicked !== last.target) prompt();
       setFeedback(undefined);
     }, feedbackDurationMs);
     onCleanup(() => window.clearTimeout(timer));
@@ -65,6 +67,7 @@ export function createCoordinates() {
 
   function reset() {
     pause();
+    lastPrompt = undefined;
     setElapsed(0);
     setCorrect(0);
     setMissed(0);
@@ -86,7 +89,7 @@ export function createCoordinates() {
       return;
     }
     setCorrect(count => count + 1);
-    prompt(previous);
+    prompt();
   }
 
   function Selection() {

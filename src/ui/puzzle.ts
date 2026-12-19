@@ -1,13 +1,13 @@
-import { batchSize } from "../puzzles.ts";
+import { batchSize, isCursor } from "../puzzles.ts";
 import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
-import { applyMove, createGame, uci } from "../rules/index.ts";
+import { applyMove, createGame, findUciMove, uci } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 
-export function puzzleLine(puzzle: { id: string; fen: string; moves: string }) {
+export function puzzleLine(puzzle: Puzzle) {
   const line: Game[] = [];
   let game = createGame(puzzle.fen);
   for (const text of puzzle.moves.split(" ")) {
-    const move = game.moves.find(candidate => uci(candidate) === text);
+    const move = findUciMove(game, text);
     const next = move && applyMove(game, move);
     if (!next) throw new Error(`Invalid move ${text} in puzzle ${puzzle.id}.`);
     line.push(next);
@@ -28,10 +28,11 @@ export function solutionStep(solution: readonly Game[], played: readonly Game[],
   return end;
 }
 
-function isPuzzle(value: unknown): value is Puzzle {
+function isPuzzle(value: unknown, filters: Filters): value is Puzzle {
   return typeof value === "object" && value !== null
-    && "id" in value && typeof value.id === "string"
-    && "rating" in value && Number.isInteger(value.rating)
+    && "id" in value && typeof value.id === "string" && value.id.length > 0
+    && "rating" in value && typeof value.rating === "number" && Number.isInteger(value.rating)
+    && value.rating >= filters.min && value.rating <= filters.max
     && "fen" in value && typeof value.fen === "string"
     && "moves" in value && typeof value.moves === "string";
 }
@@ -46,10 +47,15 @@ export async function fetchPuzzles(filters: Filters, cursor: string | null, sign
   const response = await fetch("/api/puzzles?" + params, { signal });
   if (!response.ok) throw new Error(`Puzzle search failed (HTTP ${response.status}).`);
   const data: unknown = await response.json();
-  if (!data || typeof data !== "object"
-    || !("puzzles" in data) || !Array.isArray(data.puzzles) || data.puzzles.length > batchSize || !data.puzzles.every(isPuzzle)
-    || !("cursor" in data) || !(data.cursor === null || typeof data.cursor === "string")) {
+  if (!data || typeof data !== "object" || !("puzzles" in data) || !("cursor" in data)) {
     throw new Error("Invalid puzzle search response.");
   }
-  return { puzzles: data.puzzles, cursor: data.cursor };
+  const { puzzles, cursor: next } = data;
+  if (!Array.isArray(puzzles) || puzzles.length > batchSize || !puzzles.every(puzzle => isPuzzle(puzzle, filters))) {
+    throw new Error("Invalid puzzle batch.");
+  }
+  if (next !== null && (!isCursor(next) || next === cursor || puzzles.length !== batchSize)) {
+    throw new Error("Invalid puzzle cursor.");
+  }
+  return { puzzles, cursor: next };
 }

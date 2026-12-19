@@ -1,9 +1,27 @@
 import { createSignal, For, onCleanup } from "solid-js";
-import { defaults, groups, personalOpening, ratingLimits, tagLabel } from "../puzzles.ts";
+import { defaults, groups, personalOpening, ratingLimits } from "../puzzles.ts";
 import type { Filters, PuzzlePage } from "../puzzles.ts";
 import { fetchPuzzles } from "./puzzle";
 import styles from "./PuzzleFilters.module.css";
 import game from "./GameView.module.css";
+
+const labels: Record<string, string> = {
+  attackingF2F7: "Attacking f2 or f7",
+  xRayAttack: "X-ray attack",
+  underPromotion: "Underpromotion",
+  superGM: "Super GM",
+  morphysMate: "Morphy’s mate",
+  crushing: "Decisive advantage",
+  pillsburysMate: "Pillsbury’s mate",
+  swallowstailMate: "Swallow’s tail mate",
+  queenRookEndgame: "Queen and rook endgame",
+  master: "Master game",
+  masterVsMaster: "Master vs master",
+};
+
+function tagLabel(tag: string) {
+  return labels[tag] ?? tag.charAt(0).toUpperCase() + tag.slice(1).replace(/[A-Z0-9]/g, c => " " + c.toLowerCase());
+}
 
 export function PuzzleFilters(props: {
   filters: Filters;

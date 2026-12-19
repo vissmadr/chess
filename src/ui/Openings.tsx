@@ -64,11 +64,12 @@ export function createOpenings(
       <>
         <div class={styles.pair} role="group" aria-label="Practice as">
           <For each={["white", "black"] as const}>{color => {
-            const fromHere = () => !game().result && !!book()?.positions.get(game().key)?.practice?.[color].length;
+            const selected = () => session()?.side === color;
+            const fromHere = () => !game().result && !!book()?.positions.get(game().key)?.[color];
             return (
-              <button disabled={!book()} aria-pressed={session()?.side === color}
-                title={fromHere() ? "Practice from here" : "Start a new line"}
-                onClick={() => session()?.side !== color && chooseSide(color, fromHere())}>
+              <button disabled={!book()} aria-pressed={selected()}
+                title={selected() ? undefined : fromHere() ? "Practice from here" : "Start a new line"}
+                onClick={() => !selected() && chooseSide(color, fromHere())}>
                 {color === "white" ? "White" : "Black"}
               </button>
             );

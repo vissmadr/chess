@@ -39,7 +39,7 @@ test("every continuation in the wider statistics is legal and ordered by frequen
       if (!row.book) continue;
       const next = applyMove(game, legal.get(row.uci));
       assert.ok(!next.result);
-      if (position.practice?.white.includes(row) || position.practice?.black.includes(row)) continue;
+      if (position.white?.moves.includes(row) || position.black?.moves.includes(row)) continue;
       assert.ok(count >= total / 1000 && count >= (book.positions.has(next.key) ? 5 : 20));
     }
   }
@@ -60,6 +60,10 @@ test("broadcast identity uses the whole game and tolerates annotations and an ex
   assert.ok(game.id);
   const annotated = `${tags}\n[FEN "${fen}"]\n\n1. e4! {clock} 1... e5 $1 2. Nf3 1-0`;
   assert.deepEqual(readBroadcast(annotated), game);
+  const compact = tags.replaceAll("\n", "\r\n") + "\r\n\r\n1.e4{clock}e5 2.Nf3 1-0";
+  assert.deepEqual(readBroadcast(compact), game);
+  assert.equal(readBroadcast(annotated.replace('[Date "2025.01.01"]\n', "")).id, undefined);
+  assert.ok(readBroadcast(annotated.replace("2025.01.01", "????.??.??")).id);
   assert.equal(readBroadcast(annotated.replace("2200", "2199")), undefined);
   assert.equal(readBroadcast(annotated.replace("2999", "3000")), undefined);
   assert.equal(readBroadcast(annotated.replace(fen, "other")), undefined);
@@ -104,6 +108,9 @@ test("malformed lines and statistics fail at load", () => {
   ]);
   assert.throws(() => choices(["e2e4"], [book.lines.length]), /Unknown repertoire variation/);
   assert.throws(() => choices(["e2e4"], [0, 0]), /Invalid repertoire variations/);
+  assert.throws(() => choices(["e2e4"], []), /Missing white repertoire variation/);
+  assert.throws(() => choices(["e2e4"]), /do not match the repertoire index/);
+  assert.throws(() => choices(["e2e4"], book.lines.map((_, i) => i)), /do not match the repertoire index/);
   assert.throws(() => choices(["d2d4"]), /Unknown repertoire/);
   assert.throws(() => choices(["e2e4", "e2e4"]), /Invalid repertoire/);
   assert.throws(() => choices([]), /Missing repertoire/);
