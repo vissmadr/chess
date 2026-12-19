@@ -3,11 +3,11 @@ import { test } from "node:test";
 
 import { parseFen, startingFen } from "../src/rules/fen.ts";
 import {
-  applyMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, notation, squareName, toFen,
+  applyMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, movePrefixLength, notation, squareName, toFen,
 } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
-import { crossedOptions, nextTarget, stopwatch, trainingSquares } from "../src/ui/coordinate-training.ts";
+import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingTargets } from "../src/ui/coordinate-training.ts";
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
 import { fadeOpacity, updateFades } from "../src/ui/piece-transitions.ts";
@@ -48,20 +48,36 @@ test("coordinate drags fill skipped buttons only within the current row", () => 
   assert.equal(crossedOptions("abcdefgh", null, "f"), "f");
 });
 
-test("coordinate training uses the intersection of files and ranks in board order", () => {
-  const all = trainingSquares("abcdefgh", "12345678");
-  assert.deepEqual(all, Array.from({ length: 64 }, (_, i) => i));
-  assert.deepEqual(trainingSquares("ha", "18"), [0, 7, 56, 63]);
-  assert.deepEqual(trainingSquares("cf", "4").map(squareName), ["c4", "f4"]);
-  assert.deepEqual(trainingSquares("", "4"), []);
-  assert.deepEqual(trainingSquares("cf", ""), []);
+test("square training uses the intersection of files and ranks in board order", () => {
+  const all = trainingTargets("Squares", "abcdefgh", "12345678");
+  assert.deepEqual(all, Array.from({ length: 64 }, (_, i) => squareName(i)));
+  assert.deepEqual(trainingTargets("Squares", "ha", "18"), ["a8", "h8", "a1", "h1"]);
+  assert.deepEqual(trainingTargets("Squares", "cf", "4"), ["c4", "f4"]);
+  assert.deepEqual(trainingTargets("Squares", "", "4"), []);
+  assert.deepEqual(trainingTargets("Squares", "cf", ""), []);
 });
 
-test("each coordinate target changes when another square is available", () => {
-  assert.equal(nextTarget([0, 63], 0), 63);
-  assert.equal(nextTarget([0, 63], 63), 0);
-  assert.equal(nextTarget([0], 0), 0);
-  assert.throws(() => nextTarget([]), /at least one square/);
+test("file and rank training use only the active filter", () => {
+  assert.deepEqual(trainingTargets("Files", "cf", ""), ["c", "f"]);
+  assert.deepEqual(trainingTargets("Ranks", "", "48"), ["4", "8"]);
+  assert.deepEqual(trainingTargets("Files", "", "4"), []);
+  assert.deepEqual(trainingTargets("Ranks", "cf", ""), []);
+});
+
+test("the prompt matches exactly one square, one whole file or one whole rank", () => {
+  const board = Array.from({ length: 64 }, (_, index) => index);
+  const matches = (mode, prompt) => board.filter(index => coordinateLabel(mode, index) === prompt).map(squareName);
+  assert.deepEqual(matches("Squares", "f4"), ["f4"]);
+  assert.deepEqual(matches("Files", "f"), ["f8", "f7", "f6", "f5", "f4", "f3", "f2", "f1"]);
+  assert.deepEqual(matches("Ranks", "4"), ["a4", "b4", "c4", "d4", "e4", "f4", "g4", "h4"]);
+});
+
+test("each coordinate target changes when another target is available", () => {
+  assert.equal(nextTarget(["a8", "h1"], "a8"), "h1");
+  assert.equal(nextTarget(["a", "f"], "f"), "a");
+  assert.equal(nextTarget(["1", "8"], "1"), "8");
+  assert.equal(nextTarget(["f"], "f"), "f");
+  assert.throws(() => nextTarget([]), /at least one target/);
 });
 
 test("the stopwatch displays elapsed tenths across minute boundaries", () => {
@@ -202,10 +218,33 @@ test("typed moves round-trip the move list and coordinates for every legal move"
   for (const [fen] of positions) {
     const game = createGame(fen);
     for (const move of game.moves) {
-      assert.deepEqual(matchingMoves(game, notation(game, move)), [move]);
-      assert.deepEqual(matchingMoves(game, uci(move)), [move]);
+      for (const text of [notation(game, move), uci(move)]) {
+        assert.deepEqual(matchingMoves(game, text), [move]);
+        for (let i = 1; i <= text.length; i++) {
+          assert.equal(movePrefixLength(game, text.slice(0, i)), i, text);
+        }
+      }
     }
   }
+});
+
+test("move prefixes end at the first character with no legal continuation", () => {
+  const start = createGame();
+  for (const [text, length] of [
+    ["", 0], ["8", 0], ["a", 1], ["aa", 1], ["a5", 1], ["e2e", 3], ["e2e5", 3],
+    ["Nxf3", 1], ["Ng1f3", 5], ["Nf3+#", 4], ["O-O", 0], ["e4q", 2],
+  ]) {
+    assert.equal(movePrefixLength(start, text), length, text);
+  }
+  assert.equal(movePrefixLength(play(start, "e2e4"), "e5"), 2);
+  const castles = createGame("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+  assert.equal(movePrefixLength(castles, "0-O-"), 4);
+  assert.equal(movePrefixLength(castles, "ooo+"), 4);
+  const pawn = createGame("1r5k/P7/8/8/8/8/8/6K1 w - - 0 1");
+  assert.equal(movePrefixLength(pawn, "a7xb8="), 6);
+  assert.equal(movePrefixLength(pawn, "a7xb8=Q+"), 8);
+  assert.equal(movePrefixLength(pawn, "axb8=K"), 5);
+  assert.equal(movePrefixLength(pawn, "a7b8q"), 5);
 });
 
 test("typed moves allow lowercase pieces, optional capture marks and check suffixes", () => {

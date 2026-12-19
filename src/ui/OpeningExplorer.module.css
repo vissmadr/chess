@@ -1,28 +1,8 @@
-.modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .4rem;
-}
-
-.modes button {
-  min-height: 2.25rem;
-  font-size: .8rem;
-  padding: .35rem .1rem;
-}
-
-.explorer, .picker, .feedback {
+.explorer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: .5rem;
   overflow-wrap: anywhere;
-}
-
-.feedback {
-  color: var(--gold);
-}
-
-.feedback small:empty {
-  display: none;
 }
 
 .columns {
@@ -97,7 +77,8 @@
   background: #090b0d;
 }
 
-.picker input, .picker select {
+.picker {
+  cursor: pointer;
   min-width: 0;
   height: 2.6rem;
   background: #15191b;
@@ -110,24 +91,7 @@
   text-overflow: ellipsis;
 }
 
-.picker input {
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.picker input::placeholder {
-  color: var(--muted);
-}
-
-.picker select {
-  cursor: pointer;
-}
-
 @media (max-width: 22rem) {
-  .modes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .columns {
     grid-template-columns: 3rem 3.5rem 1fr;
     font-size: .7rem;

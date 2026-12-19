@@ -1,51 +1,74 @@
-.entry, .field {
+.entry {
   display: flex;
   align-items: center;
-}
-
-.entry {
-  flex: 1 1 8.5rem;
+  flex: 1 0 auto;
   justify-content: flex-end;
-  min-width: 0;
   padding-block: .4rem;
 }
 
 .field {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
   background: #202427;
   border: 1px solid var(--edge);
   border-radius: .55rem;
-  flex: 0 1 8.5rem;
-  min-width: 7rem;
+  flex-shrink: 0;
+  padding-left: .55rem;
 }
 
 .field:focus-within {
   outline: 2px solid var(--gold);
 }
 
+.field input, .letters {
+  grid-area: 1 / 1;
+  width: 6ch;
+  font: bold .9rem monospace;
+}
+
+.letters {
+  overflow: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.letters span {
+  color: #ff817a;
+}
+
 .field input {
-  width: 100%;
-  min-width: 0;
   scroll-margin-block: .75rem;
-  padding: .35rem 0 .35rem .65rem;
-  color: inherit;
-  font: 1rem monospace;
+  padding: .35rem 0;
+  color: transparent;
+  caret-color: #f3f2ea;
   background: transparent;
   border: none;
   outline: none;
-  -webkit-user-select: text;
-  user-select: text;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .field button {
-  min-height: 2.25rem;
-  min-width: 2.25rem;
+  min-height: 2rem;
+  min-width: 2rem;
   padding: 0;
   color: var(--gold);
   border: none;
   background: transparent;
 }
 
-.field:has([aria-invalid="true"]) {
+.field[data-rejected="true"] {
   border-color: var(--error-border);
   outline-color: var(--error-border);
+}
+
+@media (forced-colors: active) {
+  .letters {
+    display: none;
+  }
+
+  .field input {
+    color: FieldText;
+  }
 }

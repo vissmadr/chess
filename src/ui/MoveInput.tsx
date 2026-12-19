@@ -1,9 +1,8 @@
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
-import { matchingMoves, notation, pieceAt, promotions, squareName } from "../rules/index.ts";
+import { matchingMoves, movePrefixLength, notation, pieceAt, promotions, squareName } from "../rules/index.ts";
 import type { Game, Move, Promotion } from "../rules/index.ts";
 import { Icon } from "./Icon";
 import { describe } from "./piece-art";
-import type { PuzzleCommand } from "./Practice";
 import gameStyles from "./GameView.module.css";
 import styles from "./MoveInput.module.css";
 
@@ -15,6 +14,14 @@ export type PromotionInput = {
   cancel: () => void;
   inputFocused: () => boolean;
 };
+
+function filterEntry(text: string) {
+  return text.replace(/[^a-h0-8knqrox=+#-]/gi, "");
+}
+
+function prevent(event: Event) {
+  event.preventDefault();
+}
 
 function matchPromotion(text: string): Promotion | "cancel" | undefined {
   const key = text.toLowerCase();
@@ -36,9 +43,9 @@ function describeLastMove(game: Game) {
 export function createMoveInput(
   game: () => Game,
   available: () => boolean,
+  readOnly: () => boolean,
   flipped: () => boolean,
   play: (move: Move) => boolean,
-  puzzleCommand: (key: string) => PuzzleCommand | undefined,
 ) {
   const enabled = createMemo(available);
   const [entry, setEntry] = createSignal("");
@@ -46,10 +53,15 @@ export function createMoveInput(
   const [error, setError] = createSignal("");
   const [pending, setPending] = createSignal<Move>();
   const choice = createMemo(() => pending() ? matchPromotion(entry().trim()) : undefined);
-  const command = createMemo(() => matchCommand(entry().trim()));
   const matches = createMemo(() => {
     const text = entry();
     return text && !pending() ? matchingMoves(game(), text) : [];
+  });
+  const validLength = createMemo(() => {
+    const text = entry();
+    if (!text) return 0;
+    if (pending()) return matchPromotion(text.charAt(0)) ? 1 : 0;
+    return matches().length ? text.length : movePrefixLength(game(), text);
   });
   const candidate = createMemo(() => {
     const moves = matches();
@@ -66,14 +78,21 @@ export function createMoveInput(
   const statusId = createUniqueId();
   let input!: HTMLInputElement;
 
-  function matchCommand(text: string) {
-    if (pending() || text.length !== 1) return;
-    return puzzleCommand(text.toLowerCase());
-  }
-
   function edit(value: string) {
     setEntry(value);
     setError("");
+  }
+
+  function beforeInput(event: InputEvent) {
+    if (!event.cancelable || !event.data) return;
+    if (filterEntry(event.data) !== event.data) return event.preventDefault();
+    if (error()) edit("");
+  }
+
+  function handleInput() {
+    const text = filterEntry(input.value);
+    if (input.value !== text) input.value = text;
+    edit(text);
   }
 
   function requestPromotion({ from, to }: Move) {
@@ -96,91 +115,97 @@ export function createMoveInput(
 
   createEffect(on(game, () => setPending(undefined)));
   createEffect(on([game, flipped, enabled], () => edit("")));
-  // A pending download can make the same entry valid without another keystroke.
-  createEffect(on(command, () => setError("")));
-
-  function canStartEntry(key: string) {
-    if (pending()) return !!matchPromotion(key);
-    return /^[a-hknqro0]$/i.test(key) || !!matchCommand(key);
-  }
 
   function handleShortcut(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.repeat) return;
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!enabled()) return;
     const target = event.target;
-    if (target !== document.body && target !== input) {
-      if (!(target instanceof HTMLButtonElement)) return;
-      if (!input.closest("main")?.contains(target)) return;
-    }
-    if (event.key === "Escape") {
-      if (target instanceof HTMLElement && input.form?.contains(target)) {
-        edit("");
-        if (!pending()) target.blur();
+    const key = event.key.toLowerCase();
+    if (key === "i") {
+      if (target !== document.body && target !== input) {
+        const control = target instanceof HTMLInputElement && (target.type === "range" || target.type === "checkbox");
+        if (!(target instanceof HTMLButtonElement) && !control) return;
       }
+      event.preventDefault();
+      if (target === input) input.blur();
+      else input.focus();
       return;
     }
-    if (target === input) return;
-    if (event.key !== "/" && !canStartEntry(event.key)) return;
-    event.preventDefault();
-    if (event.key !== "/") edit(event.key);
-    input.focus();
+    if (event.key === "Escape" && target instanceof HTMLElement && input.form?.contains(target)) {
+      edit("");
+      if (!pending()) target.blur();
+    }
+    if (key === "j" && target === input) {
+      event.preventDefault();
+      if (pending() ? choice() : candidate()) input.form?.requestSubmit();
+      else edit("");
+    }
   }
 
   createEffect(() => {
-    if (!enabled()) return;
-    document.addEventListener("keydown", handleShortcut);
-    onCleanup(() => document.removeEventListener("keydown", handleShortcut));
+    if (!hasFocus()) return;
+    function leaveField(event: PointerEvent) {
+      if (event.target instanceof Node && !input.parentElement?.contains(event.target)) input.blur();
+    }
+    document.addEventListener("pointerdown", leaveField, true);
+    onCleanup(() => document.removeEventListener("pointerdown", leaveField, true));
   });
-
-  function reject(message: string) {
-    setError(message);
-    input.select();
-  }
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (readOnly()) return;
     input.focus();
     if (pending()) {
       const selected = choice();
       if (selected === "cancel") return cancel();
       if (selected) return choose(selected);
-      return reject("Choose Q, N, R or B, or cancel with X or C.");
-    }
-    const action = command();
-    if (action) {
-      if ("error" in action) return reject(action.error);
-      edit("");
-      return action.run();
+      return setError("Choose Q, N, R or B, or cancel with X or C.");
     }
     const match = candidate();
     if (match?.needsChoice) return requestPromotion(match.move);
-    if (match && play(match.move)) return;
+    if (match) {
+      if (!play(match.move)) edit("");
+      return;
+    }
     const choices = matches().map(candidate => notation(game(), candidate));
-    reject(choices.length > 1 ? choices.join(" or ") : "Illegal move");
+    setError(choices.length > 1 ? choices.join(" or ") : "Illegal move");
   }
 
   function Controls() {
+    let letters!: HTMLSpanElement;
     const turn = () => game().position.turn === "white" ? "White to move" : "Black to move";
-    const submitLabel = () => {
-      if (choice() === "cancel") return "Cancel promotion";
-      const action = command();
-      return action && "label" in action ? action.label : "Play move";
-    };
+    const submitLabel = () => choice() === "cancel" ? "Cancel promotion" : "Play move";
     return (
-      <form class={styles.entry} onSubmit={submit}>
+      <form class={styles.entry} onSubmit={submit} onFocusOut={event => {
+        const next = event.relatedTarget;
+        if (!(next instanceof Node) || !event.currentTarget.contains(next)) edit("");
+      }}>
         <span id={helpId} hidden>{pending()
-          ? "Type Q for queen, N for knight, R for rook, B for bishop, or X or C to cancel. Press Enter to confirm."
-          : "Type a move like e4, Nf3 or e2e4. Press Enter to play or Escape to clear."}</span>
+          ? "Type Q for queen, N for knight, R for rook, B for bishop, or X or C to cancel. Press Enter or J to confirm."
+          : "Type a move like e4, Nf3 or e2e4. Press Enter or J to play or Escape to clear."}</span>
         <span id={statusId} role="status" class={gameStyles.spoken}>
           {error() || (pending() ? "Choose a promotion piece." : describeLastMove(game()) + (game().result ? "" : turn()))}
         </span>
-        <div class={styles.field}>
-          <input ref={input} disabled={!enabled()} aria-label="Chess move" aria-keyshortcuts="/"
-            aria-describedby={statusId + " " + helpId} aria-invalid={!!error()}
+        <div class={styles.field} data-rejected={!!error()} onMouseDown={event => {
+          if (event.target !== event.currentTarget || event.button !== 0) return;
+          event.preventDefault();
+          input.focus();
+        }}>
+          <span ref={letters} class={styles.letters} aria-hidden="true">
+            {entry().slice(0, validLength())}<span>{entry().slice(validLength())}</span>
+          </span>
+          <input ref={input} maxlength={8} disabled={!enabled()} readOnly={readOnly()}
+            aria-label="Chess move" aria-keyshortcuts="I"
+            aria-describedby={statusId + " " + helpId} aria-invalid={!!error() || validLength() < entry().length}
             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck={false}
-            value={entry()} onInput={event => edit(event.currentTarget.value)}
+            value={entry()} onBeforeInput={beforeInput} onInput={handleInput}
+            onScroll={() => letters.scrollLeft = input.scrollLeft}
+            onCopy={prevent} onCut={prevent} onPaste={prevent} onDrop={prevent}
+            on:selectionchange={() => {
+              if (input.selectionStart !== input.selectionEnd) input.selectionStart = input.selectionEnd;
+            }}
             onFocus={() => setHasFocus(true)} onBlur={() => setHasFocus(false)} />
-          <button type="submit" disabled={!enabled()} aria-label={submitLabel()} title={submitLabel() + " (Enter)"}>
+          <button type="submit" disabled={!enabled() || readOnly()} aria-label={submitLabel()} aria-keyshortcuts="Enter J"
+            title={submitLabel() + " (Enter or J)"}>
             <Icon name="enter" />
           </button>
         </div>
@@ -188,5 +213,5 @@ export function createMoveInput(
     );
   }
 
-  return { Controls, preview, promotion };
+  return { Controls, preview, promotion, handleShortcut };
 }

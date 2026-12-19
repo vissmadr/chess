@@ -9,7 +9,6 @@ import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import styles from "./GameView.module.css";
 
 export type Solution = Readonly<{ rating: number; line: readonly Game[] }>;
-export type PuzzleCommand = { label: string; run: () => void } | { error: string };
 
 export function createPractice(
   solution: () => Solution | undefined,
@@ -110,15 +109,11 @@ export function createPractice(
 
   const nextLabel = () => loading() && !remaining() ? "Loading…" : solution() ? "Next puzzle" : "Load";
 
-  function command(key: string): PuzzleCommand | undefined {
-    const puzzle = solution();
-    if (key === "z" && puzzle) {
-      return index() > 0 ? { label: "Previous puzzle", run: previous } : { error: "No previous puzzle" };
-    }
-    if (key === "x" && puzzle) return { label: "Retry", run: () => retry(puzzle) };
-    if (key === "c" && !filtering()) {
-      return remaining() ? { label: nextLabel(), run: next } : { error: loading() ? "Loading…" : "No more puzzles" };
-    }
+  const solved = () => !!solution() && !offSolution() && !expected();
+  const canStart = () => !filtering() && remaining() > 0 && (!solution() || solved());
+
+  function startOrAdvance() {
+    if (canStart()) next();
   }
 
   function Setup() {
@@ -126,9 +121,9 @@ export function createPractice(
   }
 
   function message() {
-    if (offSolution()) return "";
+    if (solved()) return "Solved";
     const move = expected();
-    if (!move) return "Solved";
+    if (!move) return "";
     const game = current();
     if (game && hintFor() === game) return notation(game, move);
     return "";
@@ -148,9 +143,9 @@ export function createPractice(
               Automatic puzzle replies
             </label>
             <div class={styles.row}>
-              <button disabled={index() < 1} title="Previous puzzle (Z then Enter)" onClick={previous}>Previous</button>
+              <button disabled={index() < 1} title="Previous puzzle" onClick={previous}>Previous</button>
               <button class={offSolution() ? styles.errorBorder : undefined}
-                title="Retry (X then Enter)" onClick={() => retry(puzzle())}>Retry</button>
+                onClick={() => retry(puzzle())}>Retry</button>
               <button disabled={!expected()} onClick={() => setHintFor(current())}>Hint</button>
             </div>
           </>
@@ -161,7 +156,8 @@ export function createPractice(
           <div class={styles.row}>
             <button onClick={() => setFiltering(true)}>Filters</button>
             <button class={skipped() ? styles.errorBorder : styles.primary} disabled={!remaining()}
-              title={nextLabel() + " (C then Enter)"} onClick={next}>
+              aria-keyshortcuts={canStart() ? "S" : undefined}
+              title={canStart() ? nextLabel() + " (S)" : nextLabel()} onClick={next}>
               {nextLabel()}
             </button>
           </div>
@@ -172,5 +168,5 @@ export function createPractice(
     );
   }
 
-  return { reply, setGuided, command, Controls };
+  return { reply, setGuided, startOrAdvance, Controls };
 }

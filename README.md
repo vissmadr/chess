@@ -6,6 +6,14 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
+Press **W** to highlight the panel shortcuts. Press a highlighted letter to open or close its panel. You can toggle several panels before pressing **W** again to leave this mode. Entering panel mode clears the move field and disables move entry until you leave. Then press **I** to type a move.
+
+| Key | Panel | Key | Panel | Key | Panel |
+| --- | --- | --- | --- | --- | --- |
+| E | Editor | V | Evaluation | A | Analysis |
+| X | Explore | R | Repertoire | C | Computer |
+| P | Puzzles | O | Coordinates | M | Moves |
+
 Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Turning Computer off stops play for both sides and keeps your **Difficulty** setting.
 
 Turn on **Evaluation** to see estimated chances for White, a draw and Black in the bar. Hover over the bar to see all three percentages, including those too narrow to fit. Scores under the suggested moves are from White’s perspective. Hover over a move or focus it with the keyboard to preview it on the board. Click to play it. Empty slots are gray. Use **Time** to give the engine between 250 ms and 3000 ms per position in 50 ms steps. Longer searches can find deeper tactics. This setting is independent of **Difficulty**.
@@ -18,21 +26,25 @@ Click or tap a movable piece, then a legal destination. You can also hold briefl
 
 With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares.
 
-When a pawn reaches the last rank, choose a piece from the picker. The queen sits on the promotion square, followed by the knight, rook, bishop and cancel button toward the center of the board. Type **Q**, **N**, **R** or **B** to highlight a piece, or **X** or **C** to highlight **×**. Press **Enter** to confirm the highlighted choice. You can also cancel the move by clicking **×** or the board outside the picker.
+When a pawn reaches the last rank, choose a piece from the picker. The queen sits on the promotion square, followed by the knight, rook, bishop and cancel button toward the center of the board. Type **Q**, **N**, **R** or **B** to highlight a piece, or **X** or **C** to highlight **×**. Press **Enter** or **J** to confirm the highlighted choice. You can also cancel the move by clicking **×** or the board outside the picker.
 
 The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
 
-Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
+Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Moves** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
 
 **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
 
 ### Typing moves
 
-The move field stays below the board. Click it, start typing a move or press **/** to focus it. A single legal match previews on the board. Press **Enter** to play. The field stays ready after a computer or puzzle reply.
+The move field below the board shows six characters at a time and scrolls as you type up to eight. Press **I** or click the field to start typing. Only the focused field accepts typed moves. A single legal match previews on the board. Press **Enter** or **J** to play. If the entry is illegal, incomplete or ambiguous, **J** clears it and keeps the field focused. After you play a move, the field stays focused for the next one, including after automatic replies.
 
-Press **/** from the board to refocus the field without clearing your entry. **Escape** clears the field and releases focus. During promotion, **Escape** only clears the entry and leaves the picker open. The field is disabled during editing and coordinate training. After a game ends, you can still use [puzzle commands](#puzzles) with **Puzzles** open.
+As you type, the first character that rules out every legal move turns red, along with any characters after it. In the starting position, `8` turns red immediately. In `aa`, only the second `a` turns red because the first could still lead to `a3` or `a4`.
 
-Use the notation from the move list or type the starting and ending squares. For example, try `e4`, `e5`, then `nf3`, pressing Enter after each move.
+The field accepts files `a`–`h`, ranks `1`–`8`, piece letters `KQRBN`, `O` or `0` for castling, `-`, `x`, `=`, `+` and `#`. Both uppercase and lowercase work. Other characters are ignored. The field disables text selection, copying, cutting and pasting.
+
+Press **I** or click outside the field to leave it and clear your entry. Press **I** twice to start over. **Escape** clears the field and releases focus. During promotion, **Escape** only clears the entry and leaves the picker open. The field is disabled during editing and coordinate training. The **S** shortcut for the active practice panel works immediately with or without focus, even after checkmate.
+
+Use the notation from the move list or type the starting and ending squares. For example, try `e4`, `e5`, then `nf3`, pressing Enter or J after each move.
 
 | Move | Examples |
 | --- | --- |
@@ -45,9 +57,9 @@ Use the notation from the move list or type the starting and ending squares. For
 
 You can omit `x`, `=` and a final `+` or `#`. Lowercase piece letters work. If both a bishop and a b-file pawn can capture on c3, use `Bxc3` for the bishop and `bxc3` for the pawn, or type both squares.
 
-You can also promote in two steps. Type the move without a piece, such as `e8` or `gxh8`, to preview the arrow. Press **Enter** to open the picker. Then type a letter such as `n` for knight and press **Enter** again.
+You can also promote in two steps. Type the move without a piece, such as `e8` or `gxh8`, to preview the arrow. Press **Enter** or **J** to open the picker. Then type a letter such as `n` for knight and confirm again.
 
-If a move is illegal or ambiguous, the field gets a red border and the entry stays selected so you can type over it. When two knights can reach d2, for example, type `Nbd2` or `Nfd2` to choose by file.
+If **Enter** or the arrow button rejects a move, the field keeps the text and shows a red border. The next accepted character replaces the entry. When two knights can reach d2, for example, type `Nbd2` or `Nfd2` to choose by file.
 
 ## Analysis
 
@@ -55,7 +67,7 @@ Open **Analysis** to review the whole game, including moves ahead of the display
 
 Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board. Hover over the graph to inspect another move without changing the board.
 
-Bronze marks **Book**. These moves occur in strong games and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps. Analysis shows the most recent opening name and variation, including when you reach the position in a different move order.
+Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps. Analysis shows the most recent opening name and variation, including when you reach the position in a different move order.
 
 Analysis skips searches inside book lines. Bronze dots on the center line without a score mark unevaluated positions. At a deviation, the engine evaluates both sides of the move to measure its cost.
 
@@ -63,38 +75,47 @@ Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** a
 
 **Time** ranges from 250 to 3000 ms per position and starts at 750 ms. Changing the time in either direction clears the scores and graph and restarts analysis from the beginning. A spinner marks the move being analyzed. Each score and graph point appears as the engine finishes. Close the panel to pause and reopen it to resume.
 
-## Openings
+## Explore
 
-Open **Openings** to explore the current board. Search by opening name, variation or ECO code. For example, try `Pirc`, `King’s Indian` or `B09`. When several lines share a name and length, the menu shows their last few moves.
-
-| Mode | How to use it |
-| --- | --- |
-| Explore | Hover over a reply to preview it or click to play. The arrows step through history. **Load line** puts the selected variation on the board. |
-| Practice | Choose a color and reproduce one exact line. The opponent plays the other side. |
-| Reactions | Play against varied responses from the selected opening family. More frequent replies are more likely. |
-| Development | Reach a target setup in any supported move order. |
-| Repertoire | Choose **Personal Opening** for the mirrored kingside fianchetto against varied opponents. Other exercises cover specific decisions such as handling an early e5 in the Pirc. |
-| Traps | Practice setting a trap or avoiding it, then review the tactical point. |
-
-Choose **Start** to practice. **Hint** gives a move, **Take back** undoes a deviation and **Retry** starts again. **Change** returns to the choices. Closing Openings pauses replies. A computer move request ends the exercise. **Moves → Previous board** restores the line and orientation from before the session.
+**Explore** follows the current board and can stay open alongside Repertoire. Hover over a reply to preview it or click to play. The arrows step through history. **Load line** jumps to a variation from the King’s Indian Attack, King’s Indian Defense or Pirc Defense. To practice a variation, step back to a position you want to try and choose your color in Repertoire.
 
 The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves match the Analysis book.
 
 The bundled data covers 3,865 lines from [Lichess openings](https://github.com/lichess-org/chess-openings) and 265,100 [Lichess broadcast games](https://database.lichess.org/#broadcasts) with both players rated 2200–2999. The sample includes online and over-the-board games from January 2020 through November 2026. See [data credits and licenses](public/openings/CREDITS.txt) and [rebuild instructions](docs/plan.md#opening-data).
 
+## Repertoire
+
+**Repertoire** opens on the displayed position with **White** selected for the King’s Indian Attack. Choose **Black** to practice the King’s Indian Defense and Pirc. Switching colors keeps the position if the new side has repertoire moves there. Otherwise it starts a new game. Reopening the panel resumes the same color and line. As White, try `Nf3`, `g3`, `d3` or `e4`. The opponent varies its replies. Move orders that reach the same position share the same continuations.
+
+The name below the buttons follows the displayed position. It shows the opening family first, then the variation as it becomes clear. For example, playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
+
+A legal move outside the repertoire returns to its starting square and leaves history unchanged. The first miss highlights a piece to move. The second also highlights its destination. **Hint** reveals the same two steps. Other repertoire moves remain available.
+
+Against the [Pirc 150 Attack](https://www.chess.com/openings/Pirc-Defense-Main-Line-150-Attack), the hints favor `4...c6` and `5...b5`. If you already played `4...Bg7` and White plays `5.Qd2`, try `5...c6` or `5...a6`. Delaying castling keeps the rook on h8 defending h7 and leaves White without a fixed kingside target. White can still play `Bh6` to trade bishops. In the [King’s Indian main line](https://www.chess.com/openings/Kings-Indian-Defense), the usual plan after `5.Nf3` is still `5...O-O` followed by `...e5`.
+
+**Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Moves**, **Analysis** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
+
+**New line** starts another game on the same side. A checkmark beside your color means you’ve finished the line. Keep playing freely or choose **Next line**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Moves → Previous board** restores the line and orientation from before the session.
+
+Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move gives you the same automatic reply at a position you’ve already reached.
+
 ## Coordinates
 
-Turn on **Coordinates** to practice finding squares on the current board. Choose which files and ranks to include. For example, files **c** and **f** with rank **4** give you c4 and f4. Pieces start hidden. Check **Display pieces** to see the current position during practice.
+Turn on **Coordinates** and choose a mode.
 
-The grid button above the board toggles small labels along the edges. Check **Coordinates map** in the panel to show the name of every square in its center. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
+- **Squares** starts selected. Click the exact square shown. Choosing files **c** and **f** with rank **4** gives you c4 and f4.
+- **Files** shows a letter. For **f**, click anywhere in the column from f1 to f8.
+- **Ranks** shows a number. For **4**, click anywhere in the row from a4 to h4.
 
-Click a file or rank to toggle it. Hold and drag across either or both rows to apply the first button’s new state to every button you cross. Dragging back over a button keeps that state. You can clear both rows in one drag. **Start** and **Resume** stay disabled until you select at least one file and one rank.
+Pieces start hidden. Check **Display pieces** to see the current position during practice. The grid button above the board toggles small labels along the edges. **Coordinates map** shows each square’s name, file or rank in its center, depending on the mode. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
 
-Press **Start** and click the square named in the center of the board. The coordinate fades away in under a second. You can still answer after it disappears. With two or more squares selected, consecutive random targets always differ.
+Click a file or rank to toggle it. Hold and drag across either or both rows to apply the first button’s new state to every button you cross. Dragging back over a button keeps that state. **Start** and **Resume** require at least one selection in each visible row. Switching modes keeps your selections and ignores the hidden row.
 
-A hit flashes green and gives you the next target immediately. A miss flashes red and outlines the correct square in gold. The board ignores clicks until the highlights clear and the next target appears.
+Press **S** to start, pause or resume. Starting shows the target in the center of the board. It fades away in under a second. You can still answer after it disappears. With two or more targets selected, consecutive random targets always differ.
 
-**Pause** stops the clock and lets you change files and ranks. **Resume** continues counting time, correct answers and misses. **Reset** clears the results and keeps the settings.
+A hit flashes green and gives you the next target immediately. A miss flashes red and outlines the correct target in gold. In **Files** and **Ranks**, the highlights cover the whole column or row. After a miss, the board ignores clicks until the next target appears.
+
+**Pause** stops the clock and lets you change the mode, files and ranks. **Resume** continues counting time, correct answers and misses. **Reset** clears the results and keeps the settings.
 
 Turning on Coordinates stops computer play and applies a valid editor draft. Puzzle replies wait until you leave practice. Turning Coordinates off pauses the session and returns the board to play.
 
@@ -118,15 +139,7 @@ Open the **Puzzles** panel and choose **Load** for a built-in puzzle or **Filter
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
-With **Puzzles** open, type one letter in the move field and press **Enter**. You can do this even after checkmate.
-
-| Entry | Action |
-| --- | --- |
-| `z` | Go to the previous puzzle |
-| `x` | Retry the current puzzle |
-| `c` | Load the first puzzle or go to the next one |
-
-The commands follow the panel buttons. Close **Filters** to use `c`. Longer entries such as `c4` and `cxd5` still play moves.
+With **Filters** closed, press **S** to load the first puzzle or advance after **Solved** appears. To try again, hold `,` to return to the setup position.
 
 Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 

@@ -1,9 +1,10 @@
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
 
+import type { OpeningHint } from "../openings/training.ts";
 import { boardPointAt, createDrawLoop, drawBoard, orient, squareAt, squareCenter } from "./board-canvas";
 import type { BoardPoint, CoordinateMode, MovingPiece } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
-import type { CoordinateAnswer } from "./coordinate-training";
+import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
 import { boardSize, pieceAt, promotionPiece, squareName } from "../rules/index.ts";
 import type { BoardSquares, Game, Move, Piece, Promotion } from "../rules/index.ts";
 import { Icon, PieceIcon } from "./Icon";
@@ -47,11 +48,13 @@ export function Board(props: {
   coordinates: CoordinateMode;
   disabled: boolean;
   preview: Move | undefined;
+  openingHint: OpeningHint | undefined;
   promotion: PromotionInput;
   onMove: (move: Move) => boolean;
   training: {
+    mode: TrainingMode;
     showPieces: boolean;
-    target: { square: number } | undefined;
+    target: { label: string } | undefined;
     feedback: CoordinateAnswer | undefined;
     answer: (index: number) => void;
   } | undefined;
@@ -221,7 +224,8 @@ export function Board(props: {
     drawBoard(canvas, hidePieces() ? null : squares(), props.config.appearance, {
       flipped: props.flipped,
       coordinates: props.coordinates,
-      feedback: props.training?.feedback,
+      training: props.training,
+      openingHint: props.openingHint,
       preview: pendingPromotion ? undefined : props.preview,
       lastMove: inPlayMode() ? pendingPromotion ?? props.game.lastMove : null,
       checkedKing: inPlayMode() && !pendingPromotion ? props.game.checkedKing : null,
@@ -269,7 +273,8 @@ export function Board(props: {
   });
 
   createEffect(on([
-    selection, () => props.config.appearance, () => props.coordinates, () => props.preview, () => props.training,
+    selection, () => props.openingHint, () => props.config.appearance,
+    () => props.coordinates, () => props.preview, () => props.training,
   ], requestDraw));
   const boardState = () => ({
     game: props.game,
@@ -359,7 +364,7 @@ export function Board(props: {
     cancelDraw();
   });
 
-  function placePiece(from: number, to: number, start = center(from)) {
+  function placePiece(from: number, to: number, start?: BoardPoint) {
     const move = props.game.moves.find((move) => move.from === from && move.to === to);
     if (props.disabled) return;
     if (!move) {
@@ -370,10 +375,15 @@ export function Board(props: {
       props.promotion.request({ from, to });
       return;
     }
-    drop = { from, to, start };
+    drop = { from, to, start: start ?? center(from) };
     if (props.onMove({ from, to })) return;
     drop = null;
     setSelection(null);
+    const piece = pieceAt(squares(), from);
+    if (!piece) throw new Error("Missing piece on rejected move.");
+    animations = animations.filter(animation => animation.to !== from);
+    animations.push({ piece, from: start ?? center(to), to: from, startedAt: performance.now() });
+    requestDraw();
   }
 
   function activateSquare(index: number, active = selection()) {
@@ -573,6 +583,8 @@ export function Board(props: {
                     if (hidePieces()) return squareName(index());
                     let text = squareName(index()) + ", " + describe(piece());
                     if (inPlayMode() && index() === props.game.checkedKing) text += ", in check";
+                    if (index() === props.openingHint?.from) text += ", move from here";
+                    if (index() === props.openingHint?.to) text += ", move here";
                     const destination = hint();
                     if (destination !== undefined) text += destination ? ", legal capture" : ", legal move";
                     return text;
@@ -604,7 +616,7 @@ export function Board(props: {
       </div>
       <Show when={training()}>
         <div class={styles.prompt} role="status">
-          <Show when={props.training?.target} keyed>{target => <span>{squareName(target.square)}</span>}</Show>
+          <Show when={props.training?.target} keyed>{target => <span>{target.label}</span>}</Show>
         </div>
       </Show>
       <Show when={pending()}>{move => {

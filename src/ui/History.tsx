@@ -91,8 +91,10 @@ export function History(props: HistoryProps) {
       <MoveList {...props} />
       <div class={styles.row}>
         <button aria-label="First position" disabled={!props.cursor} onClick={() => props.go(0)}><Icon name="first" /></button>
-        <button aria-label="Previous move" disabled={!props.cursor} onClick={() => props.go(props.cursor - 1)}><Icon name="previous" /></button>
-        <button aria-label="Next move" disabled={props.cursor === last()} onClick={() => props.go(props.cursor + 1)}><Icon name="next" /></button>
+        <button aria-label="Previous move" aria-keyshortcuts="," title="Previous move (,)"
+          disabled={!props.cursor} onClick={() => props.go(props.cursor - 1)}><Icon name="previous" /></button>
+        <button aria-label="Next move" aria-keyshortcuts="." title="Next move (.)"
+          disabled={props.cursor === last()} onClick={() => props.go(props.cursor + 1)}><Icon name="next" /></button>
         <button aria-label="Last position" disabled={props.cursor === last()} onClick={() => props.go(last())}><Icon name="last" /></button>
       </div>
     </>

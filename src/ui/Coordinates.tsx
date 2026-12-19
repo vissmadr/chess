@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js";
 import { files } from "../rules/index.ts";
-import { crossedOptions, nextTarget, stopwatch, trainingSquares } from "./coordinate-training";
-import type { CoordinateAnswer } from "./coordinate-training";
+import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingModes, trainingTargets } from "./coordinate-training";
+import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
 import styles from "./Coordinates.module.css";
 import game from "./GameView.module.css";
 
@@ -12,10 +12,11 @@ export function createCoordinates() {
   const [enabled, setEnabled] = createSignal(false);
   const [showPieces, setShowPieces] = createSignal(false);
   const [largeCoordinates, setLargeCoordinates] = createSignal(false);
+  const [mode, setMode] = createSignal<TrainingMode>("Squares");
   const [selectedFiles, setSelectedFiles] = createSignal(files);
   const [selectedRanks, setSelectedRanks] = createSignal(ranks);
-  const squares = createMemo(() => trainingSquares(selectedFiles(), selectedRanks()));
-  const [target, setTarget] = createSignal<{ square: number }>();
+  const targets = createMemo(() => trainingTargets(mode(), selectedFiles(), selectedRanks()));
+  const [target, setTarget] = createSignal<{ label: string }>();
   const [feedback, setFeedback] = createSignal<CoordinateAnswer>();
   const canAnswer = createMemo(() => target() !== undefined);
   const running = createMemo(() => canAnswer() || feedback() !== undefined);
@@ -28,6 +29,10 @@ export function createCoordinates() {
     setElapsed(performance.now() - startedAt);
   }
 
+  function prompt(previous?: string) {
+    setTarget({ label: nextTarget(targets(), previous) });
+  }
+
   createEffect(() => {
     if (!running()) return;
     const timer = window.setInterval(tick, 100);
@@ -38,15 +43,17 @@ export function createCoordinates() {
     const last = feedback();
     if (!last) return;
     const timer = window.setTimeout(() => {
-      if (last.clicked !== last.target) setTarget({ square: nextTarget(squares(), last.target) });
+      if (last.clicked !== last.target) prompt(last.target);
       setFeedback(undefined);
     }, feedbackDurationMs);
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  function start() {
+  function toggleTimer() {
+    if (running()) return pause();
+    if (!targets().length) return;
     startedAt = performance.now() - elapsed();
-    setTarget({ square: nextTarget(squares()) });
+    prompt();
   }
 
   function pause() {
@@ -68,9 +75,10 @@ export function createCoordinates() {
     setEnabled(false);
   }
 
-  function answer(clicked: number) {
-    const previous = target()?.square;
+  function answer(index: number) {
+    const previous = target()?.label;
     if (previous === undefined) return;
+    const clicked = coordinateLabel(mode(), index);
     setFeedback({ target: previous, clicked });
     if (clicked !== previous) {
       setMissed(count => count + 1);
@@ -78,7 +86,7 @@ export function createCoordinates() {
       return;
     }
     setCorrect(count => count + 1);
-    setTarget({ square: nextTarget(squares(), previous) });
+    prompt(previous);
   }
 
   function Selection() {
@@ -129,7 +137,7 @@ export function createCoordinates() {
     return (
       <div ref={selection} class={styles.selection}
         onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-        <For each={rows}>{row => (
+        <For each={rows.filter(row => mode() === "Squares" || mode() === row.label)}>{row => (
           <div class={styles.options} role="group" aria-label={row.label}>
             <For each={[...row.values]}>{value => {
               const included = () => row.selected().includes(value);
@@ -158,10 +166,17 @@ export function createCoordinates() {
           <div><small>Missed</small><strong class={styles.missed}>{missed()}</strong></div>
         </div>
         <div class={game.row}>
-          <button class={game.primary} disabled={!squares().length} onClick={() => running() ? pause() : start()}>
+          <button class={game.primary} disabled={!targets().length} aria-keyshortcuts="S" onClick={toggleTimer}>
             {running() ? "Pause" : elapsed() ? "Resume" : "Start"}
           </button>
           <button disabled={!running() && !elapsed()} onClick={reset}>Reset</button>
+        </div>
+        <div class={game.choices} role="group" aria-label="Coordinate mode">
+          <For each={trainingModes}>{item => (
+            <button aria-pressed={mode() === item} disabled={running()} onClick={() => setMode(item)}>
+              {item}
+            </button>
+          )}</For>
         </div>
         <Selection />
         <div class={game.checkboxes} role="group" aria-label="Board display">
@@ -180,7 +195,7 @@ export function createCoordinates() {
   }
 
   const board = createMemo(() => enabled() ? {
-    showPieces: showPieces(), target: target(), feedback: feedback(), answer,
+    mode: mode(), showPieces: showPieces(), target: target(), feedback: feedback(), answer,
   } : undefined);
-  return { enabled, open: () => setEnabled(true), close, canAnswer, largeCoordinates, board, Controls };
+  return { enabled, open: () => setEnabled(true), close, toggleTimer, canAnswer, largeCoordinates, board, Controls };
 }

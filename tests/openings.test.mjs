@@ -4,43 +4,30 @@ import { test } from "node:test";
 
 import { readBroadcast } from "../scripts/broadcasts.mjs";
 import { gameCount, isBookMove, openingHistory, openingName, readOpeningBook } from "../src/openings/index.ts";
-import { lessons } from "../src/openings/lessons.ts";
-import { applyMove, createGame, matchingMoves, toFen, uci } from "../src/rules/index.ts";
+import { applyMove, createGame, toFen, uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
 
 const load = name => JSON.parse(readFileSync("public/openings/" + name + ".json", "utf8"));
 const book = readOpeningBook(load("lines"), load("positions"));
 
-test("the picker distinguishes variations sharing an ECO code, name and length", () => {
-  const labels = book.lines.map(line => [line.eco, line.name, line.moves.length, line.ending].join(" "));
+test("Explore loads only distinct personal variations with indexed moves", () => {
+  const families = [...new Set(book.lines.map(line => line.family))];
+  assert.deepEqual(families, ["King's Indian Attack", "King's Indian Defense", "Pirc Defense"]);
+  const labels = book.lines.map(line => line.family + " " + line.name);
   assert.equal(new Set(labels).size, labels.length);
-});
-
-test("the complete catalog and exercises are indexed and every continuation is legal", () => {
-  const games = new Map();
-  function index(game) {
-    games.set(game.key, game);
-    if (!game.previous) return;
-    const entries = book.positions.get(game.previous.key)?.moves;
-    assert.ok(entries?.some(move => move.uci === uci(game.lastMove)), game.key);
-  }
   for (const line of book.lines) {
     const history = openingHistory(line);
-    assert.equal(book.positions.get(history.at(-1).key)?.name, line.eco + " · " + line.name);
-    history.forEach(index);
-  }
-  for (const lesson of lessons) {
-    for (const line of lesson.lines) {
-      let game = createGame();
-      for (const san of line.split(" ")) {
-        game = applyMove(game, matchingMoves(game, san)[0]);
-        index(game);
-      }
+    for (const game of history.slice(1)) {
+      const entries = book.positions.get(game.previous.key)?.moves;
+      assert.ok(entries?.some(move => move.uci === uci(game.lastMove)), game.key);
     }
+    assert.ok(book.positions.has(history.at(-1).key));
   }
-  assert.equal(games.size, book.positions.size);
+});
+
+test("every continuation in the wider statistics is legal and ordered by frequency", () => {
   for (const [key, position] of book.positions) {
-    const game = games.get(key);
+    const game = createGame(key + " 0 1");
     const legal = new Map(game.moves.map(move => [uci(move), move]));
     const total = position.moves.reduce((sum, move) => sum + gameCount(move), 0);
     let previous = total;
@@ -52,6 +39,7 @@ test("the complete catalog and exercises are indexed and every continuation is l
       if (!row.book) continue;
       const next = applyMove(game, legal.get(row.uci));
       assert.ok(!next.result);
+      if (position.practice?.white.includes(row) || position.practice?.black.includes(row)) continue;
       assert.ok(count >= total / 1000 && count >= (book.positions.has(next.key) ? 5 : 20));
     }
   }
@@ -111,6 +99,14 @@ test("malformed lines and statistics fail at load", () => {
   assert.throws(() => readOpeningBook(book.lines, [["key", "", [["e2e4", 1, -1, 0, true]]]]), /move/);
   const entry = ["e2e4", 1, 2, 3, true];
   const read = moves => readOpeningBook(book.lines, [[createGame().key, "", moves]]);
+  const choices = (moves, variations = [0]) => readOpeningBook(book.lines, [
+    [createGame().key, "", [entry], moves, ["e2e4"], variations, [1]],
+  ]);
+  assert.throws(() => choices(["e2e4"], [book.lines.length]), /Unknown repertoire variation/);
+  assert.throws(() => choices(["e2e4"], [0, 0]), /Invalid repertoire variations/);
+  assert.throws(() => choices(["d2d4"]), /Unknown repertoire/);
+  assert.throws(() => choices(["e2e4", "e2e4"]), /Invalid repertoire/);
+  assert.throws(() => choices([]), /Missing repertoire/);
   assert.throws(() => read([entry, entry]), /Duplicate/);
   assert.throws(() => read([["e2e4", 0, 0, 0, true]]), /No games/);
   assert.throws(() => read([["e2e2", 1, 2, 3, true]]), /move/);

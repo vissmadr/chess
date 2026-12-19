@@ -1,10 +1,10 @@
 import { createEffect, createMemo, For, onCleanup, Show } from "solid-js";
-import { gameCount, openingName } from "../openings/index.ts";
+import { gameCount, openingHistory, openingName } from "../openings/index.ts";
 import type { OpeningBook, OpeningMove } from "../openings/index.ts";
 import { createGame, notation, uci } from "../rules/index.ts";
 import type { Game, Move } from "../rules/index.ts";
 import { Icon } from "./Icon";
-import styles from "./Openings.module.css";
+import styles from "./OpeningExplorer.module.css";
 
 const startingKey = createGame().key;
 
@@ -21,11 +21,24 @@ export function OpeningExplorer(props: {
   book: OpeningBook;
   game: Game;
   play: (move: Move) => boolean;
+  canPlay: boolean;
+  canNavigate: boolean;
+  load: (line: readonly Game[]) => void;
   preview: (move: Move | undefined) => void;
   cursor: number;
   last: number;
   go: (index: number) => void;
 }) {
+  const lines = props.book.lines;
+  const families = [...new Set(lines.map(line => line.family))];
+
+  function select(menu: HTMLSelectElement) {
+    const line = lines[Number(menu.value)];
+    if (!line) throw new Error("Missing opening line.");
+    menu.selectedIndex = 0;
+    props.load(openingHistory(line));
+  }
+
   const entries = createMemo(() => {
     const current = props.game;
     if (current.result) return [];
@@ -46,7 +59,7 @@ export function OpeningExplorer(props: {
   });
 
   return (
-    <div class={styles.explorer}>
+    <div class={styles.explorer} inert={!props.canNavigate}>
       <div class={styles.heading}>
         <strong>{heading() ?? "Continuations"}</strong>
         <button aria-label="Previous opening move" disabled={!props.cursor} onClick={() => props.go(props.cursor - 1)}>
@@ -68,7 +81,7 @@ export function OpeningExplorer(props: {
               <button class={styles.columns} title={label} aria-label={label}
                 onMouseEnter={() => props.preview(move)} onMouseLeave={() => props.preview(undefined)}
                 onFocus={() => props.preview(move)} onBlur={() => props.preview(undefined)}
-                onClick={() => props.play(move)}>
+                disabled={!props.canPlay} onClick={() => props.play(move)}>
                 <span data-book={row.book}>{san}</span>
                 <span>{count ? count.toLocaleString() : "—"}</span>
                 <Show when={count} fallback={<span>—</span>}>
@@ -84,6 +97,16 @@ export function OpeningExplorer(props: {
           }}</For>
         </div>
       </Show>
+      <select class={styles.picker} aria-label="Load opening line" onChange={event => select(event.currentTarget)}>
+        <option disabled selected>Load line</option>
+        <For each={families}>{family => (
+          <optgroup label={family}>
+            <For each={lines.filter(line => line.family === family)}>{line => (
+              <option value={lines.indexOf(line)}>{line.name}</option>
+            )}</For>
+          </optgroup>
+        )}</For>
+      </select>
     </div>
   );
 }

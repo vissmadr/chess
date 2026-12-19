@@ -206,6 +206,16 @@
   padding-bottom: .5rem;
 }
 
+.toggle[aria-keyshortcuts] .shortcut {
+  color: var(--gold);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
 .choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

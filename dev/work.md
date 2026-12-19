@@ -1,3 +1,18 @@
+# `2026-12-18`
+
+[ ] Endgames.
+
+[k] Better controls.
+
+[k] Frontend improvements.
+
+[k] Explore.
+[k] Openings.
+[k] Repertoire.
+
+[x] Evaluation.
+[x] Analysis.
+
 # `2026-12-17`
 
 [ ] Design overhaul:

@@ -1,118 +1,274 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { lessons } from "../src/openings/lessons.ts";
-import { trainingStep } from "../src/openings/training.ts";
-import { applyMove, createGame, notation, uci } from "../src/rules/index.ts";
+import { isBookMove, readOpeningBook } from "../src/openings/index.ts";
+import { acceptsMove, createTrainingLine, repertoireName, trainingHint, trainingStep } from "../src/openings/training.ts";
+import { createGame, uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
 
-const emptyBook = { lines: [], positions: new Map() };
+const load = name => JSON.parse(readFileSync("public/openings/" + name + ".json", "utf8"));
+const book = readOpeningBook(load("lines"), load("positions"));
+const start = createGame();
 
-test("practice follows the exact selected line and recovers after undo", () => {
-  const line = { name: "Pirc Defense", eco: "B07", moves: ["e2e4", "d7d6"] };
-  const drill = { mode: "Practice", line, side: "black" };
-  const step = game => trainingStep(emptyBook, drill, game);
-  const start = createGame();
-  assert.equal(step(start).status, "reply");
-  assert.equal(uci(step(start).moves[0]), "e2e4");
-  const white = play(start, "e2e4");
-  const miss = play(white, "c7c5");
-  assert.equal(step(miss).status, "miss");
-  assert.equal(step(miss.previous).status, "play");
-  assert.equal(uci(step(miss.previous).moves[0]), "d7d6");
-  assert.equal(step(play(white, "d7d6")).status, "complete");
+function choices(game, side) {
+  const step = trainingStep(book, side, game);
+  assert.equal(step.status, "play");
+  return step.moves.map(uci);
+}
+
+test("White can begin with Nf3 and transpose from the flank or center", () => {
+  const first = choices(start, "white");
+  assert.equal(first[0], "g1f3");
+  assert.ok(first.includes("e2e4"));
+  assert.ok(first.includes("g2g3"));
+  assert.ok(!first.includes("d2d4"));
+  const lines = [
+    ["g1f3", "d7d5", "g2g3", "g8f6"],
+    ["g2g3", "g8f6", "g1f3", "d7d5"],
+    ["g1f3", "g8f6", "g2g3", "d7d5"],
+  ];
+  const expected = play(start, ...lines[0]);
+  for (const line of lines) {
+    let game = start;
+    for (const move of line) {
+      if (game.position.turn === "white") assert.ok(choices(game, "white").includes(move));
+      game = play(game, move);
+      assert.ok(isBookMove(book, game), move);
+    }
+    assert.equal(game.key, expected.key);
+    assert.deepEqual(choices(game, "white"), choices(expected, "white"));
+    assert.ok(choices(game, "white").includes("f1g2"));
+  }
 });
 
-test("reactions sample within the family, prioritize the selected line and continue with approved moves", () => {
-  const line = { name: "King's Indian Attack", eco: "A07", moves: ["g1f3", "d7d5", "g2g3"] };
-  const other = { ...line, name: line.name + ": Symmetrical Defense", moves: ["g1f3", "g8f6", "g2g3"] };
-  const variation = { ...line, name: line.name + ": French Variation", moves: ["e2e4", "e7e6", "d2d3"] };
-  const start = createGame();
-  const white = play(start, "g1f3");
-  const black = play(white, "g8f6");
-  const end = play(black, "g2g3");
-  const move = (uci, draws, book = true) => ({ uci, white: 0, draws, black: 0, book });
-  const book = {
-    lines: [other, variation, line],
-    positions: new Map([
-      [start.key, { moves: [move("e2e4", 100), move("g1f3", 15), move("d2d4", 50)] }],
-      [white.key, { moves: [move("d7d5", 75), move("g8f6", 25), move("c7c5", 200)] }],
-      [black.key, { moves: [move("g2g3", 50)] }],
-      [end.key, { moves: [move("g7g6", 5), move("a7a5", 1, false)] }],
-    ]),
+test("the French setup can start with either Nf3 or e4", () => {
+  const knight = play(start, "g1f3", "e7e6");
+  const pawn = play(start, "e2e4", "e7e6");
+  assert.ok(choices(knight, "white").includes("e2e4"));
+  assert.ok(choices(pawn, "white").includes("g1f3"));
+  const a = play(knight, "e2e4", "d7d5");
+  const b = play(pawn, "g1f3", "d7d5");
+  assert.equal(a.key, b.key);
+  assert.deepEqual(choices(a, "white"), choices(b, "white"));
+  assert.ok(choices(a, "white").includes("d2d3"));
+});
+
+test("the first hint shows only the piece, subsequent hints include the destination", () => {
+  for (const [game, side, expected] of [[start, "white", "g1f3"], [play(start, "e2e4"), "black", "d7d6"]]) {
+    const step = trainingStep(book, side, game);
+    const move = game.moves.find(move => uci(move) === expected);
+    assert.equal(trainingHint(step, 0), undefined);
+    assert.deepEqual(trainingHint(step, 1), { from: move.from, to: undefined });
+    assert.deepEqual(trainingHint(step, 2), { from: move.from, to: move.to });
+    assert.deepEqual(trainingHint(step, 3), trainingHint(step, 2));
+    const reply = trainingStep(book, side, play(game, expected));
+    assert.equal(trainingHint(reply, 2), undefined);
+  }
+});
+
+test("Black can develop the bishop before the knight and rejoin the same defenses", () => {
+  for (const [first, second, third, fourth] of [
+    ["d2d4", "c2c4", "b1c3", "e2e4"],
+    ["e2e4", "d2d4", "b1c3", "g1f3"],
+  ]) {
+    const line = [first, "g7g6", second, "f8g7", third, "d7d6", fourth, "g8f6"];
+    let game = start;
+    for (const move of line) {
+      if (game.position.turn === "black") assert.ok(choices(game, "black").includes(move));
+      game = play(game, move);
+      assert.ok(isBookMove(book, game), move);
+    }
+    const next = trainingStep(book, "black", game);
+    assert.equal(next.status, "reply");
+  }
+});
+
+test("random replies stay in the repertoire and player moves depend on the position", () => {
+  const reply = (side, game, random) => {
+    const step = trainingStep(book, side, game, true, () => random);
+    assert.equal(step.status, "reply");
+    return uci(step.move);
   };
-  const drill = { mode: "Reactions", line, side: "white" };
-  const step = (game, draw = 0) => trainingStep(book, drill, game, () => draw);
-  assert.deepEqual(step(start).moves.map(uci), ["g1f3", "e2e4"]);
-  assert.equal(uci(step(white, .74).moves[0]), "d7d5");
-  assert.equal(uci(step(white, .76).moves[0]), "g8f6");
-  assert.equal(step(play(white, "c7c5")).status, "miss");
-  assert.equal(step(black).status, "play");
-  assert.equal(uci(step(end, .99).moves[0]), "g7g6");
-  assert.equal(step(play(end, "g7g6")).status, "complete");
+  const knight = play(start, "g1f3");
+  assert.notEqual(reply("white", knight, 0), reply("white", knight, .999));
+  assert.notEqual(reply("black", start, 0), reply("black", start, .999));
+  assert.equal(choices(play(start, "e2e4"), "black")[0], "d7d6");
+  assert.equal(choices(play(start, "d2d4"), "black")[0], "g8f6");
+  const pirc = play(start, "e2e4", "d7d6", "d2d4", "g8f6");
+  assert.deepEqual(choices(play(pirc, "e4e5"), "black"), ["d6e5"]);
+  assert.deepEqual(choices(play(pirc, "b1c3"), "black"), ["g7g6"]);
+  const keres = play(knight, "d7d5", "g2g3", "c8g4", "f1g2", "g4f3");
+  assert.deepEqual(choices(keres, "white"), ["g2f3"]);
 });
 
-test("reactions stop on the fifth repetition even with more book replies", () => {
-  const start = createGame();
-  const moves = ["g1f3", "g8f6", "f3g1", "f6g8"];
-  const line = { name: "Knight moves", eco: "A04", moves };
-  const book = { lines: [line], positions: new Map() };
-  const drill = { mode: "Reactions", line, side: "white" };
-  let game = start;
-  for (const text of moves) {
-    book.positions.set(game.key, { moves: [{ uci: text, white: 0, draws: 5, black: 0, book: true }] });
-    game = play(game, text);
+test("the Pirc 150 Attack hints at queenside play before castling in either move order", () => {
+  const attack = play(start, "e2e4", "d7d6", "d2d4", "g8f6", "b1c3", "g7g6", "c1e3");
+  assert.equal(choices(attack, "black")[0], "c7c6");
+  const early = play(attack, "c7c6", "d1d2");
+  assert.equal(choices(early, "black")[0], "b7b5");
+  const battery = play(attack, "f8g7", "d1d2");
+  const step = trainingStep(book, "black", battery);
+  const c6 = play(battery, "c7c6").lastMove;
+  assert.deepEqual(trainingHint(step, 1), { from: c6.from, to: undefined });
+  assert.deepEqual(trainingHint(step, 2), { from: c6.from, to: c6.to });
+  assert.ok(acceptsMove(step, play(battery, "a7a6").lastMove));
+  assert.ok(acceptsMove(step, play(battery, "e8g8").lastMove));
+
+  const longCastle = play(battery, "c7c6", "e1c1");
+  assert.equal(longCastle.key, play(early, "f8g7", "e1c1").key);
+  assert.equal(choices(longCastle, "black")[0], "b7b5");
+  const bothCastled = play(battery, "e8g8", "e1c1");
+  assert.equal(bothCastled.key, "rnbq1rk1/ppp1ppbp/3p1np1/8/3PP3/2N1B3/PPPQ1PPP/2KR1BNR b - -");
+  assert.equal(choices(bothCastled, "black")[0], "c7c6");
+});
+
+test("the response to Bh6 depends on the queenside pawns and the defense of e4", () => {
+  const attack = play(start, "e2e4", "g7g6", "d2d4", "f8g7", "b1c3", "d7d6", "c1e3", "g8f6", "d1d2");
+  assert.equal(choices(attack, "black")[0], "c7c6");
+  const bishop = play(attack, "c7c6", "e3h6");
+  assert.equal(choices(bishop, "black")[0], "g7h6");
+  const queen = play(bishop, "g7h6", "d2h6");
+  assert.equal(choices(queen, "black")[0], "d8a5");
+  const protectedCenter = play(attack, "c7c6", "f2f3", "b7b5", "e3h6");
+  assert.equal(choices(protectedCenter, "black")[0], "g7h6");
+  const exposedCenter = play(start, "e2e4", "d7d6", "d2d4", "g8f6", "b1c3", "g7g6",
+    "c1e3", "c7c6", "d1d2", "b7b5", "e3h6");
+  assert.equal(choices(exposedCenter, "black")[0], "b5b4");
+  assert.equal(choices(play(exposedCenter, "b5b4", "c3d1"), "black")[0], "f6e4");
+});
+
+test("castling stays available in the Austrian Attack and the King's Indian", () => {
+  const austrian = play(start, "e2e4", "d7d6", "d2d4", "g8f6", "b1c3", "g7g6", "f2f4", "f8g7", "g1f3");
+  assert.deepEqual(choices(austrian, "black"), ["e8g8", "c7c5"]);
+  const indian = play(start, "d2d4", "g8f6", "c2c4", "g7g6", "b1c3", "f8g7", "e2e4", "d7d6");
+  assert.equal(choices(play(indian, "g1f3"), "black")[0], "e8g8");
+  const samisch = play(indian, "f2f3");
+  assert.ok(choices(samisch, "black").includes("c7c6"));
+  const delayed = play(samisch, "c7c6", "c1e3", "a7a6", "d1d2");
+  assert.equal(choices(delayed, "black")[0], "b7b5");
+  const panno = play(samisch, "e8g8", "c1e3", "b8c6", "g1e2", "a7a6", "d1d2");
+  assert.equal(choices(panno, "black")[0], "a8b8");
+  assert.equal(repertoireName(book, "black", panno), "King's Indian Defense · Sämisch · Panno");
+});
+
+test("restarting a repertoire line repeats its replies while review and new lines sample independently", () => {
+  const knight = play(start, "g1f3");
+  let draw = 0;
+  const first = createTrainingLine("white", () => draw);
+  const original = first.step(book, knight, true);
+  draw = .999;
+  const review = first.step(book, knight, false);
+  const retry = first.step(book, play(start, "g1f3"), true);
+  const next = createTrainingLine("white", () => draw).step(book, knight, true);
+  assert.equal(review.status, "review");
+  assert.equal(uci(retry.move), uci(original.move));
+  assert.notEqual(uci(next.move), uci(original.move));
+  assert.equal(uci(review.move), uci(next.move));
+});
+
+test("reviewing an opponent turn allows a different reply without forcing the recorded one", () => {
+  for (const [side, game, alternative] of [
+    ["white", play(start, "g1f3"), "c7c5"],
+    ["black", start, "e2e4"],
+  ]) {
+    const live = trainingStep(book, side, game, true, () => 0);
+    const review = trainingStep(book, side, game, false, () => 0);
+    assert.equal(live.status, "reply");
+    assert.equal(review.status, "review");
+    assert.equal(uci(review.move), uci(live.move));
+    assert.notEqual(uci(review.move), alternative);
+    assert.equal(acceptsMove(live, live.move), false);
+    assert.equal(acceptsMove(review, review.move), true);
+    const next = play(game, alternative);
+    assert.equal(acceptsMove(review, next.lastMove), true);
+    assert.equal(acceptsMove(review, play(game, side === "white" ? "a7a6" : "a2a3").lastMove), false);
+    assert.equal(trainingHint(review, 1).from, review.moves[0].from);
+    assert.equal(trainingHint(review, 2).to, review.moves[0].to);
+    const resumed = trainingStep(book, side, next);
+    assert.equal(resumed.status, "play");
+    assert.deepEqual(trainingStep(book, side, next, false), resumed);
+    assert.equal(trainingStep(book, side, play(next, uci(resumed.moves[0]))).status, "reply");
   }
-  game = play(game, ...moves, ...moves, ...moves);
-  assert.equal(game.result, "Fivefold repetition");
-  assert.equal(trainingStep(book, drill, game).status, "complete");
 });
 
-test("every legal order reaches the same development target", () => {
-  for (const lesson of lessons.filter(l => l.mode === "Development")) {
-    const drill = { mode: lesson.mode, lesson, side: lesson.side };
-    const step = game => trainingStep(emptyBook, drill, game);
-    const targets = new Set();
-    function visit(game) {
-      const { status, moves } = step(game);
-      if (status === "complete") {
-        targets.add(game.key);
-        return 1;
+test("completion allows free play, and going back restores practice on the same line", () => {
+  const end = play(start, ...book.lines[0].moves);
+  const completed = trainingStep(book, "white", end);
+  assert.equal(completed.status, "complete");
+  const beyond = play(end, "a7a6");
+  assert.ok(acceptsMove(completed, beyond.lastMove));
+  assert.equal(trainingStep(book, "white", beyond), undefined);
+  assert.equal(trainingStep(book, "white", play(start, "a2a3")), undefined);
+  assert.equal(trainingStep(book, "white", end, false).status, "complete");
+  const earlier = trainingStep(book, "white", end.previous, false);
+  assert.equal(earlier.status, "play");
+  assert.equal(acceptsMove(earlier, end.lastMove), true);
+  assert.equal(acceptsMove(earlier, play(end.previous, "a2a3").lastMove), false);
+});
+
+test("every branch is reachable, legal and ends on the player's move", () => {
+  for (const side of ["white", "black"]) {
+    const visited = new Set();
+    function visit(game, ply) {
+      assert.ok(ply <= 20, game.key);
+      if (visited.has(game.key)) return;
+      visited.add(game.key);
+      const step = trainingStep(book, side, game);
+      const rows = book.positions.get(game.key)?.practice?.[side] ?? [];
+      if (step.status === "complete") {
+        assert.equal(rows.length, 0);
+        assert.notEqual(game.position.turn, side);
+        assert.ok(ply >= 10);
+        return;
       }
-      assert.ok(moves.length);
-      return moves.reduce((count, move) => count + visit(applyMove(game, move)), 0);
+      if (game.position.turn === side) {
+        assert.deepEqual(choices(game, side), rows.map(row => row.uci));
+      } else {
+        assert.equal(step.status, "reply");
+        assert.ok(rows.some(row => row.uci === uci(step.move)));
+      }
+      for (const row of rows) {
+        const next = play(game, row.uci);
+        if (game.position.turn === side) assert.ok(isBookMove(book, next), game.key + " " + row.uci);
+        assert.ok(book.positions.has(next.key));
+        visit(next, ply + 1);
+      }
     }
-    assert.ok(visit(createGame()) > 1, lesson.name);
-    assert.equal(targets.size, 1, lesson.name);
-    assert.equal(step(play(createGame(), "a2a3")).status, "miss");
+    visit(start, 0);
+    for (const [key, position] of book.positions) {
+      if (position.practice?.[side].length) assert.ok(visited.has(key), key);
+    }
   }
 });
 
-test("every curated line has legal replies, a player move and a completion note", () => {
-  for (const lesson of lessons) {
-    const drill = { mode: lesson.mode, lesson, side: lesson.side };
-    for (const line of lesson.lines) {
-      let game = createGame();
-      let played = false;
-      for (const expected of line.split(" ")) {
-        const turn = game.position.turn === drill.side ? "play" : "reply";
-        const moves = new Set();
-        for (let i = 0; i < lesson.lines.length; i++) {
-          const step = trainingStep(emptyBook, drill, game, () => i / lesson.lines.length);
-          assert.equal(step.status, turn, line);
-          for (const move of step.moves) moves.add(move);
-        }
-        const move = Array.from(moves).find(m => notation(game, m) === expected);
-        assert.ok(move, expected + " in " + line);
-        if (turn === "play") played = true;
-        game = applyMove(game, move);
-        assert.ok(game, line);
-      }
-      assert.ok(played);
-      const end = trainingStep(emptyBook, drill, game);
-      assert.equal(end.status, "complete", line);
-      assert.equal(end.note, lesson.takeaway);
-      if (lesson.name.endsWith("’s mate") && lesson.side === "white") assert.equal(game.result, "Checkmate");
+test("the variation follows the displayed position and practice side", () => {
+  const name = (side, game) => repertoireName(book, side, game);
+  assert.equal(name("white", start), "King's Indian Attack");
+  assert.equal(name("black", start), undefined);
+  assert.equal(name("white", play(start, "a2a3")), undefined);
+  const pirc = play(start, "e2e4", "d7d6", "d2d4", "g8f6", "b1c3", "g7g6");
+  assert.equal(name("black", pirc), "Pirc Defense");
+  assert.equal(name("black", play(pirc, "g1f3")), "Pirc Defense · Classical");
+  assert.equal(name("black", play(pirc, "f2f4")), "Pirc Defense · Austrian");
+  assert.equal(name("black", play(pirc, "c1e3")), "Pirc Defense · 150 Attack");
+  const alternate = play(start, "e2e4", "g7g6", "d2d4", "f8g7", "b1c3", "d7d6", "f2f4");
+  assert.equal(name("black", alternate), "Pirc Defense · Austrian");
+  const shared = play(start, "g1f3", "g8f6", "g2g3", "g7g6", "f1g2", "f8g7", "e1g1", "e8g8", "d2d3", "d7d6");
+  assert.equal(name("white", shared), "King's Indian Attack · Symmetrical");
+  assert.equal(name("black", shared), "King's Indian Defense · Réti");
+});
+
+test("all menu lines can be played from the initial position", () => {
+  for (const line of book.lines) {
+    const side = line.family === "King's Indian Attack" ? "white" : "black";
+    let game = start;
+    for (const move of line.moves) {
+      const rows = book.positions.get(game.key)?.practice?.[side];
+      assert.ok(rows?.some(row => row.uci === move), line.name + " " + move);
+      game = play(game, move);
     }
+    assert.equal(trainingStep(book, side, game).status, "complete", line.name);
+    assert.equal(repertoireName(book, side, game), line.family + " · " + line.name);
   }
 });

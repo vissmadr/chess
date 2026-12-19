@@ -1,7 +1,9 @@
+import type { OpeningHint } from "../openings/training.ts";
 import { boardSize, colorOf, pieceAt, squareName } from "../rules/index.ts";
 import type { BoardSquares, Move, Piece } from "../rules/index.ts";
 import type { BoardConfig } from "./board-config";
-import type { CoordinateAnswer } from "./coordinate-training";
+import { coordinateLabel } from "./coordinate-training";
+import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
 import { drawFragments, drawPiece } from "./piece-art";
 
 const squareSize = 100;
@@ -24,8 +26,9 @@ type BoardDrawing = {
   selected: number | null;
   flipped: boolean;
   coordinates: CoordinateMode;
-  feedback: CoordinateAnswer | undefined;
+  training: { mode: TrainingMode; feedback: CoordinateAnswer | undefined } | undefined;
   preview: Move | undefined;
+  openingHint: OpeningHint | undefined;
   lastMove: { from: number; to: number } | null;
   checkedKing: number | null;
   moveHints: ReadonlyMap<number, boolean> | null;
@@ -112,6 +115,15 @@ function drawPreview(context: CanvasRenderingContext2D, step: number, move: Move
   context.restore();
 }
 
+function outlineTarget(context: CanvasRenderingContext2D, mode: TrainingMode, row: number, column: number) {
+  const width = 8;
+  context.fillStyle = "#ffcc75";
+  if (mode !== "Files" || row === 0) context.fillRect(0, 0, squareSize, width);
+  if (mode !== "Files" || row === boardSize - 1) context.fillRect(0, squareSize - width, squareSize, width);
+  if (mode !== "Ranks" || column === 0) context.fillRect(0, 0, width, squareSize);
+  if (mode !== "Ranks" || column === boardSize - 1) context.fillRect(squareSize - width, 0, width, squareSize);
+}
+
 function drawPromotion(context: CanvasRenderingContext2D, progress: number) {
   const remaining = 1 - progress;
   const expansion = 1 - remaining ** 3;
@@ -168,6 +180,8 @@ export function drawBoard(
   const captureRingRadius = squareMiddle - captureRingWidth / 2;
   const dropOutlineWidth = squareSize * appearance.dropOutlineWidthPercent / 100;
   const centered = drawing.coordinates === "all";
+  const mode = drawing.training?.mode ?? "Squares";
+  const answer = drawing.training?.feedback;
   context.font = centered ? "bold 40px system-ui" : "bold 14px system-ui";
   context.textAlign = centered ? "center" : "left";
   context.textBaseline = centered ? "middle" : "alphabetic";
@@ -192,14 +206,19 @@ export function drawBoard(
         context.fillStyle = appearance.sourceHighlightColor;
         context.fillRect(0, 0, squareSize, squareSize);
       }
-      const answer = drawing.feedback;
-      if (index === answer?.clicked) {
-        context.fillStyle = index === answer.target ? "#28c566cf" : "#f53e42cf";
+      if (index === drawing.openingHint?.from || index === drawing.openingHint?.to) {
+        context.fillStyle = "#ffcc7555";
         context.fillRect(0, 0, squareSize, squareSize);
-      } else if (index === answer?.target) {
-        context.strokeStyle = "#ffcc75";
-        context.lineWidth = 8;
-        context.strokeRect(4, 4, squareSize - 8, squareSize - 8);
+        outlineTarget(context, "Squares", row, column);
+      }
+      if (answer) {
+        const label = coordinateLabel(mode, index);
+        if (label === answer.clicked) {
+          context.fillStyle = label === answer.target ? "#28c566cf" : "#f53e42cf";
+          context.fillRect(0, 0, squareSize, squareSize);
+        } else if (label === answer.target) {
+          outlineTarget(context, mode, row, column);
+        }
       }
 
       if (drawing.hintOpacity > 0 && drawing.moveHints?.has(index)) {
@@ -235,7 +254,7 @@ export function drawBoard(
       }
       if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece);
       if (centered) {
-        const label = squareName(index);
+        const label = coordinateLabel(mode, index);
         if (piece) {
           context.strokeStyle = lightBackground ? appearance.darkSquareLabelColor : appearance.lightSquareLabelColor;
           context.lineWidth = 6;
