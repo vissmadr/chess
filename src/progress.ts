@@ -49,7 +49,16 @@ export type Period = typeof periods[number];
 export type Activity = { day: number; puzzles: number; solved: number; drills: number; repertoire: number; coordinates: number };
 
 export const maxChartBars = { Today: 7, "7 days": 7, "All time": 10, Calendar: 0 };
-export type TrainingBar = { from: number; to: number; attempts: number; solved: number; drills: number; repertoire: number };
+export type TrainingBar = {
+  from: number;
+  to: number;
+  attempts: number;
+  solved: number;
+  drills: number;
+  repertoire: number;
+  correct: number;
+  missed: number;
+};
 
 export type PuzzleScore = { attempts: number; solved: number; averageMs: number };
 

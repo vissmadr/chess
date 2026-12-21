@@ -22,7 +22,7 @@
 
 .strip > canvas {
   flex-shrink: 0;
-  width: 2rem;
+  width: var(--player-icon-size);
   background: #61696e;
   border-radius: .45rem;
 }

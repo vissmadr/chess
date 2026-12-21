@@ -53,7 +53,7 @@ function isScore(value: unknown): value is PuzzleScore {
 function isStats(value: unknown, period: Period): value is Stats {
   return !!value && typeof value === "object"
     && "chart" in value && Array.isArray(value.chart) && value.chart.length <= maxChartBars[period]
-    && value.chart.every(row => counts(row, ["from", "to", "attempts", "solved", "drills", "repertoire"])
+    && value.chart.every(row => counts(row, ["from", "to", "attempts", "solved", "drills", "repertoire", "correct", "missed"])
       && row.from < row.to && Number.isFinite(new Date(row.to * 1000).getTime()) && row.solved <= row.attempts)
     && "activity" in value && Array.isArray(value.activity)
     && value.activity.every(row => counts(row, ["day", "puzzles", "solved", "drills", "repertoire", "coordinates"])

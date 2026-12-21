@@ -1,0 +1,42 @@
+.popup {
+  font-size: .75rem;
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 1rem);
+  transform: translateY(-50%);
+  pointer-events: none;
+  display: grid;
+  gap: .15rem;
+  width: max-content;
+  max-width: 7.5rem;
+  padding: .4rem .5rem;
+  border: 1px solid #485156;
+  border-radius: .5rem;
+  background: #15191b;
+  box-shadow: 0 .25rem .75rem #0005;
+  text-align: left;
+  color: #f3f2ea;
+}
+
+.popup[data-left="true"] {
+  left: auto;
+  right: calc(50% + 1rem);
+}
+
+.popup strong:first-child {
+  color: var(--gold);
+}
+
+.popup span::before {
+  content: "";
+  display: inline-block;
+  margin-right: .25rem;
+  width: .5rem;
+  height: .5rem;
+  border-radius: .1rem;
+  background: var(--marker, var(--gold));
+}
+
+.popup span + span::before {
+  background: var(--misses);
+}

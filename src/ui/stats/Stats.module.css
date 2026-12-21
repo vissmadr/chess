@@ -44,15 +44,15 @@
 
 .summary {
   display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-content: space-between;
   gap: .15rem;
   font-variant-numeric: tabular-nums;
   font-size: .9rem;
 }
 
-/* Keep the calendar in place while the selected day's results load. */
-.summary[aria-busy="true"] {
-  visibility: hidden;
+.summary > * {
+  grid-column: 1 / -1;
 }
 
 .summary > strong, .summary > div {
@@ -80,11 +80,6 @@
   border-collapse: collapse;
 }
 
-.summary .scores {
-  table-layout: fixed;
-  width: 100%;
-}
-
 .scores th {
   font-weight: 500;
   padding-block: .15rem;
@@ -109,7 +104,7 @@
   }
 }
 
-@media (width > 52rem) and (height < 56rem) {
+@media (width > 52rem) and (height < 56rem), (62rem <= width < 96rem) {
   .summary {
     font-size: .85rem;
     line-height: 1.35;
@@ -125,10 +120,6 @@
   .summary > strong:not(:first-child) {
     margin-top: .1rem;
     padding-top: .3rem;
-  }
-
-  .summary .scores th {
-    padding-block: .1rem;
   }
 }
 

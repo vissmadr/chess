@@ -221,16 +221,16 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 - **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
 - **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
-- **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
+- **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. The graph stacks green correct answers above red misses across both sides.
 
-**Today**, **7 days** and **All time** share one layout with separate graphs for puzzles, drills and repertoire lines. All three use the same time intervals, each with its own vertical scale.
+**Today**, **7 days** and **All time** share one layout with separate graphs for puzzles, drills, repertoire lines and coordinates. All four use the same time intervals, each with its own vertical scale and four evenly spaced gridlines including zero.
 
 - **Today** and **7 days** share the same seven daily bars, ending today. The totals beside the headings cover the selected period.
-- **All time** starts with the first puzzle attempt, completed drill or completed repertoire line and groups longer histories into at most ten bars.
+- **All time** starts with the first puzzle attempt, completed drill, completed repertoire line or recorded coordinate run and groups longer histories into at most ten bars.
 
-Puzzle bars stack green solves above red misses. Gold bars count completed drills or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
+Puzzle bars stack green solves above red misses. Gold bars count completed drills or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles and coordinates. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
 
-In **Calendar**, browse months and select a day to see its results. **Volume** shades days up to 150 puzzle attempts and marks completed drills, repertoire lines or full-board coordinate practice with a dot. **Accuracy** shows daily percentages, leaving days without puzzle attempts blank. The monthly percentage uses all attempts in that month. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
+In **Calendar**, browse months to see daily puzzle attempts. The color scale runs from 0 to 150 or more puzzles. Hover or focus a date to see its puzzle count. Click or tap to pin it. Select the same date again, click outside or press Escape to dismiss it. At local midnight the daily goal and today's results refresh automatically. A past month stays in view.
 
 If a save fails, keep the tab open and choose **Retry save** when Vite is available. The tab holds pending results until saved. If you dismiss the message, the recovery button in the Stats header still offers the same action. File selection errors disappear after six seconds and leave the current profile in place.
 

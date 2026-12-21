@@ -10,11 +10,11 @@ import { TrainingChart } from "./TrainingChart";
 import { ErrorNotice } from "../ErrorNotice";
 import styles from "./Stats.module.css";
 
-function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
+function Summary(props: { stats: Stats; period: Period }) {
   const puzzles = () => props.stats.puzzles;
   const coordinateTotal = () => props.stats.coordinates.reduce((total, row) => total + row.correct + row.missed, 0);
   return (
-    <div class={styles.summary} aria-busy={props.pending}>
+    <div class={styles.summary}>
       <strong>Puzzles <span>{puzzles().attempts}</span></strong>
       <div>New <span>{puzzles().attempts - puzzles().repeats}</span></div>
       <div>Repeated <span>{puzzles().repeats}</span></div>
@@ -34,20 +34,9 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
         <TrainingChart bars={props.stats.chart} period={props.period} kind="repertoire" />
       </Show>
       <strong>Coordinates <span>{coordinateTotal()}</span></strong>
-      <table class={styles.scores}>
-        <thead><tr><th>Side</th><th>Correct</th><th>Missed</th><th>Best/min</th></tr></thead>
-        <tbody>
-          <For each={["White", "Black"]}>{side => {
-            const row = () => props.stats.coordinates.find(item => item.side === side.toLowerCase());
-            return (
-              <tr>
-                <th>{side}</th><td>{row()?.correct ?? 0}</td><td>{row()?.missed ?? 0}</td>
-                <td>{row()?.best ? row()?.best.toFixed(1) : "—"}</td>
-              </tr>
-            );
-          }}</For>
-        </tbody>
-      </table>
+      <Show when={props.stats.chart.length}>
+        <TrainingChart bars={props.stats.chart} period={props.period} kind="coordinates" />
+      </Show>
     </div>
   );
 }
@@ -58,7 +47,7 @@ function emptyStats(today: Date): Stats {
   const chart = Array.from({ length: days }, () => {
     const from = date.getTime() / 1000;
     const to = date.setDate(date.getDate() + 1) / 1000;
-    return { from, to, attempts: 0, solved: 0, drills: 0, repertoire: 0 };
+    return { from, to, attempts: 0, solved: 0, drills: 0, repertoire: 0, correct: 0, missed: 0 };
   });
   return {
     puzzles: { attempts: 0, solved: 0, repeats: 0, averageMs: 0 },
@@ -74,13 +63,8 @@ export function StatsPanel(props: { progress: Progress }) {
   const date = () => selected() ?? today();
   const [stats, setStats] = createSignal<{ period: Period; date: Date; data: Stats }>();
   const [failed, setFailed] = createSignal(false);
-  const displayedDate = () => failed() || stale() ? stats()?.date ?? date() : date();
   const displayedPeriod = () => stats()?.period ?? period();
-  const activity = () => {
-    const last = stats();
-    if (last && sameMonth(last.date, displayedDate())) return last.data.activity;
-  };
-  const select = (next: Date) => setSelected(next.toDateString() === today().toDateString() ? undefined : next);
+  const selectMonth = (next: Date) => setSelected(sameMonth(next, today()) ? undefined : next);
   const [retry, refresh] = createSignal(0);
   const [loading, setLoading] = createSignal(false);
   const [selecting, setSelecting] = createSignal(false);
@@ -167,14 +151,13 @@ export function StatsPanel(props: { progress: Progress }) {
       </Show>
       <div class={styles.results} inert={!profile} aria-disabled={!profile}>
         <Show when={!profile}>
-          <Summary stats={emptyStats(today())} period="Today" pending={false} />
-        </Show>
-        <Show when={displayedPeriod() === "Calendar"}>
-          <Calendar date={displayedDate()} today={today()} activity={activity()} select={select} />
+          <Summary stats={emptyStats(today())} period="Today" />
         </Show>
         <Show when={stats()}>{last => (
-          <Summary stats={last().data} period={last().period}
-            pending={last().period === "Calendar" && last().date !== displayedDate()} />
+          <Show when={last().period === "Calendar"}
+            fallback={<Summary stats={last().data} period={last().period} />}>
+            <Calendar date={last().date} today={today()} activity={last().data.activity} select={selectMonth} />
+          </Show>
         )}</Show>
       </div>
     </ToolPanel>

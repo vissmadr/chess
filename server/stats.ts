@@ -30,6 +30,8 @@ function trainingChart(db: DatabaseSync, period: Period, now: Date) {
         UNION ALL SELECT max(at) FROM completed_drills
         UNION ALL SELECT min(at) FROM repertoire_lines
         UNION ALL SELECT max(at) FROM repertoire_lines
+        UNION ALL SELECT min(at) FROM coordinates
+        UNION ALL SELECT max(at) FROM coordinates
       )
     `).get();
     const first = bounds?.first;
@@ -42,10 +44,16 @@ function trainingChart(db: DatabaseSync, period: Period, now: Date) {
   const days = Math.round((to - from) / 86400);
   const daysPerBar = Math.ceil(days / maxChartBars[period]);
   const counts = db.prepare(`
-    SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
-      (SELECT count(*) FROM completed_drills WHERE at >= :start AND at < :end) AS drills,
-      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire
-    FROM puzzle_attempts WHERE at >= :start AND at < :end
+    SELECT (SELECT count(*) FROM completed_drills WHERE at >= :start AND at < :end) AS drills,
+      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire,
+      attempts, solved, correct, missed
+    FROM (
+      SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved
+      FROM puzzle_attempts WHERE at >= :start AND at < :end
+    ) CROSS JOIN (
+      SELECT coalesce(sum(correct), 0) AS correct, coalesce(sum(missed), 0) AS missed
+      FROM coordinates WHERE at >= :start AND at < :end
+    )
   `);
   const bars = [];
   const date = new Date(from * 1000);

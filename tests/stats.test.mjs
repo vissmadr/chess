@@ -117,3 +117,19 @@ test("calendar queries group all activities by local day and bound detail to one
   assert.equal(stats.coordinates.length, 0);
   assert.equal(readStats(db, "Calendar", new Date(2026, 1, 1)).activity.length, 0);
 });
+
+test("coordinate bars combine both sides and set the chart bounds without other training", t => {
+  const db = database(t);
+  saveResult(db, coordinateResult(), day(1));
+  saveResult(db, coordinateResult(), day(7));
+  saveResult(db, { ...coordinateResult(), side: "white", correct: 3, missed: 2 }, day(7));
+  const now = new Date(day(8) * 1000);
+  const today = readStats(db, "Today", now);
+  assert.deepEqual(today.coordinates, []);
+  assert.deepEqual(today.chart, readStats(db, "7 days", now).chart);
+  assert.deepEqual(today.chart.map(bar => bar.correct), [0, 0, 0, 0, 0, 10, 0]);
+  assert.deepEqual(today.chart.map(bar => bar.missed), [0, 0, 0, 0, 0, 3, 0]);
+  const all = readStats(db, "All time", now);
+  assert.deepEqual(all.chart.map(bar => bar.correct), [7, 0, 0, 0, 0, 0, 10, 0]);
+  assert.deepEqual(all.chart.map(bar => bar.missed), [1, 0, 0, 0, 0, 0, 3, 0]);
+});
