@@ -1,9 +1,12 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
-import type { SaveResult } from "../progress.ts";
+import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
+import type { ProgramPuzzle, ProgramStep } from "../program.ts";
+import type { createProgress } from "./Stats";
+import { createWoodpecker } from "./Woodpecker";
 import { puzzleAttempt } from "./attempts";
 import { notation } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
-import { fetchPuzzles, puzzleLine, solutionStep } from "./puzzle";
+import { fetchPuzzles } from "./puzzle";
+import { puzzleLine, solutionStep } from "../puzzle-line.ts";
 import { PuzzleFilters } from "./PuzzleFilters";
 import { starterPuzzles } from "./starter-puzzles";
 import { defaults } from "../puzzles.ts";
@@ -12,19 +15,33 @@ import styles from "./GameView.module.css";
 
 export type Solution = Readonly<{
   index: number;
+  program: ProgramStep | undefined;
   rating: number;
   line: readonly Game[];
   attempt: ReturnType<typeof puzzleAttempt> | undefined;
 }>;
 
 export function createPractice(
-  solution: () => Solution | undefined,
+  board: () => Solution | undefined,
   played: () => readonly Game[],
   positionIndex: () => number,
   visible: () => boolean,
-  save: SaveResult | undefined,
+  progress: ReturnType<typeof createProgress>,
   start: (solution: Solution) => void,
 ) {
+  const [programMode, setProgramMode] = createSignal(false);
+  createEffect(on(board, puzzle => {
+    if (puzzle) setProgramMode(!!puzzle.program);
+  }));
+  const woodpecker = createWoodpecker(
+    () => programMode() && visible(), progress.synced, () => board()?.program, () => solved(),
+    (next, step) => choose(next.puzzle, -1, step, next),
+  );
+  const solution = () => {
+    const puzzle = board();
+    if (programMode()) return woodpecker.active() ? puzzle : undefined;
+    return puzzle?.program ? undefined : puzzle;
+  };
   const [filtering, setFiltering] = createSignal(false);
   const [filters, setFilters] = createSignal(defaults);
   const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(starterPuzzles);
@@ -78,12 +95,12 @@ export function createPractice(
     if (currentPuzzle) startPuzzle(currentPuzzle);
   }
 
-  function choose(puzzle: Puzzle, index: number) {
+  function choose(puzzle: Puzzle, index: number, program?: ProgramStep, previous?: ProgramPuzzle) {
     const line = puzzleLine(puzzle);
     const first = line[0];
     if (!first) throw new Error("Missing puzzle position.");
-    const attempt = save && puzzleAttempt(puzzle, first.position.turn, save);
-    startPuzzle({ index, rating: puzzle.rating, line, attempt });
+    const attempt = progress.save && puzzleAttempt(puzzle, first.position.turn, progress.save, program, previous);
+    startPuzzle({ index, program, rating: puzzle.rating, line, attempt });
   }
 
   function apply(filters: Filters, page: PuzzlePage) {
@@ -145,6 +162,7 @@ export function createPractice(
   const canStart = () => !filtering() && remaining() > 0 && (!solution() || solved());
 
   function startOrAdvance() {
+    if (programMode()) return woodpecker.advance();
     if (canStart()) next();
   }
 
@@ -160,6 +178,12 @@ export function createPractice(
   function Controls(props: { stopAI: () => void }) {
     return (
       <>
+        <Show when={progress.save && !filtering()}>
+          <div class={styles.pair} role="group" aria-label="Puzzle practice">
+            <button aria-pressed={!programMode()} onClick={() => setProgramMode(false)}>Free practice</button>
+            <button aria-pressed={programMode()} onClick={() => setProgramMode(true)}>Woodpecker</button>
+          </div>
+        </Show>
         <Show when={solution()}>
           <Show when={message()}>{text => <strong role="status">{text()}</strong>}</Show>
           <label>
@@ -170,31 +194,39 @@ export function createPractice(
             Automatic puzzle replies
           </label>
           <div class={styles.row}>
-            <button disabled={index() < 1} title="Previous puzzle" onClick={previous}>Previous</button>
+            <Show when={!programMode()}>
+              <button disabled={index() < 1} title="Previous puzzle" onClick={previous}>Previous</button>
+            </Show>
             <button class={offSolution() ? styles.errorBorder : undefined}
               aria-keyshortcuts="Shift+S" title="Retry (Shift+S)" onClick={retry}>Retry</button>
             <button disabled={!expected()} onClick={hint}>Hint</button>
           </div>
         </Show>
         <span class={styles.spoken} role="status">{offSolution() ? "Off solution" : ""}</span>
-        <span class={styles.spoken} role="alert">{skipped() ? "Invalid puzzle skipped" : ""}</span>
-        <Show when={!filtering()} fallback={
-          <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />
-        }>
-          <div class={styles.row}>
-            <button onClick={() => setFiltering(true)}>Filters</button>
-            <button class={skipped() ? styles.errorBorder : styles.primary} disabled={!remaining()}
-              aria-keyshortcuts={canStart() ? "S" : undefined}
-              title={canStart() ? nextLabel() + " (S)" : nextLabel()} onClick={next}>
-              {nextLabel()}
-            </button>
-          </div>
+        <Show when={programMode()}>
+          <Show when={progress.unsaved()}><small role="alert">Unsaved · Retry save in Stats</small></Show>
+          <woodpecker.Controls />
         </Show>
-        <span class={styles.spoken} role="alert">{failed() ? "Could not load more puzzles." : ""}</span>
-        <Show when={failed()}><button class={styles.errorBorder} onClick={loadMore}>Load more</button></Show>
+        <Show when={!programMode()}>
+          <span class={styles.spoken} role="alert">{skipped() ? "Invalid puzzle skipped" : ""}</span>
+          <Show when={!filtering()} fallback={
+            <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />
+          }>
+            <div class={styles.row}>
+              <button onClick={() => setFiltering(true)}>Filters</button>
+              <button class={skipped() ? styles.errorBorder : styles.primary} disabled={!remaining()}
+                aria-keyshortcuts={canStart() ? "S" : undefined}
+                title={canStart() ? nextLabel() + " (S)" : nextLabel()} onClick={next}>
+                {nextLabel()}
+              </button>
+            </div>
+          </Show>
+          <span class={styles.spoken} role="alert">{failed() ? "Could not load more puzzles." : ""}</span>
+          <Show when={failed()}><button class={styles.errorBorder} onClick={loadMore}>Load more</button></Show>
+        </Show>
       </>
     );
   }
 
-  return { reply, setGuided, solved, offSolution, startOrAdvance, retry, Controls };
+  return { solution, reply, setGuided, solved, offSolution, startOrAdvance, retry, Controls };
 }

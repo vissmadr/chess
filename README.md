@@ -155,7 +155,7 @@ Turn off **Editor** to apply a valid position. If the FEN is invalid, turning of
 
 ## Puzzles
 
-Open the **Puzzles** panel and choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
+Open **Puzzles**. In **Free practice**, choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
 
 **Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Position** unset to include every game phase.
 
@@ -171,17 +171,34 @@ Find the stored continuation after the highlighted setup move. The board border 
 
 You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
+### Woodpecker
+
+With the [local puzzle catalog](#development) installed, open **Puzzles → Woodpecker** and choose **Start program**. You work through the same positions four times, including clean solves. Compare the clean percentage and average time for clean solves on each pass.
+
+The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass includes 420 **Personal Opening**, 140 **Rook endgame** and 140 **Pawn endgame** positions. The app alternates between topics throughout the set. Popularity starts off here because it removes many Personal Opening positions.
+
+- Set **Personal Opening** anywhere from 0% for endgames only to 100% for your opening only. Choose an equal mix of rook and pawn endgames, either type alone, or all endgames for the remaining positions.
+- Choose 50–1,050 puzzles per pass and a daily goal of 25–150 solves. The default 100 solves a day gives you a four-week program. You can stop early each day or keep playing past the goal. Missed days never expire a set.
+- Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
+- Solve the position to advance with **Next puzzle** or **S**. Hint, Retry and Undo work as in free practice. Assisted solves advance the program. Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
+- Switch to **Free practice** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Woodpecker** and choose **Resume program** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
+
+Only one program runs at a time. After four passes, **New program** offers the previous settings for a fresh set. To stop early, choose **Program details → End program → End now**. Results stay in Stats. Starting another program replaces the pass comparison.
+
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. **Stats** shows **Today**, **7 days** (including today) and **All time**. The first result or Stats request creates `data/progress.sqlite` automatically. Every browser using this local project shares the same history. There is no sign-in or separate service.
+Run `npm run dev` as usual and open the localhost address. **Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. Opening Stats, using Woodpecker or saving a result creates `data/progress.sqlite` automatically. Every browser using this local project shares the same history. There is no sign-in or separate service.
 
 - **Puzzles** counts a position when you solve it, use Hint or play a legal move outside the solution. A solve after a hint or mistake counts as assisted. Retry, Undo and reviewing moves keep the same attempt. Skipping an untouched position has no effect. The clock pauses while the panel or tab is hidden.
+- **Woodpecker** breaks down program attempts by topic, with the percentage solved cleanly and average time for clean solves. Program attempts also count in the puzzle totals and update the free practice review schedule.
 - **Drills** counts the first result of each attempt, grouped by technique. Retry starts a new attempt.
 - **Coordinates** records Squares with all files and ranks selected. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
+In **Calendar**, browse months and select a day to see its results. Gold shading shows puzzle volume up to 150 attempts per day. A dot marks days with drills or full-board coordinate practice. The month totals include days with any recorded training.
+
 If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
 
-To back up or move your progress, stop Vite and copy `data/progress.sqlite`. Restore it at the same path with Vite stopped. The file is ignored by Git. Reimporting `data/puzzles.sqlite` leaves your progress intact. A page refresh clears the board and settings but keeps saved results.
+To back up or move your progress, stop Vite and copy `data/progress.sqlite`. Restore it at the same path with Vite stopped. The file is ignored by Git. Reimporting `data/puzzles.sqlite` leaves your progress intact. A page refresh clears the board and free practice settings but keeps results and the active program.
 
 ## Development
 

@@ -37,7 +37,7 @@ test("a standalone save reopens without the catalog and rejects newer versions",
   const reopened = openProgress(path);
   saveResult(reopened, result);
   assert.equal(readStats(reopened, "All time").puzzles.attempts, 1);
-  reopened.exec("PRAGMA user_version = 2");
+  reopened.exec("PRAGMA user_version = 3");
   reopened.close();
   assert.throws(() => openProgress(path), /version/);
 });
@@ -162,4 +162,51 @@ test("invalid results and nonlocal requests are refused", async () => {
     const request = { url: "/api/progress", socket: { remoteAddress }, headers: { ...headers, ...extra } };
     assert.equal(await serveProgress(request, response), 403);
   }
+});
+
+test("version one saves upgrade without losing history or the review schedule", t => {
+  const folder = mkdtempSync(join(tmpdir(), "chess-upgrade-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const path = join(folder, "progress.sqlite");
+  const db = openProgress(path);
+  saveResult(db, clean());
+  db.exec(`
+    DROP INDEX program_attempt;
+    ALTER TABLE puzzle_attempts DROP COLUMN program;
+    ALTER TABLE puzzle_attempts DROP COLUMN step;
+    DROP TABLE program_puzzles;
+    DROP TABLE programs;
+    PRAGMA user_version = 1;
+  `);
+  db.close();
+  const upgraded = openProgress(path);
+  t.after(() => upgraded.close());
+  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 2);
+  assert.equal(readStats(upgraded, "Today").puzzles.clean, 1);
+  saveResult(upgraded, clean());
+  assert.equal(readStats(upgraded, "Today").puzzles.repeats, 1);
+});
+
+test("calendar queries group all activities by local day and bound detail to one day", t => {
+  const db = database(t);
+  const date = new Date(2026, 2, 29);
+  const start = date.getTime() / 1000;
+  const end = new Date(2026, 2, 30).getTime() / 1000;
+  saveResult(db, clean("one"), start - 1);
+  saveResult(db, clean("two"), start);
+  saveResult(db, clean("three"), end - 1);
+  saveResult(db, clean("four"), end);
+  saveResult(db, clean("five"), new Date(2026, 3, 1).getTime() / 1000);
+  saveResult(db, { ...clean(), kind: "drill", name: "Rook", position: 0, complete: true }, start);
+  saveResult(db, { ...clean(), kind: "coordinates", correct: 7, missed: 1 }, end);
+  const stats = readStats(db, "Calendar", date);
+  assert.deepEqual(stats.activity.map(row => ({ ...row })), [
+    { day: 28, puzzles: 1, drills: 0, coordinates: 0 },
+    { day: 29, puzzles: 2, drills: 1, coordinates: 0 },
+    { day: 30, puzzles: 1, drills: 0, coordinates: 8 },
+  ]);
+  assert.equal(stats.puzzles.attempts, 2);
+  assert.equal(stats.drills[0].complete, 1);
+  assert.equal(stats.coordinates.length, 0);
+  assert.equal(readStats(db, "Calendar", new Date(2026, 1, 1)).activity.length, 0);
 });

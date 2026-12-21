@@ -35,3 +35,12 @@ export type PuzzlePage = Readonly<{ puzzles: readonly Puzzle[]; cursor: string |
 export function isCursor(value: unknown): value is string {
   return typeof value === "string" && /^[1-9]\d{0,8}\.[1-9]\d{0,8}$/.test(value);
 }
+
+export function isPuzzle(value: unknown, filters: Pick<Filters, "min" | "max">): value is Puzzle {
+  return typeof value === "object" && value !== null
+    && "id" in value && typeof value.id === "string" && value.id.length > 0
+    && "rating" in value && typeof value.rating === "number" && Number.isInteger(value.rating)
+    && value.rating >= filters.min && value.rating <= filters.max
+    && "fen" in value && typeof value.fen === "string"
+    && "moves" in value && typeof value.moves === "string";
+}

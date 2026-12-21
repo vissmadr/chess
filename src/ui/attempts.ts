@@ -1,14 +1,15 @@
+import type { ProgramPuzzle, ProgramStep } from "../program.ts";
 import type { DrillSession } from "../drills.ts";
 import type { SaveResult } from "../progress.ts";
 import type { Puzzle } from "../puzzles.ts";
 import type { Color } from "../rules/index.ts";
 
-export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult) {
+export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, program?: ProgramStep, previous?: ProgramPuzzle) {
   const id = crypto.randomUUID();
-  let elapsed = 0;
+  let elapsed = previous?.elapsedMs ?? 0;
   let started: number | undefined;
-  let hinted = false;
-  let mistaken = false;
+  let hinted = previous?.hinted ?? false;
+  let mistaken = previous?.mistaken ?? false;
   let solved = false;
 
   function resume() {
@@ -28,7 +29,10 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult) {
     if (event === "success") solved = true;
     const now = performance.now();
     const elapsedMs = Math.round(elapsed + (now - (started ?? now)));
-    save({ kind: "puzzle", id, side, puzzleId: puzzle.id, rating: puzzle.rating, elapsedMs, hinted, mistaken, solved });
+    save({
+      kind: "puzzle", id, side, puzzleId: puzzle.id, rating: puzzle.rating, elapsedMs, hinted, mistaken, solved,
+      ...(program && { program }),
+    });
   }
 
   return { resume, pause, record };

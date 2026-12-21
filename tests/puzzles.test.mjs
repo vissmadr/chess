@@ -5,7 +5,8 @@ import { readQuery, searchMixedPuzzles, searchPuzzles } from "../server/puzzles.
 import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
 import { uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
-import { fetchPuzzles, puzzleLine, solutionStep } from "../src/ui/puzzle.ts";
+import { fetchPuzzles } from "../src/ui/puzzle.ts";
+import { puzzleLine, solutionStep } from "../src/puzzle-line.ts";
 import { batchSize, defaults } from "../src/puzzles.ts";
 
 function database(t) {

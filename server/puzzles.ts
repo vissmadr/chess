@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import type { Puzzle } from "../src/puzzles.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { batchSize, groups, isCursor, personalOpening, ratingLimits } from "../src/puzzles.ts";
 
@@ -34,6 +35,13 @@ export function readQuery(params: URLSearchParams): Query | null {
   return { min, max, match: terms.join(" AND "), cursor };
 }
 
+export function readPuzzle({ id, rating, fen, moves }: Record<string, unknown>): Puzzle {
+  if (typeof id !== "string" || typeof rating !== "number" || typeof fen !== "string" || typeof moves !== "string") {
+    throw new Error("Invalid puzzle in catalog.");
+  }
+  return { id, rating, fen, moves };
+}
+
 export function searchPuzzles(db: DatabaseSync, query: Query, unseen = false) {
   const last = db.prepare("SELECT max(rowid) AS last FROM puzzles").get()?.last;
   if (typeof last !== "number") throw new Error("Missing practice puzzles.");
@@ -63,7 +71,7 @@ export function searchPuzzles(db: DatabaseSync, query: Query, unseen = false) {
     rows.push(...read(1, start - 1, batchSize + 1 - rows.length));
   }
   const extra = rows.length > batchSize ? rows.pop() : null;
-  const puzzles = rows.map(({ id, rating, fen, moves }) => ({ id, rating, fen, moves }));
+  const puzzles = rows.map(readPuzzle);
   return { puzzles, cursor: extra ? start + "." + extra.position : null };
 }
 
@@ -92,7 +100,7 @@ export function searchMixedPuzzles(db: DatabaseSync, query: Query) {
       missed--;
     }
     const index = Math.floor(Math.random() * (page.puzzles.length + 1));
-    page.puzzles.splice(index, 0, { id, rating, fen, moves });
+    page.puzzles.splice(index, 0, readPuzzle({ id, rating, fen, moves }));
     if (!clean && !missed) break;
   }
   return page;

@@ -1,0 +1,73 @@
+.mix, .report {
+  display: grid;
+  gap: .4rem;
+  font-variant-numeric: tabular-nums;
+  font-size: .9rem;
+}
+
+.mix {
+  padding: .65rem .8rem;
+  border-radius: .55rem;
+  background: #181c1e;
+}
+
+.mix div, .report div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.mix strong, .report strong {
+  color: var(--gold);
+}
+
+.report progress {
+  appearance: none;
+  background: var(--edge);
+  width: 100%;
+  height: .35rem;
+  border-radius: .5rem;
+  border: none;
+  overflow: hidden;
+  margin-bottom: .3rem;
+}
+
+.report progress::-webkit-progress-bar {
+  background: var(--edge);
+}
+
+.report progress::-webkit-progress-value {
+  background: var(--gold);
+}
+
+.report progress::-moz-progress-bar {
+  background: var(--gold);
+}
+
+.report table {
+  font-size: .85rem;
+  text-align: right;
+}
+
+.report th {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.report th:first-child {
+  text-align: left;
+}
+
+.details summary {
+  cursor: pointer;
+  font-size: .875rem;
+  color: var(--muted);
+}
+
+.details > :not(summary) {
+  display: grid;
+  margin-top: .65rem;
+}
+
+.details > button {
+  width: 100%;
+}

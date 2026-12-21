@@ -24,6 +24,36 @@ function tagLabel(tag: string) {
   return labels[tag] ?? tag.charAt(0).toUpperCase() + tag.slice(1).replace(/[A-Z0-9]/g, c => " " + c.toLowerCase());
 }
 
+type Rating = Pick<Filters, "min" | "max" | "popular">;
+
+export function RatingFilters(props: { value: Rating; change: (value: Rating) => void }) {
+  const percent = (rating: number) => 100 * (rating - ratingLimits.min) / (ratingLimits.max - ratingLimits.min) + "%";
+
+  function changeRating(bound: "min" | "max", input: HTMLInputElement) {
+    const value = input.valueAsNumber;
+    input.valueAsNumber = bound === "min" ? Math.min(value, props.value.max) : Math.max(value, props.value.min);
+    props.change({ ...props.value, [bound]: input.valueAsNumber });
+  }
+
+  return (
+    <>
+      <strong>Rating <span>{props.value.min} – {props.value.max}</span></strong>
+      <div class={styles.range} style={{ "--low": percent(props.value.min), "--high": percent(props.value.max) }}>
+        <For each={["min", "max"] as const}>{bound => (
+          <input type="range" step="25" min={ratingLimits.min} max={ratingLimits.max} value={props.value[bound]}
+            aria-label={bound === "min" ? "Minimum rating" : "Maximum rating"}
+            onInput={event => changeRating(bound, event.currentTarget)} />
+        )}</For>
+      </div>
+      <label>
+        <input type="checkbox" checked={props.value.popular}
+          onChange={event => props.change({ ...props.value, popular: event.currentTarget.checked })} />
+        Popularity ≥ 95 · 1,000+ plays
+      </label>
+    </>
+  );
+}
+
 export function PuzzleFilters(props: {
   filters: Filters;
   apply: (filters: Filters, page: PuzzlePage) => void;
@@ -34,7 +64,6 @@ export function PuzzleFilters(props: {
   const [error, setError] = createSignal("");
   const controller = new AbortController();
   onCleanup(() => controller.abort());
-  const percent = (rating: number) => 100 * (rating - ratingLimits.min) / (ratingLimits.max - ratingLimits.min) + "%";
 
   function change(filters: Filters) {
     setError("");
@@ -44,12 +73,6 @@ export function PuzzleFilters(props: {
   function toggle(tag: string) {
     const { tags } = draft();
     change({ ...draft(), tags: tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag] });
-  }
-
-  function changeRating(bound: "min" | "max", input: HTMLInputElement) {
-    const value = input.valueAsNumber;
-    input.valueAsNumber = bound === "min" ? Math.min(value, draft().max) : Math.max(value, draft().min);
-    change({ ...draft(), [bound]: input.valueAsNumber });
   }
 
   async function apply() {
@@ -72,19 +95,7 @@ export function PuzzleFilters(props: {
   return (
     <section class={styles.filters} aria-label="Puzzle filters">
       <div class={styles.body} inert={loading()}>
-        <strong>Rating <span>{draft().min} – {draft().max}</span></strong>
-        <div class={styles.range} style={{ "--low": percent(draft().min), "--high": percent(draft().max) }}>
-          <For each={["min", "max"] as const}>{bound => (
-            <input type="range" step="25" min={ratingLimits.min} max={ratingLimits.max} value={draft()[bound]}
-              aria-label={bound === "min" ? "Minimum rating" : "Maximum rating"}
-              onInput={event => changeRating(bound, event.currentTarget)} />
-          )}</For>
-        </div>
-        <label>
-          <input type="checkbox" checked={draft().popular}
-            onChange={event => change({ ...draft(), popular: event.currentTarget.checked })} />
-          Popularity ≥ 95 · 1,000+ plays
-        </label>
+        <RatingFilters value={draft()} change={value => change({ ...draft(), ...value })} />
         <label>
           <input type="checkbox" checked={draft().tags.includes(personalOpening)}
             onChange={() => toggle(personalOpening)} />

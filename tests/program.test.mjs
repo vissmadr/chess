@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { endProgram, readProgram, startProgram } from "../server/program.ts";
+import { isResult, openProgress, readStats, saveResult } from "../server/progress.ts";
+import { defaultProgram, isProgramSetup, passes, programMix } from "../src/program.ts";
+import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
+import { puzzleAttempt } from "../src/ui/attempts.ts";
+
+const setup = { ...defaultProgram, size: 50 };
+
+function databases(t) {
+  const db = openProgress(":memory:");
+  const catalog = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    catalog.close();
+  });
+  catalog.exec(`
+    CREATE TABLE puzzles(id TEXT UNIQUE, rating INTEGER, fen TEXT, moves TEXT);
+    CREATE VIRTUAL TABLE search USING fts5(tags, content='', detail=none, columnsize=0);
+  `);
+  const puzzle = catalog.prepare("INSERT INTO puzzles VALUES (?, ?, ?, ?)");
+  const search = catalog.prepare("INSERT INTO search(rowid, tags) VALUES (?, ?)");
+  for (const [index, side] of ["white", "black"].entries()) {
+    const { fen, moves } = starterPuzzles[index];
+    for (const [prefix, theme] of [["O", "personalOpening"], ["R", "endgame rookEndgame"],
+      ["P", "endgame pawnEndgame"], ["Q", "endgame queenEndgame"]]) {
+      for (let i = 0; i < 32; i++) {
+        const { lastInsertRowid } = puzzle.run(prefix + side + i, i === 31 ? 1501 : 1000, fen, moves);
+        search.run(lastInsertRowid, `${side} ${theme} ${i < 10 ? "popular" : ""} r10`);
+      }
+    }
+  }
+  return { db, catalog };
+}
+
+function answer(program, changes = {}) {
+  const { puzzle } = program.next;
+  return {
+    id: crypto.randomUUID(), kind: "puzzle", side: puzzle.id.includes("white") ? "white" : "black",
+    rating: puzzle.rating, puzzleId: puzzle.id, program: { id: program.id, step: program.done },
+    elapsedMs: 2000, solved: true, hinted: false, mistaken: false, ...changes,
+  };
+}
+
+test("program settings scale a four-week set and reject unsupported choices", () => {
+  assert.equal(isProgramSetup(defaultProgram), true);
+  assert.equal(defaultProgram.size * passes / defaultProgram.daily, 28);
+  assert.deepEqual(programMix(defaultProgram).map(row => row.count), [420, 140, 140]);
+  for (const change of [{ size: 0 }, { size: 75 }, { size: 1100 }, { daily: 5 }, { opening: 120 },
+    { min: 2200 }, { max: 3500 }, { popular: 0 }, { ending: "unknown" }]) {
+    assert.equal(isProgramSetup({ ...setup, ...change }), false);
+  }
+});
+
+test("sets enforce quotas, both colors, unique puzzles, exact ratings and availability", t => {
+  const { db, catalog } = databases(t);
+  assert.throws(() => startProgram(db, catalog, { ...setup, popular: true }), /10 of 15/);
+  assert.equal(readProgram(db), null);
+  startProgram(db, catalog, setup);
+  assert.throws(() => startProgram(db, catalog, setup), /already running/);
+  const rows = db.prepare("SELECT puzzle, rating FROM program_puzzles ORDER BY slot").all();
+  assert.equal(new Set(rows.map(row => row.puzzle)).size, 50);
+  assert.ok(rows.every(row => row.rating <= 1500));
+  for (const side of ["white", "black"]) {
+    for (const [tag, count] of [["O", 15], ["R", 5], ["P", 5]]) {
+      assert.equal(rows.filter(row => row.puzzle.startsWith(tag + side)).length, count);
+    }
+  }
+});
+
+test("endgame presets exhaust new matching puzzles before reusing known ones", t => {
+  const { db, catalog } = databases(t);
+  db.exec(`INSERT INTO reviews VALUES ('Rwhite0', '2000-01-01', 1, '2000-01-04')`);
+  for (const ending of ["Rooks", "Pawns", "All endgames"]) {
+    startProgram(db, catalog, { ...setup, opening: 0, ending });
+    const { id } = readProgram(db);
+    const rows = db.prepare("SELECT puzzle FROM program_puzzles WHERE program = ?").all(id);
+    assert.ok(rows.every(row => !row.puzzle.startsWith("O") && row.puzzle !== "Rwhite0"));
+    if (ending !== "All endgames") assert.ok(rows.every(row => row.puzzle.startsWith(ending[0])));
+    endProgram(db, id);
+    assert.equal(readProgram(db), null);
+  }
+  startProgram(db, catalog, { ...setup, opening: 0, ending: "Rooks" });
+  db.exec("INSERT OR IGNORE INTO reviews SELECT puzzle, '2000-01-01', 1, '2000-01-04' FROM program_puzzles");
+  endProgram(db, readProgram(db).id);
+  startProgram(db, catalog, { ...setup, opening: 0, ending: "Rooks" });
+  assert.equal(readProgram(db).done, 0);
+});
+
+test("an assisted step survives resume, ignores stale results and advances atomically", t => {
+  const { db, catalog } = databases(t);
+  startProgram(db, catalog, setup);
+  const original = readProgram(db);
+  const miss = answer(original, { solved: false, mistaken: true });
+  assert.ok(isResult(miss));
+  assert.equal(isResult({ ...miss, program: { id: 1, step: -1 } }), false);
+  assert.throws(() => saveResult(db, answer(original, { puzzleId: "other" })), /Unexpected/);
+  assert.throws(() => saveResult(db, answer(original, { program: { id: 1, step: 50 } })), /Unexpected/);
+  saveResult(db, miss);
+  const resumed = readProgram(db);
+  assert.equal(resumed.done, 0);
+  assert.equal(resumed.next.mistaken, true);
+  assert.equal(resumed.next.elapsedMs, 2000);
+  const attempt = puzzleAttempt(resumed.next.puzzle, miss.side, result => saveResult(db, result), miss.program, resumed.next);
+  attempt.record("hint");
+  db.exec("CREATE TRIGGER broken BEFORE UPDATE ON programs BEGIN SELECT RAISE(ABORT, 'unavailable'); END");
+  assert.throws(() => saveResult(db, answer(original)), /unavailable/);
+  assert.equal(readProgram(db).next.hinted, true);
+  db.exec("DROP TRIGGER broken");
+  attempt.record("success");
+  saveResult(db, answer(original));
+  saveResult(db, miss);
+  assert.equal(readProgram(db).done, 1);
+  assert.equal(readProgram(db).today, 1);
+  const stats = readStats(db, "Today").puzzles;
+  assert.equal(stats.assisted, 1);
+  assert.equal(stats.attempts, 1);
+  endProgram(db, original.id);
+  assert.equal(readStats(db, "Today").puzzles.assisted, 1);
+});
+
+test("every pass repeats the saved positions even if the puzzle catalog changes", t => {
+  const { db, catalog } = databases(t);
+  startProgram(db, catalog, setup);
+  catalog.exec("DROP TABLE puzzles");
+  const order = [];
+  for (let pass = 0; pass < passes; pass++) {
+    for (let slot = 0; slot < setup.size; slot++) {
+      const current = readProgram(db);
+      assert.equal(current.done, pass * setup.size + slot);
+      if (pass === 0) order.push(current.next.puzzle);
+      else assert.deepEqual(current.next.puzzle, order[slot]);
+      saveResult(db, answer(current, { hinted: slot === 0, elapsedMs: 5000 - pass * 1000 }));
+    }
+    const round = readProgram(db).rounds[pass];
+    assert.deepEqual({ ...round }, { solved: 50, clean: 49, averageMs: 5000 - pass * 1000 });
+  }
+  const complete = readProgram(db);
+  assert.equal(complete.done, 200);
+  assert.equal(complete.next, null);
+  const stats = readStats(db, "All time");
+  assert.equal(stats.puzzles.repeats, 150);
+  assert.deepEqual(stats.topics.map(row => [row.topic, row.attempts]), [
+    ["Personal Opening", 120], ["Pawn endgame", 40], ["Rook endgame", 40],
+  ]);
+  assert.equal(stats.topics.reduce((sum, row) => sum + row.clean, 0), 196);
+  startProgram(db, databases(t).catalog, setup);
+  assert.equal(readProgram(db).done, 0);
+  assert.equal(readStats(db, "All time").puzzles.attempts, 200);
+});

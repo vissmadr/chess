@@ -83,7 +83,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
   const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
-  const practice = createPractice(puzzle, line, cursor, puzzlesVisible, progress.save, puzzle => {
+  const practice = createPractice(puzzle, line, cursor, puzzlesVisible, progress, puzzle => {
     const first = puzzle.line[0];
     if (!first) throw new Error("Missing puzzle position.");
     start({ line: [first], cursor: 0, session: { kind: "puzzle", solution: puzzle } });
@@ -415,7 +415,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         </ToolPanel>
         <computer.Panel />
         <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}
-          detail={<Show when={puzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
+          detail={<Show when={practice.solution()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
           <practice.Controls stopAI={computer.stop} />
         </ToolPanel>
         <ToolPanel title="Drills" enabled={drillsVisible()} onToggle={() => togglePractice("drill")} detail={<PanelSpinner />}>

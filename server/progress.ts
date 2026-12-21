@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { passes } from "../src/program.ts";
 import { drills } from "../src/drills.ts";
 import type { Period, Result } from "../src/progress.ts";
 import { ratingLimits } from "../src/puzzles.ts";
@@ -23,6 +24,9 @@ export function isResult(value: unknown): value is Result {
       && "missed" in value && count(value.missed) && value.correct + value.missed > 0;
   }
   return value.kind === "puzzle"
+    && (!("program" in value) || (!!value.program && typeof value.program === "object"
+      && "id" in value.program && count(value.program.id) && value.program.id > 0
+      && "step" in value.program && count(value.program.step)))
     && "puzzleId" in value && typeof value.puzzleId === "string" && /^[a-zA-Z0-9]{1,16}$/.test(value.puzzleId)
     && "rating" in value && count(value.rating) && value.rating >= ratingLimits.min && value.rating <= ratingLimits.max
     && "hinted" in value && typeof value.hinted === "boolean"
@@ -36,10 +40,10 @@ export function openProgress(path: string) {
   try {
     db.exec("PRAGMA busy_timeout = 1000");
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version === 1) return db;
-    if (version !== 0) throw new Error("Unsupported progress database version.");
-    db.exec(`
-      BEGIN IMMEDIATE;
+    if (version === 2) return db;
+    if (version !== 0 && version !== 1) throw new Error("Unsupported progress database version.");
+    db.exec("BEGIN IMMEDIATE");
+    if (version === 0) db.exec(`
       CREATE TABLE puzzle_attempts (
         id TEXT PRIMARY KEY, at INTEGER NOT NULL, puzzle TEXT NOT NULL, side TEXT NOT NULL,
         rating INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, hinted INTEGER NOT NULL,
@@ -60,7 +64,23 @@ export function openProgress(path: string) {
         elapsed_ms INTEGER NOT NULL, correct INTEGER NOT NULL, missed INTEGER NOT NULL
       ) STRICT;
       CREATE INDEX coordinate_time ON coordinates(at);
-      PRAGMA user_version = 1;
+    `);
+    db.exec(`
+      CREATE TABLE programs (
+        id INTEGER PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER, done INTEGER NOT NULL DEFAULT 0,
+        size INTEGER NOT NULL, daily INTEGER NOT NULL, opening INTEGER NOT NULL, ending TEXT NOT NULL,
+        min INTEGER NOT NULL, max INTEGER NOT NULL, popular INTEGER NOT NULL
+      ) STRICT;
+      CREATE UNIQUE INDEX active_program ON programs(1) WHERE ended IS NULL;
+      CREATE TABLE program_puzzles (
+        program INTEGER NOT NULL REFERENCES programs, slot INTEGER NOT NULL, puzzle TEXT NOT NULL,
+        rating INTEGER NOT NULL, fen TEXT NOT NULL, moves TEXT NOT NULL, topic TEXT NOT NULL,
+        PRIMARY KEY (program, slot), UNIQUE (program, puzzle)
+      ) STRICT;
+      ALTER TABLE puzzle_attempts ADD COLUMN program INTEGER REFERENCES programs;
+      ALTER TABLE puzzle_attempts ADD COLUMN step INTEGER;
+      CREATE UNIQUE INDEX program_attempt ON puzzle_attempts(program, step) WHERE program IS NOT NULL;
+      PRAGMA user_version = 2;
       COMMIT;
     `);
     return db;
@@ -97,21 +117,46 @@ export function saveResult(db: DatabaseSync, result: Result, at = Math.floor(Dat
     return;
   }
 
-  const { puzzleId, rating, elapsedMs, hinted, mistaken, solved } = result;
+  const { puzzleId, rating, elapsedMs, hinted, mistaken, solved, program } = result;
   db.exec("BEGIN IMMEDIATE");
   try {
+    let attempt = id;
+    if (program) {
+      const current = db.prepare(`
+        SELECT p.done, p.ended, a.id FROM programs p
+        JOIN program_puzzles q ON q.program = p.id AND q.slot = ? % p.size
+        LEFT JOIN puzzle_attempts a ON a.program = p.id AND a.step = ?
+        WHERE p.id = ? AND q.puzzle = ? AND q.rating = ?
+      `).get(program.step, program.step, program.id, puzzleId, rating);
+      if (!current || Number(current.done) < program.step) throw new Error("Unexpected program puzzle.");
+      // A repeated request or a stale tab must never count a step twice.
+      if (current.ended !== null || current.done !== program.step) {
+        db.exec("ROLLBACK");
+        return;
+      }
+      if (typeof current.id === "string") attempt = current.id;
+    }
     const insert = db.prepare(`
-      INSERT INTO puzzle_attempts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, EXISTS(SELECT 1 FROM reviews WHERE puzzle = ?))
+      INSERT INTO puzzle_attempts (id, at, puzzle, side, rating, elapsed_ms, hinted, mistaken, solved, repeated, program, step)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, EXISTS(SELECT 1 FROM reviews WHERE puzzle = ?), ?, ?)
       ON CONFLICT(id) DO NOTHING
-    `).run(id, at, puzzleId, side, rating, elapsedMs, Number(hinted), Number(mistaken), Number(solved), puzzleId);
+    `).run(attempt, at, puzzleId, side, rating, elapsedMs, Number(hinted), Number(mistaken), Number(solved),
+      puzzleId, program?.id ?? null, program?.step ?? null);
     if (insert.changes) {
       schedule(db, puzzleId, !hinted && !mistaken, at);
     } else {
-      db.prepare(`
+      const update = db.prepare(`
         UPDATE puzzle_attempts SET elapsed_ms = max(elapsed_ms, ?), hinted = max(hinted, ?),
-          mistaken = max(mistaken, ?), solved = ?
-        WHERE id = ? AND puzzle = ? AND solved = 0
-      `).run(elapsedMs, Number(hinted), Number(mistaken), Number(solved), id, puzzleId);
+          mistaken = max(mistaken, ?), solved = ?, at = CASE WHEN ? AND program IS NOT NULL THEN ? ELSE at END
+        WHERE id = ? AND puzzle = ? AND program IS ? AND step IS ? AND solved = 0
+      `).run(elapsedMs, Number(hinted), Number(mistaken), Number(solved), Number(solved), at,
+        attempt, puzzleId, program?.id ?? null, program?.step ?? null);
+      if (program && !update.changes) throw new Error("Conflicting program attempt.");
+    }
+    if (program && solved) {
+      db.prepare(`
+        UPDATE programs SET done = done + 1, ended = CASE WHEN done + 1 = size * ? THEN ? END WHERE id = ?
+      `).run(passes, at, program.id);
     }
     db.exec("COMMIT");
   } catch (error) {
@@ -120,25 +165,49 @@ export function saveResult(db: DatabaseSync, result: Result, at = Math.floor(Dat
   }
 }
 
+function monthActivity(db: DatabaseSync, now: Date) {
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;
+  const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() / 1000;
+  return db.prepare(`
+    SELECT CAST(strftime('%d', at, 'unixepoch', 'localtime') AS INTEGER) AS day,
+      sum(puzzles) AS puzzles, sum(drills) AS drills, sum(coordinates) AS coordinates
+    FROM (
+      SELECT at, 1 AS puzzles, 0 AS drills, 0 AS coordinates FROM puzzle_attempts WHERE at >= ? AND at < ?
+      UNION ALL SELECT at, 0, 1, 0 FROM drill_attempts WHERE at >= ? AND at < ?
+      UNION ALL SELECT at, 0, 0, correct + missed FROM coordinates WHERE at >= ? AND at < ?
+    ) GROUP BY day ORDER BY day
+  `).all(from, to, from, to, from, to);
+}
+
 export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   if (period === "7 days") start.setDate(start.getDate() - 6);
   const from = period === "All time" ? 0 : start.getTime() / 1000;
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const to = period === "All time" ? Number.MAX_SAFE_INTEGER : tomorrow.getTime() / 1000;
+  const activity = period === "Calendar" ? monthActivity(db, now) : [];
   const puzzles = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS clean,
       count(*) FILTER (WHERE solved AND NOT clean) AS assisted, count(*) FILTER (WHERE repeated) AS repeats,
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs
-    FROM (SELECT *, solved AND NOT hinted AND NOT mistaken AS clean FROM puzzle_attempts WHERE at >= ?)
-  `).get(from);
+    FROM (SELECT *, solved AND NOT hinted AND NOT mistaken AS clean FROM puzzle_attempts WHERE at >= ? AND at < ?)
+  `).get(from, to);
+  const topics = db.prepare(`
+    SELECT q.topic, count(*) AS attempts, count(*) FILTER (WHERE a.solved AND NOT a.hinted AND NOT a.mistaken) AS clean,
+      coalesce(round(avg(a.elapsed_ms) FILTER (WHERE a.solved AND NOT a.hinted AND NOT a.mistaken)), 0) AS averageMs
+    FROM puzzle_attempts a JOIN programs p ON p.id = a.program
+    JOIN program_puzzles q ON q.program = a.program AND q.slot = a.step % p.size
+    WHERE a.at >= ? AND a.at < ? GROUP BY q.topic ORDER BY attempts DESC, q.topic
+  `).all(from, to);
   const drills = db.prepare(`
     SELECT name, count(*) AS attempts, sum(complete) AS complete
-    FROM drill_attempts WHERE at >= ? GROUP BY name ORDER BY name
-  `).all(from);
+    FROM drill_attempts WHERE at >= ? AND at < ? GROUP BY name ORDER BY name
+  `).all(from, to);
   const coordinates = db.prepare(`
     SELECT side, sum(correct) AS correct, sum(missed) AS missed, sum(elapsed_ms) AS elapsedMs,
       coalesce(max(60000.0 * correct / elapsed_ms) FILTER (WHERE elapsed_ms >= 30000), 0) AS best
-    FROM coordinates WHERE at >= ? GROUP BY side
-  `).all(from);
-  return { puzzles, drills, coordinates };
+    FROM coordinates WHERE at >= ? AND at < ? GROUP BY side
+  `).all(from, to);
+  return { puzzles, topics, drills, coordinates, activity };
 }
