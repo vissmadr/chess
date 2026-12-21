@@ -32,72 +32,50 @@ export function isResult(value: unknown): value is Result {
     && (value.solved || value.hinted || value.mistaken);
 }
 
-export function openProgress(path: string) {
-  const db = new DatabaseSync(path);
-  try {
-    db.exec("PRAGMA busy_timeout = 1000");
-    const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version === 4) return db;
-    if (typeof version !== "number" || version < 0 || version > 3) throw new Error("Unsupported progress database version.");
-    db.exec("BEGIN IMMEDIATE");
-    if (version === 0) db.exec(`
-      CREATE TABLE puzzle_attempts (
-        id TEXT PRIMARY KEY, at INTEGER NOT NULL, puzzle TEXT NOT NULL, side TEXT NOT NULL,
-        rating INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, hinted INTEGER NOT NULL,
-        mistaken INTEGER NOT NULL, solved INTEGER NOT NULL, repeated INTEGER NOT NULL
-      ) STRICT;
-      CREATE INDEX puzzle_time ON puzzle_attempts(at);
-      CREATE TABLE reviews (
-        puzzle TEXT PRIMARY KEY, day TEXT NOT NULL, streak INTEGER NOT NULL, due TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX review_schedule ON reviews(due);
-      CREATE TABLE drill_attempts (
-        id TEXT PRIMARY KEY, at INTEGER NOT NULL, name TEXT NOT NULL, position INTEGER NOT NULL,
-        side TEXT NOT NULL, complete INTEGER NOT NULL
-      ) STRICT;
-      CREATE INDEX drill_time ON drill_attempts(at);
-      CREATE TABLE coordinates (
-        id TEXT PRIMARY KEY, at INTEGER NOT NULL, side TEXT NOT NULL,
-        elapsed_ms INTEGER NOT NULL, correct INTEGER NOT NULL, missed INTEGER NOT NULL
-      ) STRICT;
-      CREATE INDEX coordinate_time ON coordinates(at);
-    `);
-    if (version < 2) db.exec(`
-      CREATE TABLE programs (
-        id INTEGER PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER, done INTEGER NOT NULL DEFAULT 0,
-        size INTEGER NOT NULL, daily INTEGER NOT NULL, opening INTEGER NOT NULL, ending TEXT NOT NULL,
-        min INTEGER NOT NULL, max INTEGER NOT NULL, popular INTEGER NOT NULL
-      ) STRICT;
-      CREATE UNIQUE INDEX active_program ON programs(1) WHERE ended IS NULL;
-      CREATE TABLE program_puzzles (
-        program INTEGER NOT NULL REFERENCES programs, slot INTEGER NOT NULL, puzzle TEXT NOT NULL,
-        rating INTEGER NOT NULL, fen TEXT NOT NULL, moves TEXT NOT NULL, topic TEXT NOT NULL,
-        PRIMARY KEY (program, slot), UNIQUE (program, puzzle)
-      ) STRICT;
-      ALTER TABLE puzzle_attempts ADD COLUMN program INTEGER REFERENCES programs;
-      ALTER TABLE puzzle_attempts ADD COLUMN step INTEGER;
-      CREATE UNIQUE INDEX program_attempt ON puzzle_attempts(program, step) WHERE program IS NOT NULL;
-    `);
-    // Older saves only have one timestamp. New misses keep their date even if finished later.
-    if (version < 3) db.exec(`
-      ALTER TABLE puzzle_attempts ADD COLUMN finished_at INTEGER;
-      UPDATE puzzle_attempts SET finished_at = at WHERE solved;
-      ALTER TABLE puzzle_attempts DROP COLUMN solved;
-      ALTER TABLE puzzle_attempts ADD COLUMN clean INTEGER AS (finished_at IS NOT NULL AND NOT hinted AND NOT mistaken);
-    `);
-    db.exec(`
-      CREATE TABLE repertoire_lines (
-        id TEXT PRIMARY KEY, at INTEGER NOT NULL, side TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX repertoire_time ON repertoire_lines(at);
-      PRAGMA user_version = 4;
-      COMMIT;
-    `);
-    return db;
-  } catch (error) {
-    db.close();
-    throw error;
-  }
+export function openProgress() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`
+    CREATE TABLE programs (
+      id INTEGER PRIMARY KEY CHECK(id > 0), started INTEGER NOT NULL, ended INTEGER, done INTEGER NOT NULL DEFAULT 0,
+      size INTEGER NOT NULL, daily INTEGER NOT NULL, opening INTEGER NOT NULL, ending TEXT NOT NULL,
+      min INTEGER NOT NULL, max INTEGER NOT NULL, popular INTEGER NOT NULL CHECK(popular IN (0, 1))
+    ) STRICT;
+    CREATE UNIQUE INDEX active_program ON programs(1) WHERE ended IS NULL;
+    CREATE TABLE program_puzzles (
+      program INTEGER NOT NULL REFERENCES programs, slot INTEGER NOT NULL CHECK(slot >= 0), puzzle TEXT NOT NULL,
+      rating INTEGER NOT NULL, fen TEXT NOT NULL, moves TEXT NOT NULL, topic TEXT NOT NULL,
+      PRIMARY KEY (program, slot), UNIQUE (program, puzzle)
+    ) STRICT;
+    CREATE TABLE puzzle_attempts (
+      id TEXT PRIMARY KEY, at INTEGER NOT NULL, puzzle TEXT NOT NULL, side TEXT NOT NULL,
+      rating INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, hinted INTEGER NOT NULL CHECK(hinted IN (0, 1)),
+      mistaken INTEGER NOT NULL CHECK(mistaken IN (0, 1)), repeated INTEGER NOT NULL CHECK(repeated IN (0, 1)),
+      program INTEGER REFERENCES programs, step INTEGER, finished_at INTEGER,
+      clean INTEGER AS (finished_at IS NOT NULL AND NOT hinted AND NOT mistaken),
+      CHECK((program IS NULL) = (step IS NULL)), UNIQUE(program, step)
+    ) STRICT;
+    CREATE INDEX puzzle_time ON puzzle_attempts(at);
+    CREATE TABLE reviews (
+      puzzle TEXT PRIMARY KEY, day TEXT NOT NULL, streak INTEGER NOT NULL CHECK(streak >= 0), due TEXT NOT NULL,
+      CHECK(date(day) IS day AND date(due) IS due)
+    ) STRICT;
+    CREATE INDEX review_schedule ON reviews(due);
+    CREATE TABLE drill_attempts (
+      id TEXT PRIMARY KEY, at INTEGER NOT NULL, name TEXT NOT NULL, position INTEGER NOT NULL,
+      side TEXT NOT NULL, complete INTEGER NOT NULL CHECK(complete IN (0, 1))
+    ) STRICT;
+    CREATE INDEX drill_time ON drill_attempts(at);
+    CREATE TABLE coordinates (
+      id TEXT PRIMARY KEY, at INTEGER NOT NULL, side TEXT NOT NULL,
+      elapsed_ms INTEGER NOT NULL, correct INTEGER NOT NULL, missed INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX coordinate_time ON coordinates(at);
+    CREATE TABLE repertoire_lines (
+      id TEXT PRIMARY KEY, at INTEGER NOT NULL, side TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX repertoire_time ON repertoire_lines(at);
+  `);
+  return db;
 }
 
 function schedule(db: DatabaseSync, puzzle: string, clean: boolean, at: number) {

@@ -3,7 +3,7 @@ import type { ProgramStep } from "../program.ts";
 import type { createProgress } from "./Stats";
 import { createWoodpecker } from "./Woodpecker";
 import { puzzleAttempt } from "./attempts";
-import { readBookmark, saveBookmark } from "./practice-bookmark";
+import { practiceBookmark } from "../practice-bookmark.ts";
 import type { PreviousAttempt } from "./attempts";
 import { notation } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
@@ -47,7 +47,7 @@ export function createPractice(
     if (programMode()) return woodpecker.active() ? puzzle : undefined;
     return puzzle?.program ? undefined : puzzle;
   };
-  const saved = progress.save && readBookmark();
+  const saved = progress.bookmark;
   const [bookmark, setBookmark] = createSignal(saved && { index: 0, attempt: saved.attempt });
   const [filters, setFilters] = createSignal(saved?.filters ?? defaults);
   const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(saved?.puzzles ?? starterPuzzles);
@@ -77,7 +77,9 @@ export function createPractice(
     if (!puzzle?.attempt || puzzle.program) return;
     const attempt = puzzle.attempt.state();
     setBookmark(attempt.solved ? undefined : { index: puzzle.index, attempt });
-    saveBookmark(attempt, filters(), { puzzles: puzzles(), cursor }, puzzle.index);
+    if (attempt.solved) return;
+    const page = { puzzles: puzzles(), cursor };
+    progress.save?.(practiceBookmark(attempt, filters(), page, puzzle.index));
   });
 
   createEffect(() => {

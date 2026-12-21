@@ -1,7 +1,10 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { accuracy, periods } from "../progress.ts";
 import type { Activity, Period, Result, Stats } from "../progress.ts";
-import { fetchStats, localPlay, postResult } from "./local-progress";
+import type { Bookmark } from "../practice-bookmark.ts";
+import { fetchStats, importProfile, localPlay, postProgress, ProfileChanged } from "./local-progress";
+import type { Profile } from "./local-progress";
+import { Icon } from "./Icon";
 import { PuzzleScores } from "./PuzzleScores";
 import { PanelSpinner, ToolPanel } from "./ToolPanel";
 import { TrainingChart } from "./TrainingChart";
@@ -124,7 +127,7 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
   );
 }
 
-export function createProgress() {
+export function createProgress(profile: Profile | undefined) {
   const [open, setOpen] = createSignal(localPlay() && window.matchMedia("(min-width: 62rem)").matches);
   const [period, setPeriod] = createSignal<Period>("Today");
   const [today, setToday] = createSignal(new Date());
@@ -142,7 +145,10 @@ export function createProgress() {
   const [failed, setFailed] = createSignal(false);
   const [unsaved, setUnsaved] = createSignal(false);
   const [synced, setSynced] = createSignal(true);
-  const pending: Result[] = [];
+  const [stale, setStale] = createSignal(false);
+  const [importing, setImporting] = createSignal(false);
+  const [importError, setImportError] = createSignal("");
+  const pending: (Result | Bookmark)[] = [];
   let saving = false;
 
   createEffect(() => {
@@ -158,13 +164,14 @@ export function createProgress() {
     saving = true;
     try {
       while (pending[0]) {
-        await postResult(pending[0]);
+        await postProgress(pending[0]);
         pending.shift();
       }
       setUnsaved(false);
       setSynced(true);
       refresh(n => n + 1);
     } catch (error) {
+      if (error instanceof ProfileChanged) setStale(true);
       console.error(error);
       setUnsaved(true);
     } finally {
@@ -172,7 +179,7 @@ export function createProgress() {
     }
   }
 
-  function save(result: Result) {
+  function save(result: Result | Bookmark) {
     setSynced(false);
     pending.push(result);
     void flush();
@@ -191,6 +198,7 @@ export function createProgress() {
       if (!signal.aborted) setStats({ period: requested, date: day, data });
     }).catch(error => {
       if (signal.aborted) return;
+      if (error instanceof ProfileChanged) setStale(true);
       console.error(error);
       setStats(undefined);
       setFailed(true);
@@ -200,10 +208,39 @@ export function createProgress() {
     onCleanup(() => controller.abort());
   });
 
+  async function load(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || !synced() || importing()) return;
+    if (!window.confirm("Replace the current profile with " + file.name + " and reload the board?")) return;
+    setImporting(true);
+    setImportError("");
+    try {
+      await importProfile(file);
+      location.reload();
+    } catch (error) {
+      setOpen(true);
+      setImportError(error instanceof Error ? error.message : "Could not load stats file.");
+      setImporting(false);
+    }
+  }
+
   function Panel() {
+    let picker!: HTMLInputElement;
     return (
       <ToolPanel title="Stats" enabled={open()} onToggle={() => setOpen(!open())}
-        detail={<Show when={unsaved()} fallback={<PanelSpinner />}><small role="alert">Unsaved</small></Show>}>
+        detail={<>
+          <Show when={unsaved()} fallback={<PanelSpinner />}><small role="alert">Unsaved</small></Show>
+          <small class={styles.name} title={profile?.name}>{profile?.name}</small>
+        </>}
+        action={<>
+          <input ref={picker} type="file" accept=".json,application/json" hidden onChange={event => load(event.currentTarget)} />
+          <button class={styles.load} aria-label="Load stats file" title="Load stats file"
+            disabled={stale() || !synced() || importing()} onClick={() => picker.click()}>
+            <Icon name="folder" />
+          </button>
+        </>}>
+        <Show when={importError()}><small role="alert">{importError()}</small></Show>
         <div class={styles.periods} aria-busy={loading()}>
           <For each={periods}>{item => (
             <button aria-pressed={displayedPeriod() === item} onClick={() => {
@@ -212,7 +249,10 @@ export function createProgress() {
             }}>{item}</button>
           )}</For>
         </div>
-        <Show when={unsaved()}><button class={game.errorBorder} onClick={flush}>Retry save</button></Show>
+        <Show when={stale()}>
+          <button class={game.errorBorder} onClick={() => location.reload()}>Profile changed · Reload</button>
+        </Show>
+        <Show when={!stale() && unsaved()}><button class={game.errorBorder} onClick={flush}>Retry save</button></Show>
         <div class={styles.results}>
           <Show when={displayedPeriod() === "Calendar"}>
             <Calendar date={date()} today={today()} activity={activity()} select={select} />
@@ -221,7 +261,7 @@ export function createProgress() {
             <Summary stats={last().data} period={last().period}
               pending={last().period === "Calendar" && last().date !== date()} />
           )}</Show>
-          <Show when={failed()}>
+          <Show when={!stale() && failed()}>
             <button class={game.errorBorder} onClick={() => refresh(n => n + 1)}>Retry stats</button>
           </Show>
         </div>
@@ -229,5 +269,5 @@ export function createProgress() {
     );
   }
 
-  return { save: localPlay() ? save : undefined, synced, unsaved, today, Panel };
+  return { bookmark: profile?.bookmark, save: localPlay() ? save : undefined, synced, unsaved, today, Panel };
 }

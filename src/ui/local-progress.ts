@@ -1,14 +1,41 @@
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
 import { isPuzzle } from "../puzzles.ts";
-import { isCount, isPuzzleProgress, maxChartBars } from "../progress.ts";
+import { isBookmark } from "../practice-bookmark.ts";
+import type { Bookmark } from "../practice-bookmark.ts";
+import { isCount, isResultId, isPuzzleProgress, maxChartBars } from "../progress.ts";
 import type { Period, PuzzleScore, Result, Stats } from "../progress.ts";
 
 export function localPlay() {
   return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 }
 
-export const localHeaders = { "X-Chess-Local": "1" };
+export const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
+export type Profile = { name: string; bookmark: Bookmark | null };
+
+export async function loadProfile(): Promise<Profile | undefined> {
+  if (!localPlay()) return;
+  const response = await fetch("/api/progress/profile", { headers: localHeaders });
+  if (!response.ok) throw new Error("Could not open the local profile.");
+  const data: unknown = await response.json();
+  if (!data || typeof data !== "object" || !("id" in data) || !isResultId(data.id)
+    || !("name" in data) || typeof data.name !== "string"
+    || !("bookmark" in data) || (data.bookmark !== null && !isBookmark(data.bookmark))) {
+    throw new Error("Invalid profile.");
+  }
+  localHeaders["X-Chess-Profile"] = data.id;
+  return { name: data.name, bookmark: data.bookmark };
+}
+
+export async function importProfile(file: File) {
+  const response = await fetch("/api/progress/profile", {
+    method: "POST",
+    headers: { ...localHeaders, "Content-Type": "application/json" },
+    body: file,
+  });
+  if (response.status === 400) throw new Error("Invalid or unsupported stats file.");
+  if (!response.ok) throw new Error("Could not load stats file.");
+}
 
 function counts(value: unknown, keys: string[]) {
   return value !== null && typeof value === "object" && keys.every(key => {
@@ -43,6 +70,8 @@ function isStats(value: unknown, period: Period): value is Stats {
       && (row.side === "white" || row.side === "black"));
 }
 
+export class ProfileChanged extends Error {}
+
 export async function fetchStats(period: Period, date: Date, signal: AbortSignal) {
   const params = new URLSearchParams({ period });
   if (period === "Calendar") {
@@ -51,20 +80,23 @@ export async function fetchStats(period: Period, date: Date, signal: AbortSignal
     params.set("day", `${date.getFullYear()}-${month}-${day}`);
   }
   const response = await fetch("/api/progress?" + params, { headers: localHeaders, signal });
+  if (response.status === 412) throw new ProfileChanged();
   if (!response.ok) throw new Error(`Stats unavailable (HTTP ${response.status}).`);
   const data: unknown = await response.json();
   if (!isStats(data, period)) throw new Error("Invalid training stats.");
   return data;
 }
 
-export async function postResult(result: Result) {
-  const response = await fetch("/api/progress", {
+export async function postProgress(result: Result | Bookmark) {
+  const body = JSON.stringify(result);
+  const response = await fetch("kind" in result ? "/api/progress" : "/api/progress/bookmark", {
     method: "POST",
     headers: { ...localHeaders, "Content-Type": "application/json" },
-    body: JSON.stringify(result),
-    keepalive: true,
+    body,
+    keepalive: body.length < 60000,
   });
-  if (response.status !== 204) throw new Error(`Could not save result (HTTP ${response.status}).`);
+  if (response.status === 412) throw new ProfileChanged();
+  if (response.status !== 204) throw new Error(`Could not save progress (HTTP ${response.status}).`);
 }
 
 function isProgram(value: unknown): value is Program {

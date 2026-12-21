@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,12 +8,13 @@ import { serveProgress } from "../server/local.ts";
 import { coordinateRun, drillAttempt, puzzleAttempt, repertoireAttempt } from "../src/ui/attempts.ts";
 import { accuracy } from "../src/progress.ts";
 import { defaults } from "../src/puzzles.ts";
-import { readBookmark, saveBookmark } from "../src/ui/practice-bookmark.ts";
+import { isBookmark, practiceBookmark } from "../src/practice-bookmark.ts";
+import { parseProfile, profileStore } from "../server/profile.ts";
 import { drills } from "../src/drills.ts";
 import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
 
 function database(t) {
-  const db = openProgress(":memory:");
+  const db = openProgress();
   t.after(() => db.close());
   return db;
 }
@@ -29,20 +30,38 @@ function day(number) {
   return new Date(2026, 0, number, 12).getTime() / 1000;
 }
 
-test("a standalone save reopens without the catalog and rejects newer versions", t => {
+test("one JSON profile reopens with its history, bookmark and editable name", t => {
   const folder = mkdtempSync(join(tmpdir(), "chess-save-"));
   t.after(() => rmSync(folder, { recursive: true }));
-  const path = join(folder, "progress.sqlite");
-  const db = openProgress(path);
+  const path = join(folder, "progress.json");
+  const store = profileStore(path);
+  const user = store.load();
+  t.after(() => user.db.close());
   const result = clean();
-  saveResult(db, result);
-  db.close();
-  const reopened = openProgress(path);
-  saveResult(reopened, result);
-  assert.equal(readStats(reopened, "All time").puzzles.attempts, 1);
-  reopened.exec("PRAGMA user_version = 5");
-  reopened.close();
-  assert.throws(() => openProgress(path), /version/);
+  saveResult(user.db, result);
+  saveResult(user.db, { ...clean(), kind: "drill", name: "Queen", position: 0, complete: true });
+  saveResult(user.db, { ...clean(), kind: "coordinates", correct: 7, missed: 1 });
+  saveResult(user.db, { ...clean(), kind: "repertoire" });
+  const attempt = puzzleAttempt(starterPuzzles[0], "white", () => {});
+  user.bookmark = practiceBookmark(attempt.state(), defaults, { puzzles: starterPuzzles, cursor: null }, 0);
+  store.save(user);
+  const file = JSON.parse(readFileSync(path, "utf8"));
+  assert.equal(file.version, 1);
+  assert.equal(file.name, "Player");
+  assert.ok(Date.parse(file.updatedAt) >= Date.parse(file.createdAt));
+  assert.equal(file.reviews.length, 1);
+  const reopened = parseProfile({ ...file, name: "Ани" });
+  t.after(() => reopened.db.close());
+  assert.equal(reopened.name, "Ани");
+  assert.deepEqual(reopened.bookmark, user.bookmark);
+  saveResult(reopened.db, result);
+  assert.deepEqual(readStats(reopened.db, "All time"), readStats(user.db, "All time"));
+  assert.throws(() => parseProfile({ ...file, version: 2 }), /version/);
+  for (const change of [{ name: " " }, { bookmark: {} }, { reviews: null }, { coordinates: [{}] },
+    { puzzle_attempts: [{ ...file.puzzle_attempts[0], side: "none" }] },
+    { puzzle_attempts: [...file.puzzle_attempts, ...file.puzzle_attempts] }]) {
+    assert.throws(() => parseProfile({ ...file, ...change }));
+  }
 });
 
 test("solves are timed while active and a retry or replay cannot erase a hint or mistake", t => {
@@ -128,23 +147,14 @@ test("accuracy distinguishes no attempts from all misses and rounds to one decim
 
 test("resuming free practice keeps untouched puzzles neutral and a miss under the original ID", t => {
   const db = database(t);
-  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  const storage = new Map();
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
-    getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
-  } });
-  t.after(() => {
-    if (old) Object.defineProperty(globalThis, "localStorage", old);
-    else delete globalThis.localStorage;
-  });
   const page = { puzzles: starterPuzzles, cursor: "1.101" };
   const filters = { ...defaults, tags: ["personalOpening"], reviews: true };
   const save = result => saveResult(db, result);
   const attempt = puzzleAttempt(starterPuzzles[1], "black", save);
   attempt.resume();
   attempt.pause();
-  saveBookmark(attempt.state(), filters, page, 1);
-  const saved = readBookmark();
+  const saved = practiceBookmark(attempt.state(), filters, page, 1);
+  assert.ok(isBookmark(saved));
   assert.deepEqual(saved.filters, filters);
   assert.equal(saved.cursor, page.cursor);
   assert.deepEqual(saved.puzzles, starterPuzzles.slice(1));
@@ -152,14 +162,11 @@ test("resuming free practice keeps untouched puzzles neutral and a miss under th
   assert.equal(db.prepare("SELECT count(*) AS n FROM reviews").get().n, 0);
   const resumed = puzzleAttempt(saved.puzzles[0], "black", save, undefined, saved.attempt);
   resumed.record("hint");
-  saveBookmark(resumed.state(), filters, saved, 0);
-  const missed = readBookmark();
+  const missed = practiceBookmark(resumed.state(), filters, saved, 0);
   assert.ok(missed.attempt.hinted);
   const final = puzzleAttempt(missed.puzzles[0], "black", save, undefined, missed.attempt);
   final.record("failure");
   final.record("success");
-  saveBookmark(final.state(), filters, missed, 0);
-  assert.equal(readBookmark(), undefined);
   assert.equal(final.state().id, attempt.state().id);
   assert.deepEqual({ ...readStats(db, "All time").puzzles }, { attempts: 1, solved: 0, repeats: 0, averageMs: 0 });
 });
@@ -288,53 +295,6 @@ test("invalid results and nonlocal requests are refused", async () => {
     const request = { url: "/api/progress", socket: { remoteAddress }, headers: { ...headers, ...extra } };
     assert.equal(await serveProgress(request, response), 403);
   }
-});
-
-test("version one saves upgrade without losing history or the review schedule", t => {
-  const folder = mkdtempSync(join(tmpdir(), "chess-upgrade-"));
-  t.after(() => rmSync(folder, { recursive: true }));
-  const path = join(folder, "progress.sqlite");
-  const db = openProgress(path);
-  saveResult(db, clean());
-  db.exec(`
-    ALTER TABLE puzzle_attempts DROP COLUMN clean;
-    ALTER TABLE puzzle_attempts ADD COLUMN solved INTEGER NOT NULL DEFAULT 1;
-    ALTER TABLE puzzle_attempts DROP COLUMN finished_at;
-    DROP INDEX program_attempt;
-    ALTER TABLE puzzle_attempts DROP COLUMN program;
-    ALTER TABLE puzzle_attempts DROP COLUMN step;
-    DROP TABLE program_puzzles;
-    DROP TABLE programs;
-    DROP TABLE repertoire_lines;
-    PRAGMA user_version = 1;
-  `);
-  db.close();
-  const upgraded = openProgress(path);
-  t.after(() => upgraded.close());
-  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 4);
-  assert.equal(readStats(upgraded, "Today").puzzles.solved, 1);
-  saveResult(upgraded, clean());
-  assert.equal(readStats(upgraded, "Today").puzzles.repeats, 1);
-});
-
-test("version three saves gain repertoire tracking without changing existing scores", t => {
-  const folder = mkdtempSync(join(tmpdir(), "chess-upgrade-"));
-  t.after(() => rmSync(folder, { recursive: true }));
-  const path = join(folder, "progress.sqlite");
-  const db = openProgress(path);
-  saveResult(db, { ...clean(), hinted: true });
-  saveResult(db, { ...clean(), kind: "drill", name: "Queen", position: 0, complete: true });
-  db.exec("DROP TABLE repertoire_lines; PRAGMA user_version = 3");
-  db.close();
-  const upgraded = openProgress(path);
-  t.after(() => upgraded.close());
-  assert.equal(readStats(upgraded, "All time").repertoire, 0);
-  repertoireAttempt("white", result => saveResult(upgraded, result))();
-  const stats = readStats(upgraded, "All time");
-  assert.equal(stats.puzzles.attempts, 1);
-  assert.equal(stats.puzzles.solved, 0);
-  assert.equal(stats.drills, 1);
-  assert.equal(stats.repertoire, 1);
 });
 
 test("Today and 7 days share the same charts while their totals change at midnight", t => {

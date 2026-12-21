@@ -19,6 +19,7 @@ import { createEditor } from "./Editor";
 import { Evaluation } from "./Evaluation";
 import { History } from "./History";
 import { Icon, PieceIcon } from "./Icon";
+import type { Profile } from "./local-progress";
 import { material } from "./material";
 import { createMoveInput } from "./MoveInput";
 import { createOpeningBook } from "./OpeningBook";
@@ -51,7 +52,7 @@ type HistoryState = Readonly<{
     | { kind: "explore" };
 }>;
 
-export function GameView(props: { config: BoardConfig; computerOptions: ComputerOptions }) {
+export function GameView(props: { config: BoardConfig; profile: Profile | undefined; computerOptions: ComputerOptions }) {
   let main!: HTMLElement;
   const shortcuts = createPanelShortcuts();
   const [history, setHistory] = createSignal<HistoryState>({ line: [createGame()], cursor: 0 });
@@ -77,7 +78,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [exploreOpen, setExploreOpen] = createSignal(false);
   const [practicePanel, setPracticePanel] = createSignal<PracticePanel>();
   const [feedback, setFeedback] = createSignal<"success" | "failure">();
-  const progress = createProgress();
+  const progress = createProgress(props.profile);
   const bottom = () => flipped() ? "black" : "white";
   const trainer = createCoordinates(bottom, progress.save);
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
@@ -400,9 +401,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       <shortcuts.Panels inert={promoting()} progress={
         <Show when={progress.save}>
           <aside class={styles.progress} aria-label="Training progress">
-            <Show when={trainer.enabled()}>
-              <section class={styles.panel} aria-label="Coordinate session"><trainer.Summary /></section>
-            </Show>
             <practice.ProgramReport />
             <progress.Panel />
           </aside>
@@ -446,7 +444,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           </div>
         </ToolPanel>
         <ToolPanel title="Coordinates" enabled={trainer.enabled()} onToggle={toggleCoordinates}>
-          <Show when={!progress.save}><trainer.Summary /></Show>
           <trainer.Controls />
         </ToolPanel>
         <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}>

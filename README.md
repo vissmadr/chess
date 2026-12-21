@@ -165,7 +165,7 @@ For spaced repetition, enable **Mix in reviews** in Filters when playing locally
 
 A hint or wrong move brings a puzzle back as early as tomorrow. Clean solves on separate days move the next review out by 3, 7, 14, 30 and finally 90 days. Solving again on the same day keeps the existing schedule. There is no daily quota.
 
-In local play, **Resume** reopens your last unfinished free practice puzzle from its setup move. The same browser and localhost address keep the current puzzle, its filters and its score. Opening a puzzle and leaving it untouched has no effect on Stats.
+In local play, **Resume** reopens your last unfinished free practice puzzle from its setup move. Your profile keeps the current puzzle, its filters and its score. Opening a puzzle and leaving it untouched has no effect on Stats.
 
 With **Filters** closed, press **S** to load, resume or advance after finishing a puzzle. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
@@ -190,9 +190,19 @@ Only one program runs at a time. After four passes, **New program** offers the p
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board. The active Woodpecker report or coordinate timer and scores appear above it. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
+Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board. The active Woodpecker report appears above it. The timer and session scores stay inside **Coordinates**. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
 
-**Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. Opening Stats, using Woodpecker or saving a result creates `data/progress.sqlite` automatically. Every browser using this local project shares the same history. There is no sign-in or separate service.
+**Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
+
+### Profile file
+
+The first local launch creates `data/progress.json` with the name **Player**. To rename the player, edit the `"name"` field in a text editor, save the file and refresh the page.
+
+Copy this file to back up your training history, review schedule, Woodpecker programs and unfinished free practice puzzle. Git ignores the file. The puzzle catalog stays in `data/puzzles.sqlite` and can be replaced independently.
+
+To restore a backup, click the folder icon beside the name, choose a JSON profile and confirm. This replaces the local profile and reloads the board. Future saves go to `data/progress.json`. Refresh any other open tabs before continuing.
+
+### Reading Stats
 
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average solve time** uses solves only. The clock pauses while the panel or tab is hidden.
@@ -211,8 +221,6 @@ Puzzle bars stack green solves above red misses. Gold bars count completed drill
 In **Calendar**, browse months and select a day to see its results. **Volume** shades days up to 150 puzzle attempts and marks completed drills, repertoire lines or full-board coordinate practice with a dot. **Accuracy** shows daily percentages, leaving days without puzzle attempts blank. The monthly percentage uses all attempts in that month. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
 
 If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
-
-To back up or move your progress, stop Vite and copy `data/progress.sqlite`. Restore it at the same path with Vite stopped. The file is ignored by Git. Reimporting `data/puzzles.sqlite` leaves your progress intact. The file includes results and the active program. The free practice bookmark stays in browser storage.
 
 ## Development
 

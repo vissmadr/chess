@@ -1,3 +1,7 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseProfile, profileStore } from "../server/profile.ts";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -11,7 +15,7 @@ import { requestProgram } from "../src/ui/local-progress.ts";
 const setup = { ...defaultProgram, size: 50 };
 
 function databases(t) {
-  const db = openProgress(":memory:");
+  const db = openProgress();
   const catalog = new DatabaseSync(":memory:");
   t.after(() => {
     db.close();
@@ -210,4 +214,23 @@ test("every pass repeats the saved positions even if the puzzle catalog changes"
   startProgram(db, databases(t).catalog, setup);
   assert.equal(readProgram(db).done, 0);
   assert.equal(readStats(db, "All time").puzzles.attempts, 200);
+});
+
+test("JSON profiles preserve the program set and the current unfinished step", t => {
+  const { catalog } = databases(t);
+  const folder = mkdtempSync(join(tmpdir(), "chess-program-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const path = join(folder, "profile.json");
+  const store = profileStore(path);
+  const user = store.load();
+  t.after(() => user.db.close());
+  startProgram(user.db, catalog, setup);
+  saveResult(user.db, answer(readProgram(user.db)));
+  saveResult(user.db, answer(readProgram(user.db), { hinted: true, solved: false }));
+  store.save(user);
+  const file = JSON.parse(readFileSync(path, "utf8"));
+  const reopened = parseProfile(file);
+  t.after(() => reopened.db.close());
+  assert.deepEqual(readProgram(reopened.db), readProgram(user.db));
+  assert.throws(() => parseProfile({ ...file, program_puzzles: file.program_puzzles.slice(1) }));
 });

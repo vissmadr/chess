@@ -49,7 +49,7 @@ export function searchPuzzles(db: DatabaseSync, query: Query, unseen = false) {
   const [origin, next] = query.cursor?.split(".").map(Number) ?? [];
   const start = origin ?? 1 + Math.floor(Math.random() * last);
   const from = next ?? start;
-  const exclude = unseen ? "AND NOT EXISTS (SELECT 1 FROM saved.reviews WHERE puzzle = puzzles.id)" : "";
+  const exclude = unseen ? "AND NOT EXISTS (SELECT 1 FROM reviews WHERE puzzle = puzzles.id)" : "";
   const statement = db.prepare(query.match ? `
     SELECT search.rowid AS position, id, rating, fen, moves
     FROM search JOIN puzzles ON puzzles.rowid = search.rowid
@@ -84,7 +84,7 @@ export function searchMixedPuzzles(db: DatabaseSync, query: Query) {
   const terms = query.match ? [query.match] : [];
   const due = db.prepare(`
     SELECT p.id, p.rating, p.fen, p.moves, r.streak
-    FROM saved.reviews r CROSS JOIN puzzles p ON p.id = r.puzzle
+    FROM reviews r CROSS JOIN puzzles p ON p.id = r.puzzle
     WHERE r.due <= date('now', 'localtime') AND p.rating BETWEEN ? AND ? ${match}
     ORDER BY r.due
   `);

@@ -63,6 +63,7 @@ export function PanelSpinner() {
 export function ToolPanel(props: {
   title: keyof typeof panels;
   detail?: JSX.Element;
+  action?: JSX.Element;
   enabled: boolean;
   onToggle: () => void;
   children: JSX.Element;
@@ -91,6 +92,7 @@ export function ToolPanel(props: {
           </span>
           {props.detail}
         </button>
+        {props.action}
       </h2>
       <Show when={props.enabled}>{props.children}</Show>
     </section>

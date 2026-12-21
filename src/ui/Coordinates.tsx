@@ -175,19 +175,14 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
     );
   }
 
-  function Summary() {
-    return (
-      <div class={styles.summary}>
-        <div><small>Time</small><strong role="timer">{stopwatch(elapsed())}</strong></div>
-        <div><small>Correct</small><strong class={styles.correct}>{correct()}</strong></div>
-        <div><small>Missed</small><strong class={styles.missed}>{missed()}</strong></div>
-      </div>
-    );
-  }
-
   function Controls() {
     return (
       <>
+        <div class={styles.summary}>
+          <div><small>Time</small><strong role="timer">{stopwatch(elapsed())}</strong></div>
+          <div><small>Correct</small><strong class={styles.correct}>{correct()}</strong></div>
+          <div><small>Missed</small><strong class={styles.missed}>{missed()}</strong></div>
+        </div>
         <div class={game.row}>
           <button class={game.primary} disabled={!targets().length} aria-keyshortcuts="S" onClick={toggleTimer}>
             {running() ? "Pause" : elapsed() ? "Resume" : "Start"}
@@ -220,5 +215,5 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
   const board = createMemo(() => enabled() ? {
     mode: mode(), showPieces: showPieces(), target: target(), feedback: feedback(), answer,
   } : undefined);
-  return { enabled, flipped, open: () => setEnabled(true), close, toggleTimer, canAnswer, largeCoordinates, board, Summary, Controls };
+  return { enabled, flipped, open: () => setEnabled(true), close, toggleTimer, canAnswer, largeCoordinates, board, Controls };
 }

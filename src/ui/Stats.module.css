@@ -1,3 +1,24 @@
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.load {
+  flex: none;
+  padding: .4rem;
+  min-height: 2rem;
+  margin-block: -.35rem;
+  margin-right: -.4rem;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.load:enabled:hover {
+  color: var(--gold);
+}
+
 .results {
   display: grid;
   gap: .875rem;

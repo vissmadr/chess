@@ -239,6 +239,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.toggle:not(:last-child) {
+  margin-right: 0;
+  padding-right: 0;
+}
+
 .toggle[aria-expanded="true"] {
   margin-bottom: -.5rem;
   padding-bottom: .5rem;
