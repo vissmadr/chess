@@ -6,7 +6,9 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
-Open **Settings** below **Moves** to choose board colors and adjust **Board brightness** and **Piece brightness** independently from 60% to 100%. Move highlights stay at full brightness. These settings apply immediately and stay in this browser. **Default** restores the colors from the [board config](public/config/board.json).
+Open **Settings** below **Moves** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** adjust independently from 60% to 100% and leave move highlights unchanged.
+
+Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 0% (off) and goes up to 100%. All settings apply immediately and stay in this browser.
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
@@ -199,7 +201,7 @@ Only one program runs at a time. After four passes, **New program** reuses the p
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board and can extend below it to show the full summary. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
+Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** opens to the left of the board and the controls sit to the right. Stats and the collapsed controls line up with the player strips. In narrower or shorter windows, Stats starts collapsed above the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
 
 **Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 
@@ -233,7 +235,7 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 
 Puzzle bars stack green solves above red misses. Gold bars count completed drills or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles and coordinates. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
 
-In **Calendar**, browse months to see daily puzzle attempts. The color scale runs from 0 to 150 or more puzzles. Hover or focus a date to see its puzzle count. Click or tap to pin it. Select the same date again, click outside or press Escape to dismiss it. At local midnight the daily goal and today's results refresh automatically. A past month stays in view.
+In **Calendar**, browse months to see daily puzzle attempts. Dates get brighter as attempts increase, reaching full brightness at 150 puzzles. Hover or focus a date to see its puzzle count. Click or tap to pin it. Select the same date again, click outside or press Escape to dismiss it. Stats keeps the last results visible during loading. If loading fails, use **Retry stats** or repeat the period or month selection. At local midnight the daily goal and today's results refresh automatically. A past month stays in view.
 
 If a save fails, keep the tab open and choose **Retry save** when Vite is available. The tab holds pending results until saved. If you dismiss the message, the recovery button in the Stats header still offers the same action. File selection errors disappear after six seconds and leave the current profile in place.
 

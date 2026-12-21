@@ -13,17 +13,17 @@ function readSetting(key: string) {
   try {
     return localStorage.getItem(key);
   } catch (error) {
-    console.warn("Could not read board settings.", error);
+    console.warn("Could not read settings.", error);
     return null;
   }
 }
 
-function createBrightness(key: string) {
+function createPercentage(key: string, min: number, fallback: number) {
   const percent = Number(readSetting(key));
   const [value, setValue] = createSignal(
-    Number.isInteger(percent) && percent >= minBrightness && percent <= 100 ? percent : 100,
+    Number.isInteger(percent) && percent >= min && percent <= 100 ? percent : fallback,
   );
-  return { key, value, setValue };
+  return { key, min, value, setValue };
 }
 
 export function createSettings(defaults: BoardConfig) {
@@ -38,8 +38,9 @@ export function createSettings(defaults: BoardConfig) {
     { name: "Plum", light: "#e5d9ec", dark: "#82678c" },
   ];
   const saved = readSetting(colorsKey);
-  const board = createBrightness("chess.boardBrightness");
-  const pieces = createBrightness("chess.pieceBrightness");
+  const board = createPercentage("chess.boardBrightness", minBrightness, 100);
+  const pieces = createPercentage("chess.pieceBrightness", minBrightness, 100);
+  const nightLight = createPercentage("chess.nightLight", 0, 0);
   const [selected, setSelected] = createSignal(presets.find(preset => preset.name === saved) ?? original);
   const [failed, setFailed] = createSignal(false);
   const config = createMemo(() => ({
@@ -57,18 +58,18 @@ export function createSettings(defaults: BoardConfig) {
       localStorage.setItem(key, value);
       setFailed(false);
     } catch (error) {
-      console.error("Could not save board settings.", error);
+      console.error("Could not save settings.", error);
       setFailed(true);
     }
   }
 
-  function Brightness(props: { label: string; setting: ReturnType<typeof createBrightness> }) {
-    const { key, value, setValue } = props.setting;
+  function PercentageSlider(props: { label: string; setting: ReturnType<typeof createPercentage> }) {
+    const { key, min, value, setValue } = props.setting;
     return (
       <label class={layout.slider} ref={element => onMount(() => element.scrollIntoView({ block: "nearest" }))}>
         {props.label}
         <strong>{value()}%</strong>
-        <input type="range" min={minBrightness} max="100" value={value()}
+        <input type="range" min={min} max="100" value={value()}
           aria-label={props.label} aria-valuetext={value() + "%"}
           onInput={event => setValue(event.currentTarget.valueAsNumber)}
           onChange={event => save(key, event.currentTarget.value)} />
@@ -80,7 +81,6 @@ export function createSettings(defaults: BoardConfig) {
     const [open, setOpen] = createSignal(false);
     return (
       <ToolPanel title="Settings" enabled={open()} onToggle={() => setOpen(!open())}>
-        <div class={styles.heading}>Board colors <strong>{selected().name}</strong></div>
         <div class={styles.presets} role="group" aria-label="Board colors">
           <For each={presets}>{preset => (
             <button aria-label={preset.name} title={preset.name} aria-pressed={selected() === preset}
@@ -92,12 +92,13 @@ export function createSettings(defaults: BoardConfig) {
             </button>
           )}</For>
         </div>
-        <Brightness label="Board brightness" setting={board} />
-        <Brightness label="Piece brightness" setting={pieces} />
-        <Show when={failed()}><ErrorNotice message="Could not save board settings in this browser." /></Show>
+        <PercentageSlider label="Board brightness" setting={board} />
+        <PercentageSlider label="Piece brightness" setting={pieces} />
+        <PercentageSlider label="Night light" setting={nightLight} />
+        <Show when={failed()}><ErrorNotice message="Could not save settings in this browser." /></Show>
       </ToolPanel>
     );
   }
 
-  return { config, pieceBrightness: pieces.value, Panel };
+  return { config, pieceBrightness: pieces.value, nightLight: nightLight.value, Panel };
 }

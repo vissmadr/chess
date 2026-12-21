@@ -10,9 +10,15 @@ export function sameMonth(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 }
 
-export function Calendar(props: { date: Date; today: Date; activity: Activity[]; select: (date: Date) => void }) {
-  const year = () => props.date.getFullYear();
-  const month = () => props.date.getMonth();
+export function Calendar(props: {
+  date: Date;
+  today: Date;
+  activity: Activity[];
+  canAdvance: boolean;
+  stepMonth: (offset: number) => void;
+}) {
+  const year = createMemo(() => props.date.getFullYear());
+  const month = createMemo(() => props.date.getMonth());
   const current = () => sameMonth(props.date, props.today);
   const length = () => new Date(year(), month() + 1, 0).getDate();
   const days = createMemo(() => Array.from({ length: length() }, (_, i) => new Date(year(), month(), i + 1)));
@@ -23,10 +29,9 @@ export function Calendar(props: { date: Date; today: Date; activity: Activity[];
   return (
     <section class={styles.calendar} aria-label="Training calendar">
       <div class={styles.navigation}>
-        <button aria-label="Previous month" onClick={() => props.select(new Date(year(), month() - 1, 1))}>‹</button>
+        <button aria-label="Previous month" onClick={() => props.stepMonth(-1)}>‹</button>
         <strong>{title()}</strong>
-        <button aria-label="Next month" disabled={current()}
-          onClick={() => props.select(new Date(year(), month() + 1, 1))}>›</button>
+        <button aria-label="Next month" disabled={!props.canAdvance} onClick={() => props.stepMonth(1)}>›</button>
       </div>
       <div class={styles.days}>
         <For each={["M", "T", "W", "T", "F", "S", "S"]}>{label => <small>{label}</small>}</For>
@@ -54,7 +59,6 @@ export function Calendar(props: { date: Date; today: Date; activity: Activity[];
           );
         }}</For>
       </div>
-      <small class={styles.legend}><span>0</span><i />150+ puzzles</small>
     </section>
   );
 }

@@ -450,6 +450,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </ToolPanel>
         <settings.Panel />
       </shortcuts.Panels>
+      <Show when={settings.nightLight() > 0}>
+        <div class={styles.nightLight} aria-hidden="true" style={{ opacity: settings.nightLight() / 100 }} />
+      </Show>
     </main>
   );
 }

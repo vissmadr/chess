@@ -20,6 +20,15 @@
   user-select: none;
 }
 
+.nightLight {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  background: #ffbf73;
+  mix-blend-mode: multiply;
+}
+
 .row, .panel h2 {
   display: flex;
   align-items: center;
@@ -83,10 +92,10 @@
   height: var(--panel-height, 48rem);
 }
 
-@media (min-width: 62rem) {
+@media (min-width: 75rem) and (min-height: 41rem) {
   .game {
     --board-width: min(var(--size), 100vw - 26rem);
-    --panel-height: max(38rem, var(--board-width) + var(--strip-height) + var(--player-icon-size));
+    --panel-height: calc(var(--board-width) + var(--strip-height) + var(--player-icon-size));
   }
 
   .game:has(.progress) {
@@ -128,7 +137,7 @@
   }
 }
 
-@media (min-width: 62rem) and (min-height: 45rem) {
+@media (min-width: 75rem) and (min-height: 45rem) {
   .progress {
     position: sticky;
     top: calc(var(--inset) + var(--panel-offset));

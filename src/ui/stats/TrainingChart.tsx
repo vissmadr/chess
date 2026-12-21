@@ -40,10 +40,10 @@ function describe(bar: TrainingBar, kind: ChartKind) {
   const total = correct + misses;
   const result = kind === "coordinates" ? correct + " correct" : correct === 1 ? "1 solve" : correct + " solves";
   const missedLabel = misses === 1 ? "1 miss" : misses + " misses";
-  const score = accuracy(correct, total);
+  const score = total ? accuracy(correct, total) + " accuracy" : undefined;
   return {
     label, day, total, result, correct, misses, missedLabel, score,
-    description: `${label}, ${result}, ${missedLabel}, ${score} accuracy`,
+    description: [label, result, missedLabel, score].filter(Boolean).join(", "),
   };
 }
 
@@ -81,10 +81,8 @@ export function TrainingChart(props: { bars: TrainingBar[]; period: Period; kind
                 <span class={popupStyles.popup} data-left={index() >= Math.floor(bars().length / 2)} aria-hidden="true">
                   <strong>{bar.label}</strong>
                   <span>{bar.result}</span>
-                  <Show when={bar.score}>
-                    <span>{bar.missedLabel}</span>
-                    <strong>{bar.score} accuracy</strong>
-                  </Show>
+                  <Show when={bar.missedLabel}><span>{bar.missedLabel}</span></Show>
+                  <Show when={bar.score}><strong>{bar.score}</strong></Show>
                 </span>
               </Show>
             </button>

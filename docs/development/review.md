@@ -8,6 +8,12 @@ For large files, identify independent responsibilities and move them behind smal
 
 Scope includes project files, generated opening data and vendored assets. Exclude the human-only directory, Git and tool metadata, local settings, installed dependencies, import caches and build outputs.
 
+## Stats and layout follow-up · 22 December 2026
+
+- The three-column layout now starts at 75rem wide and 41rem tall. At 1024 × 768 the old minimum panel height extended Stats and Settings 172 pixels below the lower player strip. Stats now stacks above the tools when the window is too small. Checked both layout boundaries, mobile portrait and landscape, and 100%, 110%, 120%, 125% and 150% zoom in Electron. In the three-column cases, the bottom edges were within half a CSS pixel of the lower king icon. Opening and closing every tool kept header heights and gaps stable.
+- With a delayed local progress response, three rapid month clicks now move three months. A temporary SQLite-backed profile verified date counts, coordinate totals and retries after a failed request in either direction. Same-month refreshes retain the focused calendar date. Empty chart intervals omit the accuracy line.
+- Verified live board and piece brightness independently on the canvas, then reloaded to confirm both values and the selected preset persisted. Also checked the Night light overlay and its saved value.
+
 ## Findings and checks
 
 - **Profiles.** Tested version 1 migration, version 2 round trips, column order, invalid rows, pending attempts, save retries and temporary file cleanup. An external file replacement could send an old tab’s result to another player. The store now refreshes the profile before checking the token and checks for file changes again before replacement. The check does not lock the file against simultaneous writers.

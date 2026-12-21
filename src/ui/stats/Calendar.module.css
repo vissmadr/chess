@@ -5,7 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.navigation, .legend {
+.navigation {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -26,12 +26,9 @@
   text-align: center;
 }
 
-.days button, .legend i {
+.days button {
   --ink: #181c1e;
   --heat: #966328;
-}
-
-.days button {
   position: relative;
   font-weight: 400;
   min-height: 2.15rem;
@@ -50,11 +47,4 @@
   z-index: 1;
   border-color: var(--gold);
   filter: none;
-}
-
-.legend i {
-  height: .55rem;
-  flex: 1;
-  background: linear-gradient(to right, var(--ink), var(--heat));
-  border-radius: .15rem;
 }

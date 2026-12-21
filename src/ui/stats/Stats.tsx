@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { accuracy, maxChartBars, periods } from "../../progress.ts";
 import type { Period, Stats } from "../../progress.ts";
 import { Calendar, sameMonth } from "./Calendar";
@@ -57,19 +57,40 @@ function emptyStats(today: Date): Stats {
 
 export function StatsPanel(props: { progress: Progress }) {
   const { profile, today, synced, unsaved, flush, stale, setStale } = props.progress;
-  const [open, setOpen] = createSignal(window.matchMedia("(min-width: 62rem)").matches);
+  const [open, setOpen] = createSignal(window.matchMedia("(min-width: 75rem) and (min-height: 41rem)").matches);
   const [period, setPeriod] = createSignal<Period>("Today");
   const [selected, setSelected] = createSignal<Date>();
   const date = () => selected() ?? today();
   const [stats, setStats] = createSignal<{ period: Period; date: Date; data: Stats }>();
   const [failed, setFailed] = createSignal(false);
   const displayedPeriod = () => stats()?.period ?? period();
-  const selectMonth = (next: Date) => setSelected(sameMonth(next, today()) ? undefined : next);
+  const requestedMonth = () => period() === "Calendar" && !failed() ? date() : stats()?.date ?? today();
   const [retry, refresh] = createSignal(0);
   const [loading, setLoading] = createSignal(false);
   const [selecting, setSelecting] = createSignal(false);
   const [fileError, setFileError] = createSignal(profile === undefined ? "Could not open the saved stats file." : "");
   const canSelect = () => !stale() && synced() && !selecting();
+
+  function selectPeriod(next: Period) {
+    batch(() => {
+      if (next === "Calendar" && displayedPeriod() !== next) setSelected(undefined);
+      if (next === period() && failed()) refresh(n => n + 1);
+      setPeriod(next);
+    });
+  }
+
+  function stepMonth(offset: number) {
+    const base = requestedMonth();
+    const next = new Date(base.getFullYear(), base.getMonth() + offset, 1);
+    if (failed() && period() === "Calendar" && sameMonth(next, date())) {
+      refresh(n => n + 1);
+      return;
+    }
+    batch(() => {
+      setSelected(sameMonth(next, today()) ? undefined : next);
+      setPeriod("Calendar");
+    });
+  }
 
   createEffect(() => {
     if (!profile || !open() || stale()) return;
@@ -140,10 +161,8 @@ export function StatsPanel(props: { progress: Progress }) {
       </>}>
       <div class={styles.periods} aria-busy={loading() || selecting()}>
         <For each={periods}>{item => (
-          <button disabled={!profile} aria-pressed={displayedPeriod() === item} onClick={() => {
-            if (item === "Calendar" && displayedPeriod() !== item) setSelected(undefined);
-            setPeriod(item);
-          }}>{item}</button>
+          <button disabled={!profile} aria-pressed={displayedPeriod() === item}
+            onClick={() => selectPeriod(item)}>{item}</button>
         )}</For>
       </div>
       <Show when={!stale() && failed()}>
@@ -156,7 +175,8 @@ export function StatsPanel(props: { progress: Progress }) {
         <Show when={stats()}>{last => (
           <Show when={last().period === "Calendar"}
             fallback={<Summary stats={last().data} period={last().period} />}>
-            <Calendar date={last().date} today={today()} activity={last().data.activity} select={selectMonth} />
+            <Calendar date={last().date} today={today()} activity={last().data.activity}
+              canAdvance={!sameMonth(requestedMonth(), today())} stepMonth={stepMonth} />
           </Show>
         )}</Show>
       </div>

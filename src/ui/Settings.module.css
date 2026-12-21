@@ -1,12 +1,3 @@
-.heading {
-  display: flex;
-  justify-content: space-between;
-}
-
-.heading strong {
-  color: var(--gold);
-}
-
 .presets {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
