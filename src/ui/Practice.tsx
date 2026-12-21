@@ -30,11 +30,14 @@ export function createPractice(
   start: (solution: Solution) => void,
 ) {
   const [programMode, setProgramMode] = createSignal(false);
+  const [filtering, setFiltering] = createSignal(false);
   createEffect(on(board, puzzle => {
-    if (puzzle) setProgramMode(!!puzzle.program);
+    if (!puzzle) return;
+    if (puzzle.program) setFiltering(false);
+    setProgramMode(!!puzzle.program);
   }));
   const woodpecker = createWoodpecker(
-    () => programMode() && visible(), progress.synced, () => board()?.program, () => solved(),
+    () => programMode() && visible(), progress, () => board()?.program,
     (next, step) => choose(next.puzzle, -1, step, next),
   );
   const solution = () => {
@@ -42,7 +45,6 @@ export function createPractice(
     if (programMode()) return woodpecker.active() ? puzzle : undefined;
     return puzzle?.program ? undefined : puzzle;
   };
-  const [filtering, setFiltering] = createSignal(false);
   const [filters, setFilters] = createSignal(defaults);
   const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(starterPuzzles);
   const index = () => solution()?.index ?? -1;
@@ -167,7 +169,10 @@ export function createPractice(
   }
 
   function message() {
-    if (solved()) return "Solved";
+    if (solved()) {
+      if (woodpecker.onCurrentStep() && !solution()?.attempt?.solved()) return "Retry to record a solve";
+      return "Solved";
+    }
     const move = expected();
     if (!move) return "";
     const game = current();

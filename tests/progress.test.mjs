@@ -54,6 +54,7 @@ test("solves are timed while active and a retry or replay cannot erase a hint or
   attempt.resume();
   now = 300;
   attempt.record("failure");
+  assert.equal(attempt.solved(), false);
   attempt.record("failure");
   attempt.pause();
   now = 18000;
@@ -61,6 +62,7 @@ test("solves are timed while active and a retry or replay cannot erase a hint or
   attempt.record("hint");
   now = 18200;
   attempt.record("success");
+  assert.equal(attempt.solved(), true);
   attempt.record("success");
   attempt.record("failure");
   assert.equal(results.length, 3);
@@ -90,6 +92,18 @@ test("review intervals advance on distinct local days and reset after a miss", t
   assert.equal(readStats(db, "7 days", now).puzzles.attempts, 13);
   assert.deepEqual({ ...readStats(db, "All time", now).puzzles },
     { attempts: 15, repeats: 14, clean: 14, assisted: 0, averageMs: 12000 });
+});
+
+test("a free practice hint followed by a later solve counts once on the solve date", t => {
+  const db = database(t);
+  const attempt = { ...clean(), hinted: true };
+  saveResult(db, { ...attempt, solved: false }, day(1));
+  saveResult(db, attempt, day(2));
+  saveResult(db, attempt, day(3));
+  const stats = readStats(db, "Calendar", new Date(day(2) * 1000));
+  assert.equal(stats.puzzles.assisted, 1);
+  assert.deepEqual(stats.activity.map(row => row.day), [2]);
+  assert.equal(db.prepare("SELECT due FROM reviews").get().due, "2026-01-03");
 });
 
 test("attempt and review writes roll back together", t => {

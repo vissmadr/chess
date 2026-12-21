@@ -3,6 +3,7 @@ import { defaultProgram, endings, passes, programMix } from "../program.ts";
 import type { Program, ProgramPuzzle, ProgramSetup, ProgramStep } from "../program.ts";
 import { requestProgram } from "./local-progress";
 import { RatingFilters } from "./PuzzleFilters";
+import type { createProgress } from "./Stats";
 import filters from "./PuzzleFilters.module.css";
 import game from "./GameView.module.css";
 import styles from "./Woodpecker.module.css";
@@ -105,9 +106,8 @@ function Report(props: { program: Program }) {
 
 export function createWoodpecker(
   visible: () => boolean,
-  synced: () => boolean,
+  progress: ReturnType<typeof createProgress>,
   current: () => ProgramStep | undefined,
-  solved: () => boolean,
   choose: (next: ProgramPuzzle, step: ProgramStep) => void,
 ) {
   const [program, setProgram] = createSignal<Program | null>();
@@ -116,12 +116,13 @@ export function createWoodpecker(
   const [creating, setCreating] = createSignal(false);
   const [ending, setEnding] = createSignal(false);
   const active = () => !!current() && current()?.id === program()?.id;
-  const ready = () => synced() && !loading() && !error() && !ending() && !creating();
-  const canAdvance = () => ready() && !!program()?.next && (!active() || (solved() && current()?.step !== program()?.done));
+  const onCurrentStep = () => active() && current()?.step === program()?.done;
+  const ready = () => progress.synced() && !loading() && !error() && !ending() && !creating();
+  const canAdvance = () => ready() && !!program()?.next && !onCurrentStep();
 
   function nextLabel(data: Program) {
     if (!active()) return "Resume program";
-    if (data.done > 0 && data.done % data.size === 0) return "Start pass " + (data.done / data.size + 1);
+    if (!onCurrentStep() && data.done % data.size === 0) return "Start pass " + (data.done / data.size + 1);
     return "Next puzzle";
   }
 
@@ -153,7 +154,8 @@ export function createWoodpecker(
   }
 
   createEffect(() => {
-    if (!visible() || !synced()) return;
+    if (!visible() || !progress.synced()) return;
+    progress.today();
     controller = new AbortController();
     void load();
     onCleanup(() => controller.abort());
@@ -167,7 +169,7 @@ export function createWoodpecker(
           <button class={game.errorBorder} onClick={() => load()}>Reload program</button>
         </Show>
         <Show when={program() === null || creating()}>
-          <Setup initial={program() ?? defaultProgram} loading={loading() || !synced()}
+          <Setup initial={program() ?? defaultProgram} loading={loading() || !progress.synced()}
             start={load} error={error()} clearError={() => setError("")} />
           <Show when={creating()}>
             <button disabled={loading()} onClick={() => {
@@ -201,7 +203,7 @@ export function createWoodpecker(
                   <small>End this set early? Saved results stay in Stats.</small>
                   <div class={game.pair}>
                     <button onClick={() => setEnding(false)}>Cancel</button>
-                    <button disabled={loading() || !synced()} onClick={() => load({ end: data().id })}>End now</button>
+                    <button disabled={loading() || !progress.synced()} onClick={() => load({ end: data().id })}>End now</button>
                   </div>
                 </Show>
               </Show>
@@ -212,5 +214,5 @@ export function createWoodpecker(
     );
   }
 
-  return { Controls, advance, active };
+  return { Controls, advance, active, onCurrentStep };
 }

@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import type { ProgramPuzzle, ProgramStep } from "../program.ts";
 import type { DrillSession } from "../drills.ts";
 import type { SaveResult } from "../progress.ts";
@@ -10,7 +11,7 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
   let started: number | undefined;
   let hinted = previous?.hinted ?? false;
   let mistaken = previous?.mistaken ?? false;
-  let solved = false;
+  const [solved, setSolved] = createSignal(false);
 
   function resume() {
     started = performance.now();
@@ -23,19 +24,19 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
   }
 
   function record(event: "hint" | "failure" | "success") {
-    if (solved || (event === "hint" && hinted) || (event === "failure" && mistaken)) return;
+    if (solved() || (event === "hint" && hinted) || (event === "failure" && mistaken)) return;
     if (event === "hint") hinted = true;
     if (event === "failure") mistaken = true;
-    if (event === "success") solved = true;
+    if (event === "success") setSolved(true);
     const now = performance.now();
     const elapsedMs = Math.round(elapsed + (now - (started ?? now)));
     save({
-      kind: "puzzle", id, side, puzzleId: puzzle.id, rating: puzzle.rating, elapsedMs, hinted, mistaken, solved,
+      kind: "puzzle", id, side, puzzleId: puzzle.id, rating: puzzle.rating, elapsedMs, hinted, mistaken, solved: solved(),
       ...(program && { program }),
     });
   }
 
-  return { resume, pause, record };
+  return { resume, pause, record, solved };
 }
 
 export function drillAttempt(selection: DrillSession, save?: SaveResult) {

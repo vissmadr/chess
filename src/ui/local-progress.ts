@@ -1,6 +1,7 @@
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
 import { isPuzzle } from "../puzzles.ts";
+import { isCount } from "../progress.ts";
 import type { Period, Result, Stats } from "../progress.ts";
 
 export function localPlay() {
@@ -12,7 +13,7 @@ export const localHeaders = { "X-Chess-Local": "1" };
 function counts(value: unknown, keys: string[]) {
   return value !== null && typeof value === "object" && keys.every(key => {
     const field = Object.getOwnPropertyDescriptor(value, key)?.value;
-    return typeof field === "number" && Number.isFinite(field) && field >= 0;
+    return isCount(field);
   });
 }
 
@@ -26,7 +27,8 @@ function isStats(value: unknown): value is Stats {
     && "drills" in value && Array.isArray(value.drills)
     && value.drills.every(row => counts(row, ["attempts", "complete"]) && typeof row.name === "string")
     && "coordinates" in value && Array.isArray(value.coordinates)
-    && value.coordinates.every(row => counts(row, ["correct", "missed", "elapsedMs", "best"])
+    && value.coordinates.every(row => counts(row, ["correct", "missed", "elapsedMs"])
+      && typeof row.best === "number" && Number.isFinite(row.best) && row.best >= 0
       && (row.side === "white" || row.side === "black"));
 }
 
@@ -55,12 +57,19 @@ export async function postResult(result: Result) {
 }
 
 function isProgram(value: unknown): value is Program {
-  if (!isProgramSetup(value) || !counts(value, ["id", "started", "today", "done"])
-    || !("rounds" in value) || !Array.isArray(value.rounds) || value.rounds.length > passes
-    || !value.rounds.every(round => counts(round, ["solved", "clean", "averageMs"]))
-    || !("next" in value) || !("done" in value)) return false;
-  const { next } = value;
-  if (next === null) return value.done === value.size * passes;
+  if (!isProgramSetup(value) || !("started" in value) || !isCount(value.started)
+    || !("id" in value) || !isCount(value.id) || value.id < 1
+    || !("done" in value) || !isCount(value.done) || value.done > value.size * passes
+    || !("today" in value) || !isCount(value.today) || value.today > value.done
+    || !("rounds" in value) || !Array.isArray(value.rounds) || !("next" in value)) return false;
+  const { next, rounds, done, size } = value;
+  if (rounds.length !== Math.ceil(done / size)) return false;
+  for (const [index, round] of rounds.entries()) {
+    const solved = Math.min(size, done - index * size);
+    if (!counts(round, ["clean", "averageMs"]) || round.solved !== solved || round.clean > solved) return false;
+  }
+  if (done === size * passes) return next === null;
+  if (next === null) return false;
   return typeof next === "object" && counts(next, ["elapsedMs"])
     && "hinted" in next && typeof next.hinted === "boolean"
     && "mistaken" in next && typeof next.mistaken === "boolean"

@@ -3,6 +3,7 @@ import { passes, programMix } from "../src/program.ts";
 import type { ProgramSetup } from "../src/program.ts";
 import { puzzleLine } from "../src/puzzle-line.ts";
 import type { Puzzle } from "../src/puzzles.ts";
+import { periodBounds } from "./progress.ts";
 import { readPuzzle, readQuery, searchPuzzles } from "./puzzles.ts";
 
 export class ProgramError extends Error {}
@@ -31,7 +32,8 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
         const pool = known.get(puzzle.id) ? repeated : fresh;
         if (pool.length >= count) continue;
         try {
-          puzzleLine(puzzle);
+          const [start] = puzzleLine(puzzle);
+          if (start?.position.turn !== side) throw new Error("Incorrect solver color in the puzzle index.");
         } catch (error) {
           console.warn("Skipping unplayable puzzle", puzzle.id, error);
           continue;
@@ -91,7 +93,7 @@ export function endProgram(db: DatabaseSync, id: number) {
   db.prepare("UPDATE programs SET ended = unixepoch() WHERE id = ? AND ended IS NULL").run(id);
 }
 
-export function readProgram(db: DatabaseSync) {
+export function readProgram(db: DatabaseSync, now = new Date()) {
   const row = db.prepare("SELECT * FROM programs ORDER BY id DESC LIMIT 1").get();
   if (!row) return null;
   if (typeof row.id !== "number" || typeof row.size !== "number" || typeof row.done !== "number") {
@@ -105,10 +107,11 @@ export function readProgram(db: DatabaseSync) {
           FROM puzzle_attempts WHERE program = ? AND solved)
     GROUP BY CAST(step / ? AS INTEGER) ORDER BY min(step)
   `).all(row.id, row.size);
+  const { from, to } = periodBounds("Today", now);
   const today = db.prepare(`
     SELECT count(*) AS count FROM puzzle_attempts
-    WHERE program = ? AND solved AND at >= unixepoch('now', 'localtime', 'start of day', 'utc')
-  `).get(row.id)?.count;
+    WHERE program = ? AND solved AND at >= ? AND at < ?
+  `).get(row.id, from, to)?.count;
   let next = null;
   if (row.ended === null) {
     const item = db.prepare(`

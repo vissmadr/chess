@@ -6,14 +6,17 @@ import { PanelSpinner, ToolPanel } from "./ToolPanel";
 import game from "./GameView.module.css";
 import styles from "./Stats.module.css";
 
-function Calendar(props: { date: Date; activity: Activity[]; select: (date: Date) => void }) {
-  const today = new Date();
+function sameMonth(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
+
+function Calendar(props: { date: Date; today: Date; activity: Activity[] | undefined; select: (date: Date) => void }) {
   const year = () => props.date.getFullYear();
   const month = () => props.date.getMonth();
-  const current = () => year() === today.getFullYear() && month() === today.getMonth();
+  const current = () => sameMonth(props.date, props.today);
   const length = () => new Date(year(), month() + 1, 0).getDate();
   const offset = () => (new Date(year(), month(), 1).getDay() + 6) % 7;
-  const total = () => props.activity.reduce((sum, item) => sum + item.puzzles, 0);
+  const total = () => props.activity?.reduce((sum, item) => sum + item.puzzles, 0);
   const monthName = createMemo(() => props.date.toLocaleDateString("en", { month: "long" }));
   const title = () => monthName() + " " + year();
 
@@ -28,15 +31,16 @@ function Calendar(props: { date: Date; activity: Activity[]; select: (date: Date
       <div class={styles.days}>
         <For each={["M", "T", "W", "T", "F", "S", "S"]}>{label => <small>{label}</small>}</For>
         <For each={Array.from({ length: length() }, (_, i) => i + 1)}>{day => {
-          const row = createMemo(() => props.activity.find(item => item.day === day));
+          const row = createMemo(() => props.activity?.find(item => item.day === day));
           const volume = () => row()?.puzzles ?? 0;
           const intensity = () => Math.min(1, volume() / 150);
-          const description = () => `${day} ${title()}, ${volume()} puzzles, ${row()?.drills ?? 0} drills, `
+          const description = () => !props.activity ? day + " " + title()
+            : `${day} ${title()}, ${volume()} puzzles, ${row()?.drills ?? 0} drills, `
             + `${row()?.coordinates ?? 0} coordinates`;
           return (
             <button aria-label={description()} title={description()} aria-pressed={props.date.getDate() === day}
-              aria-current={current() && today.getDate() === day ? "date" : undefined}
-              disabled={current() && day > today.getDate()}
+              aria-current={current() && props.today.getDate() === day ? "date" : undefined}
+              disabled={current() && day > props.today.getDate()}
               class={row()?.drills || row()?.coordinates ? styles.other : undefined}
               style={{ "grid-column": day === 1 ? offset() + 1 : undefined, "--volume": volume() ? 15 + intensity() * 85 + "%" : "0%" }}
               onClick={() => props.select(new Date(year(), month(), day))}>
@@ -46,22 +50,24 @@ function Calendar(props: { date: Date; activity: Activity[]; select: (date: Date
         }}</For>
       </div>
       <small class={styles.legend}><span>0</span><i />150+ puzzles <span>• Drills or coordinates</span></small>
-      <small>
-        {props.activity.length} active {props.activity.length === 1 ? "day" : "days"} ·{" "}
-        {total()} {total() === 1 ? "puzzle" : "puzzles"} in {monthName()}
-      </small>
+      <Show when={props.activity}>{days => (
+        <small>
+          {days().length} active {days().length === 1 ? "day" : "days"} ·{" "}
+          {total()} {total() === 1 ? "puzzle" : "puzzles"} in {monthName()}
+        </small>
+      )}</Show>
       <strong>{props.date.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}</strong>
     </section>
   );
 }
 
-function Summary(props: { stats: Stats }) {
+function Summary(props: { stats: Stats; pending: boolean }) {
   const puzzles = () => props.stats.puzzles;
   const drills = () => props.stats.drills;
   const complete = () => drills().reduce((sum, item) => sum + item.complete, 0);
   const attempts = () => drills().reduce((sum, item) => sum + item.attempts, 0);
   return (
-    <div class={styles.summary}>
+    <div class={styles.summary} aria-busy={props.pending}>
       <strong>Puzzles <span>{puzzles().attempts}</span></strong>
       <div>New / repeated <span>{puzzles().attempts - puzzles().repeats} / {puzzles().repeats}</span></div>
       <div>Clean solves <span>{puzzles().clean}</span></div>
@@ -107,8 +113,14 @@ function Summary(props: { stats: Stats }) {
 export function createProgress() {
   const [open, setOpen] = createSignal(false);
   const [period, setPeriod] = createSignal<Period>("Today");
-  const [date, setDate] = createSignal(new Date());
-  const [stats, setStats] = createSignal<Stats>();
+  const [today, setToday] = createSignal(new Date());
+  const [selected, setSelected] = createSignal<Date>();
+  const date = () => selected() ?? today();
+  const [stats, setStats] = createSignal<{ date: Date; data: Stats }>();
+  const activity = () => {
+    const last = stats();
+    if (last && sameMonth(last.date, date())) return last.data.activity;
+  };
   const [revision, refresh] = createSignal(0);
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -116,6 +128,14 @@ export function createProgress() {
   const [synced, setSynced] = createSignal(true);
   const pending: Result[] = [];
   let saving = false;
+
+  createEffect(() => {
+    if (!localPlay()) return;
+    const now = today();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = window.setTimeout(() => setToday(new Date()), midnight.getTime() - Date.now());
+    onCleanup(() => window.clearTimeout(timer));
+  });
 
   async function flush() {
     if (saving) return;
@@ -149,8 +169,9 @@ export function createProgress() {
     const { signal } = controller;
     setLoading(true);
     setFailed(false);
-    fetchStats(period(), date(), signal).then(data => {
-      if (!signal.aborted) setStats(data);
+    const day = date();
+    fetchStats(period(), day, signal).then(data => {
+      if (!signal.aborted) setStats({ date: day, data });
     }).catch(error => {
       if (signal.aborted) return;
       console.error(error);
@@ -171,7 +192,7 @@ export function createProgress() {
             <button aria-pressed={period() === item} onClick={() => {
               if (item !== period()) {
                 setStats(undefined);
-                if (item === "Calendar") setDate(new Date());
+                setSelected(undefined);
               }
               setPeriod(item);
             }}>{item}</button>
@@ -179,17 +200,17 @@ export function createProgress() {
         </div>
         <Show when={unsaved()}><button class={game.errorBorder} onClick={flush}>Retry save</button></Show>
         <Show when={period() === "Calendar"}>
-          <Calendar date={date()} activity={stats()?.activity ?? []} select={next => {
-            if (next.getMonth() !== date().getMonth()) setStats(undefined);
-            setDate(next);
-          }} />
+          <Calendar date={date()} today={today()} activity={activity()}
+            select={next => setSelected(next.toDateString() === today().toDateString() ? undefined : next)} />
         </Show>
-        <Show when={failed()} fallback={<Show when={stats()}>{data => <Summary stats={data()} />}</Show>}>
+        <Show when={failed()} fallback={
+          <Show when={stats()}>{last => <Summary stats={last().data} pending={last().date !== date()} />}</Show>
+        }>
           <button class={game.errorBorder} onClick={() => refresh(n => n + 1)}>Retry stats</button>
         </Show>
       </ToolPanel>
     );
   }
 
-  return { save: localPlay() ? save : undefined, synced, unsaved, Panel };
+  return { save: localPlay() ? save : undefined, synced, unsaved, today, Panel };
 }

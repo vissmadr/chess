@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { Puzzle } from "../src/puzzles.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { batchSize, groups, isCursor, personalOpening, ratingLimits } from "../src/puzzles.ts";
+import { batchSize, groups, isCursor, isPuzzle, personalOpening, ratingLimits } from "../src/puzzles.ts";
 
 const tags = new Set([personalOpening, ...groups.flatMap(group => group.tags)]);
 
@@ -35,10 +35,9 @@ export function readQuery(params: URLSearchParams): Query | null {
   return { min, max, match: terms.join(" AND "), cursor };
 }
 
-export function readPuzzle({ id, rating, fen, moves }: Record<string, unknown>): Puzzle {
-  if (typeof id !== "string" || typeof rating !== "number" || typeof fen !== "string" || typeof moves !== "string") {
-    throw new Error("Invalid puzzle in catalog.");
-  }
+export function readPuzzle(row: Record<string, unknown>): Puzzle {
+  if (!isPuzzle(row, ratingLimits)) throw new Error("Invalid puzzle data.");
+  const { id, rating, fen, moves } = row;
   return { id, rating, fen, moves };
 }
 

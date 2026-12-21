@@ -26,6 +26,10 @@ export type Result = { id: string; side: Color } & (PuzzleAttempt | {
 
 export type SaveResult = (result: Result) => void;
 
+export function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 export const periods = ["Today", "7 days", "All time", "Calendar"] as const;
 export type Period = typeof periods[number];
 

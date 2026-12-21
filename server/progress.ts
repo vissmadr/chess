@@ -1,12 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { passes } from "../src/program.ts";
 import { drills } from "../src/drills.ts";
+import { isCount } from "../src/progress.ts";
 import type { Period, Result } from "../src/progress.ts";
-import { ratingLimits } from "../src/puzzles.ts";
-
-function count(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
+import { isPuzzleId, ratingLimits } from "../src/puzzles.ts";
 
 export function isResult(value: unknown): value is Result {
   if (!value || typeof value !== "object" || !("kind" in value)
@@ -15,20 +12,20 @@ export function isResult(value: unknown): value is Result {
 
   if (value.kind === "drill") {
     const drill = "name" in value && drills.find(item => item.name === value.name);
-    return !!drill && "position" in value && count(value.position) && !!drill.positions[value.position]
+    return !!drill && "position" in value && isCount(value.position) && !!drill.positions[value.position]
       && "complete" in value && typeof value.complete === "boolean";
   }
-  if (!("elapsedMs" in value) || !count(value.elapsedMs)) return false;
+  if (!("elapsedMs" in value) || !isCount(value.elapsedMs)) return false;
   if (value.kind === "coordinates") {
-    return value.elapsedMs > 0 && "correct" in value && count(value.correct)
-      && "missed" in value && count(value.missed) && value.correct + value.missed > 0;
+    return value.elapsedMs > 0 && "correct" in value && isCount(value.correct)
+      && "missed" in value && isCount(value.missed) && value.correct + value.missed > 0;
   }
   return value.kind === "puzzle"
     && (!("program" in value) || (!!value.program && typeof value.program === "object"
-      && "id" in value.program && count(value.program.id) && value.program.id > 0
-      && "step" in value.program && count(value.program.step)))
-    && "puzzleId" in value && typeof value.puzzleId === "string" && /^[a-zA-Z0-9]{1,16}$/.test(value.puzzleId)
-    && "rating" in value && count(value.rating) && value.rating >= ratingLimits.min && value.rating <= ratingLimits.max
+      && "id" in value.program && isCount(value.program.id) && value.program.id > 0
+      && "step" in value.program && isCount(value.program.step)))
+    && "puzzleId" in value && isPuzzleId(value.puzzleId)
+    && "rating" in value && isCount(value.rating) && value.rating >= ratingLimits.min && value.rating <= ratingLimits.max
     && "hinted" in value && typeof value.hinted === "boolean"
     && "mistaken" in value && typeof value.mistaken === "boolean"
     && "solved" in value && typeof value.solved === "boolean"
@@ -95,7 +92,7 @@ function schedule(db: DatabaseSync, puzzle: string, clean: boolean, at: number) 
     SELECT streak, day = date(?, 'unixepoch', 'localtime') AS today FROM reviews WHERE puzzle = ?
   `).get(at, puzzle);
   // Same-day practice can flag a miss, but cannot advance a review or erase a miss.
-  if (previous?.today && clean) return;
+  if (previous?.today && (clean || previous.streak === 0)) return;
   const streak = clean ? Number(previous?.streak ?? 0) + 1 : 0;
   const days = [1, 3, 7, 14, 30][streak] ?? 90;
   db.prepare(`
@@ -147,11 +144,13 @@ export function saveResult(db: DatabaseSync, result: Result, at = Math.floor(Dat
     } else {
       const update = db.prepare(`
         UPDATE puzzle_attempts SET elapsed_ms = max(elapsed_ms, ?), hinted = max(hinted, ?),
-          mistaken = max(mistaken, ?), solved = ?, at = CASE WHEN ? AND program IS NOT NULL THEN ? ELSE at END
+          mistaken = max(mistaken, ?), solved = ?, at = CASE WHEN ? THEN ? ELSE at END
         WHERE id = ? AND puzzle = ? AND program IS ? AND step IS ? AND solved = 0
       `).run(elapsedMs, Number(hinted), Number(mistaken), Number(solved), Number(solved), at,
         attempt, puzzleId, program?.id ?? null, program?.step ?? null);
       if (program && !update.changes) throw new Error("Conflicting program attempt.");
+      // Only a hint or mistake can create a pending attempt, even if a different tab solves it.
+      if (update.changes && solved) schedule(db, puzzleId, false, at);
     }
     if (program && solved) {
       db.prepare(`
@@ -179,13 +178,20 @@ function monthActivity(db: DatabaseSync, now: Date) {
   `).all(from, to, from, to, from, to);
 }
 
+export function periodBounds(period: Period, now: Date) {
+  if (period === "All time") return { from: 0, to: Number.MAX_SAFE_INTEGER };
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+  const first = period === "7 days" ? day - 6 : day;
+  return {
+    from: new Date(year, month, first).getTime() / 1000,
+    to: new Date(year, month, day + 1).getTime() / 1000,
+  };
+}
+
 export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  if (period === "7 days") start.setDate(start.getDate() - 6);
-  const from = period === "All time" ? 0 : start.getTime() / 1000;
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const to = period === "All time" ? Number.MAX_SAFE_INTEGER : tomorrow.getTime() / 1000;
+  const { from, to } = periodBounds(period, now);
   const activity = period === "Calendar" ? monthActivity(db, now) : [];
   const puzzles = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS clean,

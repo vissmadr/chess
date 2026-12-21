@@ -5,6 +5,11 @@
   font-size: .9rem;
 }
 
+/* Keep the calendar in place while the selected day's results load. */
+.summary[aria-busy="true"] {
+  visibility: hidden;
+}
+
 .summary strong, .summary div {
   display: flex;
   justify-content: space-between;

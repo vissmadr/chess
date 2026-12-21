@@ -6,6 +6,7 @@ import { isResult, openProgress, readStats, saveResult } from "../server/progres
 import { defaultProgram, isProgramSetup, passes, programMix } from "../src/program.ts";
 import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
 import { puzzleAttempt } from "../src/ui/attempts.ts";
+import { requestProgram } from "../src/ui/local-progress.ts";
 
 const setup = { ...defaultProgram, size: 50 };
 
@@ -70,6 +71,43 @@ test("sets enforce quotas, both colors, unique puzzles, exact ratings and availa
   }
 });
 
+test("odd topic counts still balance the solver colors across the whole set", t => {
+  const { db, catalog } = databases(t);
+  startProgram(db, catalog, { ...setup, opening: 50 });
+  const rows = db.prepare("SELECT puzzle FROM program_puzzles").all();
+  assert.equal(rows.filter(row => row.puzzle.includes("white")).length, 25);
+  assert.equal(rows.filter(row => row.puzzle.includes("black")).length, 25);
+  for (const [prefix, count] of [["O", 25], ["R", 13], ["P", 12]]) {
+    assert.equal(rows.filter(row => row.puzzle.startsWith(prefix)).length, count);
+  }
+});
+
+test("mislabeled solver colors cannot fill a quota", t => {
+  const { db, catalog } = databases(t);
+  const black = starterPuzzles[1];
+  catalog.prepare("UPDATE puzzles SET fen = ?, moves = ? WHERE id LIKE 'Owhite%'").run(black.fen, black.moves);
+  t.mock.method(console, "warn", () => {});
+  assert.throws(() => startProgram(db, catalog, setup), /White has 0 of 15/);
+  assert.equal(readProgram(db), null);
+});
+
+test("the browser rejects inconsistent pass totals and unsavable positions", async t => {
+  const { db, catalog } = databases(t);
+  startProgram(db, catalog, setup);
+  saveResult(db, answer(readProgram(db)));
+  const program = readProgram(db);
+  let response = program;
+  t.mock.method(globalThis, "fetch", async () => Response.json(response));
+  const { signal } = new AbortController();
+  assert.equal((await requestProgram(signal)).done, 1);
+  const puzzle = { ...program.next.puzzle, id: "invalid id" };
+  for (const changes of [{ done: 0 }, { done: 1.5 }, { id: 0 }, { rounds: [] }, { next: null },
+    { rounds: [{ solved: 1, clean: 2, averageMs: 2000 }] }, { next: { ...program.next, puzzle } }]) {
+    response = { ...program, ...changes };
+    await assert.rejects(requestProgram(signal), /Invalid training program/);
+  }
+});
+
 test("endgame presets exhaust new matching puzzles before reusing known ones", t => {
   const { db, catalog } = databases(t);
   db.exec(`INSERT INTO reviews VALUES ('Rwhite0', '2000-01-01', 1, '2000-01-04')`);
@@ -119,6 +157,27 @@ test("an assisted step survives resume, ignores stale results and advances atomi
   assert.equal(stats.attempts, 1);
   endProgram(db, original.id);
   assert.equal(readStats(db, "Today").puzzles.assisted, 1);
+});
+
+test("resuming after midnight moves the assisted solve and its review together", t => {
+  const { db, catalog } = databases(t);
+  startProgram(db, catalog, setup);
+  const program = readProgram(db);
+  const miss = answer(program, { solved: false, mistaken: true });
+  const yesterday = new Date(2026, 2, 28);
+  const today = new Date(2026, 2, 29);
+  const midnight = today.getTime() / 1000;
+  saveResult(db, miss, midnight - 1);
+  assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 1);
+  // Another tab can finish this step without knowing about the first tab's miss.
+  saveResult(db, answer(program), midnight);
+  saveResult(db, answer(program), new Date(2026, 2, 30).getTime() / 1000);
+  assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 0);
+  assert.equal(readStats(db, "Calendar", today).puzzles.assisted, 1);
+  assert.equal(readProgram(db, yesterday).today, 0);
+  assert.equal(readProgram(db, today).today, 1);
+  assert.deepEqual({ ...db.prepare("SELECT day, streak, due FROM reviews").get() },
+    { day: "2026-03-29", streak: 0, due: "2026-03-30" });
 });
 
 test("every pass repeats the saved positions even if the puzzle catalog changes", t => {
