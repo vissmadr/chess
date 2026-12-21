@@ -111,7 +111,7 @@ Open **Drills** and choose a technique, your color and one of five positions. **
 | Group | Techniques |
 | --- | --- |
 | Checkmates | Queen, rook, two rooks, two bishops, bishop and knight |
-| Pawn endgames | King and pawn, key squares, opposition, catching a pawn, pawn races |
+| Pawn endgames | King and pawn key squares, opposition, catching a pawn, pawn races |
 | Rook endgames | Lucena, Philidor, rook against a pawn |
 | Minor piece endgames | Bishop and rook pawn, defending against the wrong bishop |
 
@@ -214,7 +214,7 @@ Keep personal profiles outside the public repository. Copy the JSON file to back
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. The clock pauses while the panel or tab is hidden.
 - **Woodpecker** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
 - **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
-- **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit. Tracking starts with this update.
+- **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
 **Today**, **7 days** and **All time** show separate graphs for puzzles, drills and repertoire lines. All three use the same time intervals, each with its own vertical scale.
@@ -226,7 +226,7 @@ Puzzle bars stack green solves above red misses. Gold bars count completed drill
 
 In **Calendar**, browse months and select a day to see its results. **Volume** shades days up to 150 puzzle attempts and marks completed drills, repertoire lines or full-board coordinate practice with a dot. **Accuracy** shows daily percentages, leaving days without puzzle attempts blank. The monthly percentage uses all attempts in that month. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
 
-If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
+If a save fails, keep the tab open and choose **Retry save** when Vite is available. The tab holds pending results until saved. If you dismiss the message, the recovery button in the Stats header still offers the same action. File selection errors disappear after six seconds and leave the current profile in place.
 
 ## Development
 
@@ -248,7 +248,7 @@ Rebuild any puzzle database created before the Personal Opening filter by rerunn
 - `npm test` runs every `tests/*.test.mjs` file against the TypeScript source using Node’s built-in test runner.
 - `python3 -B -m unittest discover -s tests` tests the puzzle importer.
 - `npm run check` checks TypeScript.
-- `npm run build` checks types and builds the app and worker in `dist/`.
+- `npm run build` checks types and builds the app and copies the bundled worker and public assets into `dist/`.
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 

@@ -3,7 +3,7 @@ import type { Color } from "./rules/index.ts";
 
 export type PuzzleProgress = { elapsedMs: number; hinted: boolean; mistaken: boolean };
 
-export type PuzzleAttempt = PuzzleProgress & {
+type PuzzleAttempt = PuzzleProgress & {
   kind: "puzzle";
   puzzleId: string;
   program?: ProgramStep;
@@ -11,14 +11,15 @@ export type PuzzleAttempt = PuzzleProgress & {
   solved: boolean;
 };
 
-export type Result = { id: string; side: Color } & (PuzzleAttempt | {
+export type Completion = {
   kind: "drill";
   name: string;
   position: number;
-  complete: boolean;
 } | {
   kind: "repertoire";
-} | {
+};
+
+export type Result = { id: string; side: Color } & (PuzzleAttempt | Completion | {
   kind: "coordinates";
   elapsedMs: number;
   correct: number;
@@ -32,7 +33,7 @@ export function isCount(value: unknown): value is number {
 }
 
 export function isResultId(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 }
 
 export function isPuzzleProgress(value: unknown): value is PuzzleProgress {
@@ -63,5 +64,5 @@ export type Stats = {
   puzzles: PuzzleScore & { repeats: number };
   drills: number;
   repertoire: number;
-  coordinates: { side: Color; correct: number; missed: number; elapsedMs: number; best: number }[];
+  coordinates: { side: Color; correct: number; missed: number; best: number }[];
 };

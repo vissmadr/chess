@@ -1,5 +1,5 @@
 import { pieceAt, squareName } from "./board-position.ts";
-import { notation, uci } from "./game.ts";
+import { notation, uci } from "./notation.ts";
 import type { Game } from "./game.ts";
 import type { LegalMove } from "./position.ts";
 

@@ -2,7 +2,7 @@ import { batch, createMemo, createSignal, For } from "solid-js";
 import { castles, colorOf, createGame } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
 import { editorDraft, movePiece, placePiece } from "./editor-draft";
-import { describe } from "./piece-art";
+import { describe } from "./board/piece-art";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
 

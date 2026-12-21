@@ -1,74 +1,24 @@
-import { applyMove, drawClaim, findUciMove, pieceAt, uci } from "../rules/index.ts";
-import type { Game, LegalMove } from "../rules/index.ts";
+import { applyMove, drawClaim, resetsHalfmoveClock, uci } from "../rules/index.ts";
+import type { Game } from "../rules/index.ts";
+import { legalMove, startSearch } from "./lozza-uci.ts";
+import type { Evaluation, SearchLimits } from "./lozza-uci.ts";
 import { searchWorker } from "./search-worker.ts";
 import type { Analyze, Candidate, EngineReply, EngineSearch } from "./types.ts";
 
-export type Difficulty = Readonly<{
-  milliseconds: number;
-  depth?: number;
+export type Difficulty = SearchLimits & Readonly<{
   variation?: Readonly<{ chance: number; lines: number }>;
 }>;
-
-function positionCommand(game: Game) {
-  const moves = [];
-  let start = game;
-  while (start.previous && start.lastMove && start.position.halfmoves > 0) {
-    moves.push(uci(start.lastMove));
-    start = start.previous;
-  }
-  // Lozza ignores move counters. Keep arbitrary fullmove numbers in the app.
-  const fen = `${start.key} ${start.position.halfmoves} 1`;
-  return "position fen " + fen + (moves.length ? " moves " + moves.reverse().join(" ") : "");
-}
 
 function resetMoves(game: Game) {
   // At 98 halfmoves the opponent might claim by announcing their next move.
   if (game.position.halfmoves < 98) return [];
-  return game.moves.filter(move =>
-    move.capture !== undefined || pieceAt(game.position.squares, move.from)?.toLowerCase() === "p"
-  ).map(uci);
+  return game.moves.filter(move => resetsHalfmoveClock(game.position, move)).map(uci);
 }
 
 function chooseRank(game: Game, variation: Difficulty["variation"], random: () => number) {
   if (!variation || game.moves.length < 2 || random() >= variation.chance) return 1;
   const lines = Math.min(variation.lines, game.moves.length);
   return 2 + Math.floor(random() * (lines - 1));
-}
-
-type Evaluation = Readonly<{
-  move: string | undefined;
-  score: number;
-  mate: boolean;
-  lowerBound: boolean;
-}>;
-
-function ranksAhead(line: Evaluation, previous: Evaluation) {
-  if (line.mate !== previous.mate) return line.mate ? line.score > 0 : previous.score < 0;
-  if (!line.mate || Math.sign(line.score) !== Math.sign(previous.score)) return line.score > previous.score;
-  // Prefer a faster win or a longer defense against mate.
-  return line.score < previous.score;
-}
-
-function readEvaluation(line: string, report: Evaluation[]) {
-  // Lozza reports bound types in place of the score unit.
-  const evaluation = line.match(/\bscore (cp|mate|upperbound|lowerbound) (-?\d+)(?: (upperbound|lowerbound))?/);
-  if (!evaluation) return;
-  const [, unit, value, bound] = evaluation;
-  const rank = Number(line.match(/\bmultipv (\d+)/)?.[1] ?? 1);
-  // Lozza repeats the whole list after each new line it finds.
-  if (rank === 1) report.length = 0;
-  if (rank !== report.length + 1) return;
-  const entry = {
-    move: line.match(/\bpv (\S+)/)?.[1],
-    score: Number(value),
-    mate: unit === "mate",
-    lowerBound: unit === "lowerbound" || bound === "lowerbound",
-  };
-  // Lower ranks can still be from the previous depth when time runs out.
-  const previous = report.at(-1);
-  if (previous && (!previous.move || !entry.move || ranksAhead(entry, previous))) return;
-  if (report.some(other => other.move === entry.move)) return;
-  report.push(entry);
 }
 
 function selectAlternative(report: readonly Evaluation[], rank: number, resets: readonly string[]) {
@@ -103,53 +53,6 @@ export function startLozza(
     const alternative = selectAlternative(report, rank, resets);
     return { move: alternative ? legalMove(game, alternative) : move };
   });
-}
-
-function startSearch<T>(
-  game: Game,
-  { depth, milliseconds }: Difficulty,
-  rank: number,
-  send: (command: string) => void,
-  finish: (best: LegalMove, report: readonly Evaluation[]) => T,
-) {
-  const report: Evaluation[] = [];
-  let phase: "uci" | "ready" | "search" = "uci";
-  send("uci");
-
-  return (data: unknown): T | undefined => {
-    if (typeof data !== "string") throw new Error("Expected a UCI message.");
-    const line = data.trim();
-    if (phase === "uci") {
-      if (line === "uciok") {
-        phase = "ready";
-        send("setoption name Hash value 4");
-        if (rank > 1) send("setoption name MultiPV value " + rank);
-        send("isready");
-      }
-      return;
-    }
-    if (phase === "ready") {
-      if (line === "readyok") {
-        phase = "search";
-        send(positionCommand(game));
-        send("go movetime " + milliseconds + (depth ? " depth " + depth : ""));
-      }
-      return;
-    }
-    if (line.startsWith("info ")) {
-      if (!line.startsWith("info string ")) readEvaluation(line, report);
-      return;
-    }
-    const best = line.match(/^bestmove\s+(\S+)/)?.[1];
-    if (!best) return;
-    return finish(legalMove(game, best), report);
-  };
-}
-
-function legalMove(game: Game, text: string) {
-  const move = findUciMove(game, text);
-  if (!move) throw new Error("Illegal UCI move: " + text);
-  return move;
 }
 
 export function createLozzaSearch(workerUrl: string, difficulty: Difficulty): EngineSearch {

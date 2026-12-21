@@ -1,8 +1,9 @@
-import { accessSync, constants, existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { parseEnv } from "node:util";
 import { chooseProfile } from "./profile-dialog.ts";
+import { replaceFile } from "./replace-file.ts";
 import { profileStore } from "./profile.ts";
 
 export class SelectionError extends Error {}
@@ -19,9 +20,7 @@ function remember(env: string, path: string) {
   const next = setting.test(text) ? text.replace(setting, () => line)
     : text + (text && !text.endsWith("\n") ? "\n" : "") + line + "\n";
   if (parseEnv(next).CHESS_PROFILE_PATH !== path) throw new SelectionError("Choose a simpler file name.");
-  const temp = env + "." + process.pid + ".tmp";
-  writeFileSync(temp, next, { mode: 0o600, flush: true });
-  renameSync(temp, env);
+  replaceFile(env, next);
 }
 
 export function profileSelection(env = ".env.local", choose = chooseProfile) {

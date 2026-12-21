@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { saveResult } from "../server/progress.ts";
+import { readStats } from "../server/stats.ts";
+import { clean, coordinateResult, database, day, drillResult } from "./progress-fixtures.mjs";
+
+test("Today and 7 days share the same charts while their totals change at midnight", t => {
+  const db = database(t);
+  const midnight = new Date(2026, 0, 7);
+  const start = midnight.getTime() / 1000;
+  const drill = drillResult();
+  saveResult(db, clean(), start - 1);
+  saveResult(db, drill, start - 1);
+  saveResult(db, { ...clean(), solved: false, hinted: true }, start);
+
+  const today = readStats(db, "Today", midnight);
+  const week = readStats(db, "7 days", midnight);
+  assert.deepEqual(today.chart, week.chart);
+  assert.equal(today.chart.length, 7);
+  assert.deepEqual(today.chart.slice(-2).map(bar => [bar.attempts, bar.solved, bar.drills]),
+    [[1, 1, 1], [1, 0, 0]]);
+  assert.equal(today.puzzles.attempts, 1);
+  assert.equal(today.puzzles.solved, 0);
+  assert.equal(today.drills, 0);
+  assert.equal(week.puzzles.attempts, 2);
+  assert.equal(week.drills, 1);
+
+  const tomorrow = readStats(db, "Today", new Date(2026, 0, 8));
+  assert.equal(tomorrow.puzzles.attempts, 0);
+  assert.deepEqual(tomorrow.chart.slice(0, 6), today.chart.slice(1));
+  assert.equal(tomorrow.chart.at(-1).attempts, 0);
+});
+
+test("weekly bars and totals share local dates across year and daylight saving boundaries", t => {
+  for (const date of [new Date(2026, 0, 3), new Date(2026, 2, 31), new Date(2026, 9, 27)]) {
+    const db = database(t);
+    const midnight = offset => new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+    const start = midnight(-6).getTime() / 1000;
+    const end = midnight(1).getTime() / 1000;
+    saveResult(db, clean(), start - 1);
+    saveResult(db, clean(), start);
+    saveResult(db, { ...clean(), solved: false, hinted: true }, start + 1);
+    saveResult(db, { ...clean(), mistaken: true }, end - 1);
+    saveResult(db, clean(), end);
+    for (const at of [start - 1, start, end - 2, end - 1, end]) {
+      saveResult(db, drillResult(), at);
+    }
+    const stats = readStats(db, "7 days", date);
+    assert.deepEqual(readStats(db, "Today", date).chart, stats.chart);
+    assert.equal(stats.chart.length, 7);
+    for (const [index, bar] of stats.chart.entries()) {
+      assert.equal(bar.from, midnight(index - 6).getTime() / 1000);
+      assert.equal(bar.to, midnight(index - 5).getTime() / 1000);
+      assert.equal(bar.attempts, index === 0 ? 2 : index === 6 ? 1 : 0);
+      assert.equal(bar.solved, index === 0 ? 1 : 0);
+      assert.equal(bar.drills, index === 0 ? 1 : index === 6 ? 2 : 0);
+    }
+    assert.equal(stats.puzzles.attempts, 3);
+    assert.equal(stats.puzzles.solved, 1);
+    assert.equal(stats.drills, 3);
+    assert.ok(readStats(db, "7 days", midnight(-14)).chart.every(bar => bar.attempts === 0));
+  }
+});
+
+test("all-time bars include idle days and group longer histories without losing attempts", t => {
+  const db = database(t);
+  const now = new Date(day(3) * 1000);
+  assert.equal(readStats(db, "All time", now).chart[0].attempts, 0);
+  saveResult(db, clean(), day(1));
+  saveResult(db, { ...clean(), solved: false, hinted: true }, day(3));
+  assert.deepEqual(readStats(db, "All time", now).chart.map(bar => [bar.attempts, bar.solved]),
+    [[1, 1], [0, 0], [1, 0]]);
+  for (let i = 4; i <= 800; i++) saveResult(db, clean(), day(i));
+  const stats = readStats(db, "All time", new Date(day(801) * 1000));
+  assert.equal(stats.chart.length, 10);
+  assert.equal(stats.chart[0].from, new Date(2026, 0, 1).getTime() / 1000);
+  assert.equal(stats.chart.at(-1).to, new Date(2026, 0, 802).getTime() / 1000);
+  for (let i = 1; i < stats.chart.length; i++) assert.equal(stats.chart[i - 1].to, stats.chart[i].from);
+  assert.equal(stats.chart.reduce((sum, bar) => sum + bar.attempts, 0), stats.puzzles.attempts);
+  assert.equal(stats.chart.reduce((sum, bar) => sum + bar.solved, 0), stats.puzzles.solved);
+  assert.deepEqual(readStats(db, "Calendar", now).chart, []);
+});
+
+test("all-time graphs share intervals from the first completion through the last training result", t => {
+  const db = database(t);
+  for (const at of [day(1), day(2), day(3), day(20)]) {
+    saveResult(db, drillResult(), at);
+  }
+  saveResult(db, clean(), day(3));
+  const stats = readStats(db, "All time", new Date(day(18) * 1000));
+  assert.equal(stats.chart.length, 10);
+  assert.deepEqual(stats.chart.map(bar => bar.drills), [2, 1, 0, 0, 0, 0, 0, 0, 0, 1]);
+  assert.equal(stats.chart[1].solved, 1);
+  assert.equal(stats.chart.reduce((sum, bar) => sum + bar.drills, 0), stats.drills);
+});
+
+test("calendar queries group all activities by local day and bound detail to one day", t => {
+  const db = database(t);
+  const date = new Date(2026, 2, 29);
+  const start = date.getTime() / 1000;
+  const end = new Date(2026, 2, 30).getTime() / 1000;
+  saveResult(db, clean("one"), start - 1);
+  saveResult(db, clean("two"), start);
+  saveResult(db, clean("three"), end - 1);
+  saveResult(db, clean("four"), end);
+  saveResult(db, clean("five"), new Date(2026, 3, 1).getTime() / 1000);
+  saveResult(db, drillResult(), start);
+  saveResult(db, coordinateResult(), end);
+  const stats = readStats(db, "Calendar", date);
+  assert.deepEqual(stats.activity.map(row => ({ ...row })), [
+    { day: 28, puzzles: 1, solved: 1, drills: 0, repertoire: 0, coordinates: 0 },
+    { day: 29, puzzles: 2, solved: 2, drills: 1, repertoire: 0, coordinates: 0 },
+    { day: 30, puzzles: 1, solved: 1, drills: 0, repertoire: 0, coordinates: 8 },
+  ]);
+  assert.equal(stats.puzzles.attempts, 2);
+  assert.equal(stats.drills, 1);
+  assert.equal(stats.coordinates.length, 0);
+  assert.equal(readStats(db, "Calendar", new Date(2026, 1, 1)).activity.length, 0);
+});

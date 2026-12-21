@@ -6,7 +6,6 @@ import { Script } from "node:vm";
 import { startAnalysis, startLozza } from "../src/engines/lozza.ts";
 import { createComputerOptions } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
-import { startingFen } from "../src/rules/fen.ts";
 import { applyMove, createGame, drawClaim, toFen, uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
 
@@ -84,6 +83,19 @@ test("analysis omits stale lower ranks when a partial search contradicts the bes
     read("info multipv 2 score " + second + " pv d2d4");
     assert.deepEqual(read("bestmove e2e4").map(line => uci(line.move)), ["e2e4"]);
   }
+});
+
+test("a gap closes the current report until a new principal line arrives", () => {
+  const read = startAnalysis(createGame(), 750, () => {});
+  read("uciok");
+  read("readyok");
+  read("info multipv 1 score cp 30 pv e2e4");
+  read("info multipv 3 score cp 10 pv g1f3");
+  read("info multipv 2 score cp 20 pv d2d4");
+  assert.deepEqual(read("bestmove e2e4").map(line => uci(line.move)), ["e2e4"]);
+  read("info multipv 1 score cp 32 pv e2e4");
+  read("info multipv 2 score cp 21 pv d2d4");
+  assert.deepEqual(read("bestmove e2e4").map(line => uci(line.move)), ["e2e4", "d2d4"]);
 });
 
 test("a forced defense uses the evaluation after the move, keeping the original move and White's perspective", async t => {
@@ -233,7 +245,8 @@ test("Lozza receives its own options and reports scores without a multipv field"
 });
 
 test("UCI engines get reversible history with a supported fullmove number", () => {
-  const start = play(createGame(startingFen.replace(/1$/, "99999999999999999999")), "e2e4", "e7e5");
+  const fenWithLargeCounter = toFen(createGame().position).replace(/1$/, "99999999999999999999");
+  const start = play(createGame(fenWithLargeCounter), "e2e4", "e7e5");
   const game = play(start, "g1f3", "b8c6");
   const { commands, read } = uciSession(game);
   read("uciok");

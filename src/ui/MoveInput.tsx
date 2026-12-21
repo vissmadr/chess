@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup }
 import { matchingMoves, movePrefixLength, notation, pieceAt, promotions, squareName } from "../rules/index.ts";
 import type { Game, Move, Promotion } from "../rules/index.ts";
 import { Icon } from "./Icon";
-import { describe } from "./piece-art";
+import { describe } from "./board/piece-art";
 import gameStyles from "./GameView.module.css";
 import styles from "./MoveInput.module.css";
 

@@ -32,7 +32,7 @@ export function repertoireName(book: OpeningBook, side: Color, game: Game) {
   return first.family;
 }
 
-export function createTrainingLine(side: Color, history: readonly Game[] = [], random = Math.random) {
+export function createTrainingLine(side: Color, history: readonly Game[], random = Math.random) {
   const replies = new Map<string, string>();
 
   function remember(game: Game) {
@@ -42,7 +42,7 @@ export function createTrainingLine(side: Color, history: readonly Game[] = [], r
 
   for (const game of history) remember(game);
 
-  function step(book: OpeningBook, game: Game, atEnd = true): TrainingStep | undefined {
+  function step(book: OpeningBook, game: Game, atEnd: boolean): TrainingStep | undefined {
     if (game.result) return;
     const choices = book.positions.get(game.key)?.[side]?.moves;
     if (!choices) return;

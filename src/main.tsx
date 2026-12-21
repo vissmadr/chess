@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 
 import { createComputerOptions } from "./engines/presets";
 import { GameView } from "./ui/GameView";
-import { loadBoardConfig } from "./ui/board-config";
+import { loadBoardConfig } from "./ui/board/config";
 import { loadProfile } from "./ui/local-progress";
 import "./ui/page.css";
 

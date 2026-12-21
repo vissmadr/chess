@@ -1,28 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { readBroadcast } from "../scripts/broadcasts.mjs";
-import { gameCount, isBookMove, openingHistory, openingName, readOpeningBook } from "../src/openings/index.ts";
+import { gameCount, isBookMove, openingName, readOpeningBook } from "../src/openings/index.ts";
 import { applyMove, createGame, toFen, uci } from "../src/rules/index.ts";
+import { book, start } from "./opening-fixtures.mjs";
 import { play } from "./fixtures.mjs";
 
-const load = name => JSON.parse(readFileSync("public/openings/" + name + ".json", "utf8"));
-const book = readOpeningBook(load("lines"), load("positions"));
-
-test("Explore loads only distinct personal variations with indexed moves", () => {
+test("Explore lists distinct personal variations", () => {
   const families = [...new Set(book.lines.map(line => line.family))];
   assert.deepEqual(families, ["King's Indian Attack", "King's Indian Defense", "Pirc Defense"]);
   const labels = book.lines.map(line => line.family + " " + line.name);
   assert.equal(new Set(labels).size, labels.length);
-  for (const line of book.lines) {
-    const history = openingHistory(line);
-    for (const game of history.slice(1)) {
-      const entries = book.positions.get(game.previous.key)?.moves;
-      assert.ok(entries?.some(move => move.uci === uci(game.lastMove)), game.key);
-    }
-    assert.ok(book.positions.has(history.at(-1).key));
-  }
 });
 
 test("every continuation in the wider statistics is legal and ordered by frequency", () => {
@@ -53,7 +42,7 @@ test("broadcast identity uses the whole game and tolerates annotations and an ex
 [WhiteElo "2200"]
 [BlackElo "2999"]
 [Result "1-0"]`;
-  const fen = toFen(createGame().position);
+  const fen = toFen(start.position);
   const game = readBroadcast(tags + "\n\n1. e4 e5 2. Nf3 1-0");
   assert.deepEqual(game.opening, ["e4", "e5", "Nf3"]);
   assert.equal(game.result, 0);
@@ -76,7 +65,6 @@ test("broadcast identity uses the whole game and tolerates annotations and an ex
 });
 
 test("book moves follow the position across transpositions", () => {
-  const start = createGame();
   const a = play(start, "d2d4", "g8f6", "c2c4", "g7g6");
   const b = play(start, "c2c4", "g8f6", "d2d4", "g7g6");
   assert.equal(a.key, b.key);
@@ -91,20 +79,20 @@ test("book moves follow the position across transpositions", () => {
 });
 
 test("opening names do not excuse losing moves", () => {
-  const game = play(createGame(), "e2e4", "e7e5", "e1e2");
+  const game = play(start, "e2e4", "e7e5", "e1e2");
   assert.match(openingName(book, game), /Bongcloud/);
   assert.equal(isBookMove(book, game), false);
   assert.equal(isBookMove(book, game.previous), true);
-  assert.equal(isBookMove(book, play(createGame(), "f2f3")), false);
+  assert.equal(isBookMove(book, play(start, "f2f3")), false);
 });
 
 test("malformed lines and statistics fail at load", () => {
   assert.throws(() => readOpeningBook([], []), /lines/);
   assert.throws(() => readOpeningBook(book.lines, [["key", "", [["e2e4", 1, -1, 0, true]]]]), /move/);
   const entry = ["e2e4", 1, 2, 3, true];
-  const read = moves => readOpeningBook(book.lines, [[createGame().key, "", moves]]);
+  const read = moves => readOpeningBook(book.lines, [[start.key, "", moves]]);
   const choices = (moves, variations = [0]) => readOpeningBook(book.lines, [
-    [createGame().key, "", [entry], moves, ["e2e4"], variations, [1]],
+    [start.key, "", [entry], moves, ["e2e4"], variations, [1]],
   ]);
   assert.throws(() => choices(["e2e4"], [book.lines.length]), /Unknown repertoire variation/);
   assert.throws(() => choices(["e2e4"], [0, 0]), /Invalid repertoire variations/);

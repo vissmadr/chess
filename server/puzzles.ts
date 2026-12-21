@@ -1,9 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
-import type { Puzzle } from "../src/puzzles.ts";
+import type { Filters, Puzzle } from "../src/puzzles.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { batchSize, groups, isCursor, isPuzzle, personalOpening, ratingLimits } from "../src/puzzles.ts";
-
-const tags = new Set([personalOpening, ...groups.flatMap(group => group.tags)]);
+import { batchSize, groups, isCursor, isPuzzle, isPuzzleTag, personalOpening, ratingLimits } from "../src/puzzles.ts";
 
 type Query = { min: number; max: number; match: string; cursor: string | null };
 
@@ -15,11 +13,19 @@ export function readQuery(params: URLSearchParams): Query | null {
   const cursor = params.get("cursor");
   if (!Number.isInteger(min) || !Number.isInteger(max) || min < ratingLimits.min || max > ratingLimits.max || min > max) return null;
   if (popular !== "true" && popular !== "false") return null;
-  if (selected.some(tag => !tags.has(tag))) return null;
+  if (!selected.every(isPuzzleTag)) return null;
   if (cursor !== null && !isCursor(cursor)) return null;
 
+  return puzzleQuery({ min, max, popular: popular === "true" }, selected, cursor);
+}
+
+export function puzzleQuery(
+  { min, max, popular }: Pick<Filters, "min" | "max" | "popular">,
+  selected: string[],
+  cursor: string | null = null,
+): Query {
   const terms = [];
-  if (popular === "true") terms.push("popular");
+  if (popular) terms.push("popular");
   if (selected.includes(personalOpening)) terms.push(personalOpening);
   for (const group of groups) {
     const matches = group.tags.filter(tag => selected.includes(tag));

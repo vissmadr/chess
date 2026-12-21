@@ -3,11 +3,13 @@ import { test } from "node:test";
 
 import config from "../public/config/board.json" with { type: "json" };
 import { createGame, squareName, toFen } from "../src/rules/index.ts";
-import { parseBoardConfig } from "../src/ui/board-config.ts";
+import { parseBoardConfig } from "../src/ui/board/config.ts";
 import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingTargets } from "../src/ui/coordinate-training.ts";
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
-import { createPieceTransitions } from "../src/ui/piece-transitions.ts";
+import { squareCenter as center } from "../src/ui/board/geometry.ts";
+import { createBoardPointer } from "../src/ui/board/pointer.ts";
+import { createPieceTransitions } from "../src/ui/board/piece-transitions.ts";
 import { play } from "./fixtures.mjs";
 
 test("board settings validate the shipped file and allow the previous promotion default", () => {
@@ -29,6 +31,37 @@ test("board settings reject unknown fields, unsafe timer delays, invalid colors 
     const invalid = { ...config, [section]: { ...config[section], [key]: value } };
     assert.throws(() => parseBoardConfig(invalid), new RegExp(section + "\\." + key));
   }
+});
+
+test("a flipped drag uses the release point and releases capture once, even outside the board", () => {
+  const captures = new Set();
+  const layer = {
+    setPointerCapture: id => captures.add(id),
+    hasPointerCapture: id => captures.has(id),
+    releasePointerCapture: id => captures.delete(id),
+    setAttribute() {},
+    removeAttribute() {},
+  };
+  const canvas = { getBoundingClientRect: () => ({ top: 4.5, left: 10.5, width: 400, height: 400 }) };
+  const pickups = [];
+  const pointer = createBoardPointer({
+    config, canvas: () => canvas, flipped: () => true, reducedMotion: () => true,
+    piece: index => index === 63 ? "R" : null, pickup: index => pickups.push(index), requestDraw() {},
+  });
+  const event = { pointerId: 2, isPrimary: true, button: 0, currentTarget: layer, clientX: 35.5, clientY: 29.5 };
+  assert.equal(pointer.start(event, 8), 63);
+  pointer.move({ ...event, clientX: 36.5 });
+  assert.equal(pointer.frame(0), undefined);
+  pointer.move({ ...event, clientX: 85.5 });
+  assert.equal(pointer.frame(0).target, 62);
+  assert.equal(pointer.release({ ...event, pointerId: 3 }), undefined);
+  const release = pointer.release({ ...event, type: "pointerup", clientX: 410.5 });
+  assert.equal(release.previousSelection, 8);
+  assert.equal(release.destination, null);
+  assert.deepEqual(release.start, { x: 8, y: 0.5 });
+  assert.deepEqual(pickups, [63]);
+  assert.equal(captures.size, 0);
+  assert.equal(pointer.release(event), undefined);
 });
 
 test("coordinate drags fill skipped buttons only within the current row", () => {
@@ -143,7 +176,6 @@ test("editor drops replace identical pieces and work on incomplete drafts", () =
   assert.equal(draft.fen, "rnbqkbnr/Pppppppp/8/8/8/8/PPPP1PPP/RNBQ1BNR b kq - 0 1");
 });
 
-const center = index => ({ x: index % 8 + 0.5, y: Math.floor(index / 8) + 0.5 });
 const timing = { ...config.animation, moveDurationMs: 150, captureDurationMs: 300, promotionDurationMs: 380 };
 
 test("position changes ease only changed pieces and reverse from the current opacity", () => {

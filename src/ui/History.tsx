@@ -1,7 +1,7 @@
 import { createEffect, For, onCleanup, Show } from "solid-js";
 import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
-import type { AnalyzedPosition } from "./game-analysis";
+import type { AnalyzedPosition } from "./analysis/game-analysis";
 import { Icon } from "./Icon";
 import { PanelSpinner } from "./ToolPanel";
 import styles from "./GameView.module.css";

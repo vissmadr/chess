@@ -1,6 +1,6 @@
 import { createEffect } from "solid-js";
 import type { Piece } from "../rules/index.ts";
-import { drawPiece } from "./piece-art";
+import { drawPiece } from "./board/piece-art";
 
 const paths = {
   editor: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4",

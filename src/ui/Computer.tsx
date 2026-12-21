@@ -129,7 +129,7 @@ export function createComputer(
   }
 
   return {
-    Panel, Difficulty, automatic, stop, manualMove, searching, failed,
+    Panel, Difficulty, stop, manualMove, searching, failed,
     retry: () => setFailed(false),
     replied: () => game().previous === awaitingReply,
   };

@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import type { ProgramStep } from "../program.ts";
 import type { DrillSession } from "../drills.ts";
-import type { PuzzleProgress, SaveResult } from "../progress.ts";
+import type { Completion, PuzzleProgress, SaveResult } from "../progress.ts";
 import type { Puzzle } from "../puzzles.ts";
 import type { Color } from "../rules/index.ts";
 
@@ -43,23 +43,21 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
   return { resume, pause, record, state };
 }
 
-export function drillAttempt(selection: DrillSession, save?: SaveResult) {
-  let finished = false;
-  return (complete: boolean) => {
-    if (!complete || !save || finished) return;
-    finished = true;
-    const { drill, index, side } = selection;
-    save({ kind: "drill", id: crypto.randomUUID(), name: drill.name, position: index, side, complete });
-  };
-}
-
-export function repertoireAttempt(side: Color, save?: SaveResult) {
+function completion(save: SaveResult | undefined, result: Completion & { side: Color }) {
   let finished = false;
   return () => {
     if (!save || finished) return;
     finished = true;
-    save({ kind: "repertoire", id: crypto.randomUUID(), side });
+    save({ ...result, id: crypto.randomUUID() });
   };
+}
+
+export function drillAttempt({ drill, index, side }: DrillSession, save?: SaveResult) {
+  return completion(save, { kind: "drill", name: drill.name, position: index, side });
+}
+
+export function repertoireAttempt(side: Color, save?: SaveResult) {
+  return completion(save, { kind: "repertoire", side });
 }
 
 export function coordinateRun(save?: SaveResult) {

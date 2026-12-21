@@ -1,18 +1,22 @@
 import type { Puzzle } from "./puzzles.ts";
-import { applyMove, createGame, findUciMove, uci } from "./rules/index.ts";
+import { applyUciMove, createGame, uci } from "./rules/index.ts";
 import type { Game } from "./rules/index.ts";
 
-export function puzzleLine(puzzle: Puzzle) {
-  const line: Game[] = [];
-  let game = createGame(puzzle.fen);
-  for (const text of puzzle.moves.split(" ")) {
-    const move = findUciMove(game, text);
-    const next = move && applyMove(game, move);
+export function puzzleLine(puzzle: Puzzle): readonly [Game, ...Game[]] {
+  const [setup, ...moves] = puzzle.moves.split(" ");
+  function play(game: Game, text: string) {
+    const next = applyUciMove(game, text);
     if (!next) throw new Error(`Invalid move ${text} in puzzle ${puzzle.id}.`);
-    line.push(next);
-    game = next;
+    return next;
   }
-  if (!line.length || line.length % 2) throw new Error(`Incomplete puzzle ${puzzle.id}.`);
+
+  let game = play(createGame(puzzle.fen), setup ?? "");
+  const line: [Game, ...Game[]] = [game];
+  for (const move of moves) {
+    game = play(game, move);
+    line.push(game);
+  }
+  if (line.length % 2) throw new Error(`Incomplete puzzle ${puzzle.id}.`);
   return line;
 }
 

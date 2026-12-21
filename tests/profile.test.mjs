@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseEnv } from "node:util";
+import { defaults } from "../src/puzzles.ts";
+import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { serveProgress } from "../server/local.ts";
 import { profileSelection } from "../server/profile-selection.ts";
 
@@ -108,4 +110,39 @@ test("invalid files and cancellation leave the selected profile intact", async t
   rmSync(file);
   assert.throws(() => selection.current().load(), /ENOENT/);
   assert.equal(existsSync(file), false);
+});
+
+test("an invalid solution cannot overwrite a playable bookmark or prevent reopening the profile", async t => {
+  const { dir, pick, selection, env } = setup(t);
+  const path = join(dir, "stats.json");
+  pick(path);
+  await selection.select();
+  const { token } = selection.current();
+  const attempt = { id: crypto.randomUUID(), elapsedMs: 1200, hinted: false, mistaken: false };
+  const bookmark = { filters: defaults, puzzles: starterPuzzles, cursor: null, attempt };
+  assert.equal((await request(selection, "/bookmark", bookmark, token)).status, 204);
+  const invalid = { ...bookmark, puzzles: [{ ...starterPuzzles[0], moves: "a1a1" }] };
+  assert.equal((await request(selection, "/bookmark", invalid, token)).status, 400);
+  const reopened = profileSelection(env).current();
+  t.after(() => reopened.close());
+  assert.deepEqual(reopened.load().bookmark, bookmark);
+});
+
+test("a failed profile replacement discards in-memory edits and cleans up the temporary file", async t => {
+  const { dir, pick, selection } = setup(t);
+  const path = join(dir, "stats.json");
+  const backup = join(dir, "backup.json");
+  pick(path);
+  await selection.select();
+  const store = selection.current();
+  const user = store.load();
+  user.name = "unsaved";
+  renameSync(path, backup);
+  mkdirSync(path);
+  const before = readdirSync(dir);
+  assert.throws(() => store.save(user));
+  assert.deepEqual(readdirSync(dir), before);
+  rmSync(path, { recursive: true });
+  renameSync(backup, path);
+  assert.equal(store.load().name, "Player");
 });

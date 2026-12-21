@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { repertoire, transpositions } from "./repertoire.mjs";
 import { readOpeningBook } from "../src/openings/index.ts";
-import { applyMove, createGame, findUciMove, matchingMoves, uci } from "../src/rules/index.ts";
+import { applyMove, applyUciMove, createGame, matchingMoves, uci } from "../src/rules/index.ts";
 
 const revision = "48a8c0e733facfdc9a3723fe882e51ec28014074";
 const source = "https://raw.githubusercontent.com/lichess-org/chess-openings/" + revision;
@@ -141,9 +141,8 @@ for (const [key, position] of positions) {
   const total = entries.reduce((sum, entry) => sum + games(entry), 0);
   for (const entry of entries) {
     const [move] = entry;
-    const legal = findUciMove(game, move);
-    if (!legal) throw new Error("Illegal opening move " + move + " in " + key);
-    const next = applyMove(game, legal);
+    const next = applyUciMove(game, move);
+    if (!next) throw new Error("Illegal opening move " + move + " in " + key);
     const popular = games(entry) >= (positions.has(next.key) ? 5 : 20) && games(entry) >= total / 1000;
     const inRepertoire = Boolean(white?.moves.has(move) || black?.moves.has(move));
     const book = (popular || inRepertoire) && passesEngineCheck(game, next, inRepertoire);

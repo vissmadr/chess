@@ -3,8 +3,8 @@ import { passes, programMix } from "../src/program.ts";
 import type { ProgramSetup } from "../src/program.ts";
 import { puzzleLine } from "../src/puzzle-line.ts";
 import type { Puzzle } from "../src/puzzles.ts";
-import { periodBounds } from "./progress.ts";
-import { readPuzzle, readQuery, searchPuzzles } from "./puzzles.ts";
+import { periodBounds } from "./stats.ts";
+import { puzzleQuery, readPuzzle, searchPuzzles } from "./puzzles.ts";
 
 export class ProgramError extends Error {}
 
@@ -14,14 +14,9 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
   const set: { puzzle: Puzzle; topic: string; order: number }[] = [];
 
   function select(tag: string, side: string, count: number) {
-    const params = new URLSearchParams({
-      min: String(setup.min), max: String(setup.max), popular: String(setup.popular),
-    });
-    if (tag === "rookEndgame" || tag === "pawnEndgame") params.append("tag", "endgame");
-    params.append("tag", tag);
-    params.append("tag", side);
-    const query = readQuery(params);
-    if (!query) throw new Error("Invalid program filters.");
+    const tags = [tag, side];
+    if (tag === "rookEndgame" || tag === "pawnEndgame") tags.push("endgame");
+    const query = puzzleQuery(setup, tags);
 
     const fresh: Puzzle[] = [];
     const repeated: Puzzle[] = [];
@@ -33,7 +28,7 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
         if (pool.length >= count) continue;
         try {
           const [start] = puzzleLine(puzzle);
-          if (start?.position.turn !== side) throw new Error("Incorrect solver color in the puzzle index.");
+          if (start.position.turn !== side) throw new Error("Incorrect solver color in the puzzle index.");
         } catch (error) {
           console.warn("Skipping unplayable puzzle", puzzle.id, error);
           continue;

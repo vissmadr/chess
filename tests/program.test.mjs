@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { endProgram, readProgram, startProgram } from "../server/program.ts";
-import { isResult, openProgress, readStats, saveResult } from "../server/progress.ts";
+import { isResult, openProgress, saveResult } from "../server/progress.ts";
+import { readStats } from "../server/stats.ts";
 import { defaultProgram, isProgramSetup, passes, programMix } from "../src/program.ts";
-import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
+import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { puzzleAttempt } from "../src/ui/attempts.ts";
 import { requestProgram } from "../src/ui/local-progress.ts";
 

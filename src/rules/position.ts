@@ -79,16 +79,23 @@ export function remainingCastlingRights(castling: string, from: number | undefin
   return castling;
 }
 
+export function resetsHalfmoveClock(position: Position, move: LegalMove) {
+  if (move.capture !== undefined) return true;
+  const piece = pieceAt(position.squares, move.from);
+  if (!piece) throw new Error("A legal move must start on an occupied square.");
+  return piece === "p" || piece === "P";
+}
+
 // Only called with a move generated for this position.
 export function advance(position: Position, move: LegalMove): Position {
-  const { from, to, capture } = move;
-  const pawn = pieceAt(position.squares, from)?.toLowerCase() === "p";
+  const { from, to } = move;
+  const doubleStep = Math.abs(from - to) === 16 && pieceAt(position.squares, from)?.toLowerCase() === "p";
   return {
     squares: movedSquares(position, move),
     turn: opposite(position.turn),
     castling: remainingCastlingRights(position.castling, from, to),
-    enPassant: pawn && Math.abs(from - to) === 16 ? (from + to) / 2 : null,
-    halfmoves: pawn || capture !== undefined ? 0 : position.halfmoves + 1,
+    enPassant: doubleStep ? (from + to) / 2 : null,
+    halfmoves: resetsHalfmoveClock(position, move) ? 0 : position.halfmoves + 1,
     fullmove: position.turn === "black" ? position.fullmove + 1n : position.fullmove,
   };
 }

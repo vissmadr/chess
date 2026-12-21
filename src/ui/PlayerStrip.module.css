@@ -1,0 +1,99 @@
+.strip {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: 1;
+  min-height: var(--strip-height);
+}
+
+.strip button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.strip button:enabled:hover {
+  border-color: transparent;
+  filter: none;
+}
+
+.strip > canvas {
+  flex-shrink: 0;
+  width: 2rem;
+  background: #61696e;
+  border-radius: .45rem;
+}
+
+.player, .material, .captures {
+  display: flex;
+  align-items: center;
+}
+
+.player, .material {
+  gap: .4rem;
+}
+
+.material {
+  min-width: 0;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.captures {
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: #81898e;
+  border-radius: .25rem;
+  padding-inline: .12rem;
+}
+
+.captures canvas {
+  flex-shrink: 0;
+  width: 1.25rem;
+}
+
+.captures canvas + canvas {
+  margin-left: -.55rem;
+}
+
+.dot {
+  background: var(--gold);
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.result {
+  display: inline-flex;
+  color: var(--gold);
+}
+
+.material[hidden] {
+  display: none;
+}
+
+@container (max-width: 22rem) {
+  .captures canvas {
+    width: 1rem;
+  }
+}
+
+@container (max-width: 17rem) {
+  .strip button {
+    min-width: 2rem;
+  }
+
+  .strip > canvas {
+    width: 1.5rem;
+  }
+
+  .strip, .material {
+    font-size: .75rem;
+    line-height: 1.2;
+  }
+}

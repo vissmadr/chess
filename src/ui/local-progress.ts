@@ -67,7 +67,7 @@ function isStats(value: unknown, period: Period): value is Stats {
     && isCount(value.puzzles.repeats) && value.puzzles.repeats <= value.puzzles.attempts
     && counts(value, ["drills", "repertoire"])
     && "coordinates" in value && Array.isArray(value.coordinates)
-    && value.coordinates.every(row => counts(row, ["correct", "missed", "elapsedMs"])
+    && value.coordinates.every(row => counts(row, ["correct", "missed"])
       && typeof row.best === "number" && Number.isFinite(row.best) && row.best >= 0
       && (row.side === "white" || row.side === "black"));
 }

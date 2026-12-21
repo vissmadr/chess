@@ -25,6 +25,12 @@ export const groups = [
   { title: "Players", tags: ["master", "masterVsMaster", "superGM"] },
 ];
 
+const tags = new Set([personalOpening, ...groups.flatMap(group => group.tags)]);
+
+export function isPuzzleTag(value: unknown): value is string {
+  return typeof value === "string" && tags.has(value);
+}
+
 export type Filters = Readonly<{ min: number; max: number; tags: readonly string[]; popular: boolean; reviews: boolean }>;
 export const ratingLimits = { min: 300, max: 3400 };
 export const defaults: Filters = { min: 500, max: 1500, tags: [], popular: true, reviews: false };

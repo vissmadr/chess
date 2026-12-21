@@ -1,4 +1,4 @@
-import { applyMove, createGame, findUciMove, uci } from "../rules/index.ts";
+import { applyUciMove, createGame, uci } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
 
 type OpeningLine = Readonly<{
@@ -49,8 +49,7 @@ export function openingHistory(line: OpeningLine) {
   let game = createGame();
   const history = [game];
   for (const text of line.moves) {
-    const move = findUciMove(game, text);
-    const next = move && applyMove(game, move);
+    const next = applyUciMove(game, text);
     if (!next) throw new Error(`Invalid move ${text} in ${line.name}.`);
     game = next;
     history.push(game);

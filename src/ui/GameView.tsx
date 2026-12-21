@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 
 import { drillGame } from "../drills.ts";
 import type { DrillSession } from "../drills.ts";
@@ -7,28 +7,31 @@ import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
-import { Analysis } from "./Analysis";
+import { Analysis } from "./analysis/Analysis";
 import { drillAttempt, repertoireAttempt } from "./attempts";
-import { Board } from "./Board";
-import type { CoordinateMode } from "./board-canvas";
-import type { BoardConfig } from "./board-config";
+import { Board } from "./board/Board";
+import type { CoordinateMode } from "./board/canvas";
+import type { BoardConfig } from "./board/config";
 import { createComputer } from "./Computer";
 import { createCoordinates } from "./Coordinates";
 import { createDrills } from "./Drills";
 import { createEditor } from "./Editor";
-import { Evaluation } from "./Evaluation";
+import { ErrorNotice } from "./ErrorNotice";
+import { Evaluation } from "./analysis/Evaluation";
 import { History } from "./History";
-import { Icon, PieceIcon } from "./Icon";
+import { Icon } from "./Icon";
+import { localPlay } from "./local-progress";
 import type { Profile } from "./local-progress";
 import { material } from "./material";
 import { createMoveInput } from "./MoveInput";
-import { createOpeningBook } from "./OpeningBook";
-import { OpeningExplorer } from "./OpeningExplorer";
-import { createOpenings } from "./Openings";
-import { describe } from "./piece-art";
-import type { Solution } from "./Practice";
-import { createPractice } from "./Practice";
-import { createProgress } from "./Stats";
+import { createOpeningBook } from "./openings/OpeningBook";
+import { OpeningExplorer } from "./openings/OpeningExplorer";
+import { createOpenings } from "./openings/Openings";
+import { PlayerStrip } from "./PlayerStrip";
+import type { Solution } from "./puzzles/Practice";
+import { createPractice } from "./puzzles/Practice";
+import { createProgress } from "./progress";
+import { StatsPanel } from "./stats/Stats";
 import { createPanelShortcuts, PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
@@ -46,7 +49,7 @@ type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
   session?:
-    | { kind: "drill"; selection: DrillSession; finish: (complete: boolean) => void }
+    | { kind: "drill"; selection: DrillSession; finish: () => void }
     | { kind: "puzzle"; solution: Solution }
     | { kind: "opening"; training: TrainingLine; finish: () => void }
     | { kind: "explore" };
@@ -86,7 +89,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
   const practice = createPractice(puzzle, line, cursor, puzzlesVisible, progress, puzzle => {
     const first = puzzle.line[0];
-    if (!first) throw new Error("Missing puzzle position.");
     start({ line: [first], cursor: 0, session: { kind: "puzzle", solution: puzzle } });
     setFlipped(first.position.turn === "black");
   });
@@ -229,7 +231,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const result = previousResult ? undefined : practiceResult();
     setFeedback(result);
     if (!result) return;
-    if (current?.kind === "drill") current.finish(result === "success");
+    if (current?.kind === "drill" && result === "success") current.finish();
     if (current?.kind === "puzzle" && !engine) current.solution.attempt?.record(result);
   }
 
@@ -338,43 +340,10 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     );
   }
 
-  function playerMarker(color: Color) {
-    if (!inPlayMode()) return null;
-    if (openings.step()?.status === "complete") {
-      return color === activeOpening()?.side && <span class={styles.result} role="img" aria-label="Line complete">✓</span>;
-    }
-    const { result, position } = game();
-    if (!result) {
-      return position.turn === color && <span class={styles.dot} role="img" aria-label="To move" />;
-    }
-    if (result !== "Checkmate") {
-      return <span class={styles.result} title={result} aria-label="Draw" role="img">½</span>;
-    }
-    if (position.turn === color) return null;
-    return <span class={styles.result} role="img" aria-label="Winner" title="Checkmate"><Icon name="trophy" /></span>;
-  }
-
   function playerStrip(color: Color) {
-    const player = () => players()[color];
-    const captures = () => player().captures;
-    const label = () => "Captured " + captures().map(describe).join(", ");
     return (
-      <div class={styles.strip}>
-        <PieceIcon piece={color === "white" ? "K" : "k"} />
-        <strong class={styles.player}>
-          {color === "white" ? "White" : "Black"}
-          {playerMarker(color)}
-        </strong>
-        <div class={styles.material} hidden={!inPlayMode() || (captures().length === 0 && player().advantage <= 0)}>
-          <Show when={captures().length > 0}>
-            <span class={styles.captures} role="img" aria-label={label()} title={label()}>
-              <For each={captures()}>{piece => <PieceIcon piece={piece} />}</For>
-            </span>
-          </Show>
-          <Show when={player().advantage > 0}>
-            <span title="Material advantage">+{player().advantage}</span>
-          </Show>
-        </div>
+      <PlayerStrip color={color} game={game()} players={players()} playing={inPlayMode()}
+        completed={openings.step()?.status === "complete" ? activeOpening()?.side : undefined}>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
             <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>
@@ -385,7 +354,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             </button>
           </div>
         </Show>
-      </div>
+      </PlayerStrip>
     );
   }
 
@@ -404,10 +373,10 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </div>
       </div>
       <shortcuts.Panels inert={promoting()} progress={
-        <Show when={progress.local}>
+        <Show when={localPlay()}>
           <aside class={styles.progress} aria-label="Training progress">
             <practice.ProgramReport />
-            <progress.Panel />
+            <StatsPanel progress={progress} />
           </aside>
         </Show>
       }>
@@ -425,13 +394,15 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             <Show when={activeDrill()}>
               <ClaimDraw />
               <Show when={computer.failed()}>
-                <span class={styles.spoken} role="alert">Computer unavailable</span>
-                <button class={styles.errorBorder} onClick={computer.retry}>Retry computer move</button>
+                <ErrorNotice message="Computer unavailable." action={{ label: "Retry computer move", run: computer.retry }} />
               </Show>
             </Show>
             <computer.Difficulty />
           </div>
         </ToolPanel>
+        <Show when={(openingsVisible() || exploreOpen()) && openingBook.book() === null}>
+          <ErrorNotice message="Openings unavailable." action={{ label: "Retry loading openings", run: openingBook.load }} />
+        </Show>
         <ToolPanel title="Repertoire" enabled={openingsVisible()} onToggle={() => togglePractice("opening")} detail={<PanelSpinner />}>
           <openingBook.Status />
           <openings.Controls play={play} />

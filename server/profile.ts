@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { isBookmark } from "../src/practice-bookmark.ts";
@@ -8,6 +8,7 @@ import { isCount, isResultId } from "../src/progress.ts";
 import { isPuzzleId } from "../src/puzzles.ts";
 import { puzzleLine } from "../src/puzzle-line.ts";
 import { isResult, openProgress } from "./progress.ts";
+import { replaceFile } from "./replace-file.ts";
 import { readPuzzle } from "./puzzles.ts";
 
 const tables = ["programs", "program_puzzles", "puzzle_attempts", "reviews", "drill_attempts", "coordinates", "repertoire_lines"];
@@ -43,7 +44,7 @@ function validRow(table: string, row: Record<string, unknown>) {
   const result = { id: row.id, side: row.side };
   if (table === "repertoire_lines") return isResult({ ...result, kind: "repertoire" });
   if (table === "coordinates") return isResult({ ...row, kind: "coordinates", elapsedMs: row.elapsed_ms });
-  if (table === "drill_attempts") return isResult({ ...row, kind: "drill", complete: !!row.complete });
+  if (table === "drill_attempts") return isResult({ ...result, kind: "drill", name: row.name, position: row.position });
   return (row.finished_at === null || isTimestamp(row.finished_at)) && isResult({
     ...result, kind: "puzzle", puzzleId: row.puzzle, rating: row.rating, elapsedMs: row.elapsed_ms,
     hinted: !!row.hinted, mistaken: !!row.mistaken, solved: row.finished_at !== null,
@@ -70,14 +71,23 @@ function restoreTable(db: DatabaseSync, table: string, rows: unknown) {
   }
 }
 
+export function isPlayableBookmark(value: unknown): value is Bookmark {
+  if (!isBookmark(value) || !value.puzzles[0]) return false;
+  try {
+    puzzleLine(value.puzzles[0]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function parseProfile(value: unknown): Profile {
   if (!isObject(value) || value.version !== 1) throw new Error("Unsupported profile version.");
   const { id, name, createdAt, updatedAt, bookmark } = value;
   if (!isResultId(id) || typeof name !== "string" || !name.trim()
     || typeof createdAt !== "string" || !Number.isFinite(Date.parse(createdAt))
     || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt))
-    || (bookmark !== null && !isBookmark(bookmark))) throw new Error("Invalid profile details.");
-  if (bookmark?.puzzles[0]) puzzleLine(bookmark.puzzles[0]);
+    || (bookmark !== null && !isPlayableBookmark(bookmark))) throw new Error("Invalid profile details.");
   const db = openProgress();
   try {
     for (const table of tables) restoreTable(db, table, value[table]);
@@ -114,10 +124,8 @@ export function profileStore(path: string) {
   let modified: bigint | undefined;
 
   function save(profile: Profile) {
-    const temp = path + "." + process.pid + ".tmp";
     try {
-      writeFileSync(temp, serialize(profile), { mode: 0o600, flush: true });
-      renameSync(temp, path);
+      replaceFile(path, serialize(profile));
       modified = statSync(path, { bigint: true }).mtimeNs;
       if (current !== profile) current?.db.close();
       current = profile;

@@ -1,0 +1,72 @@
+.bar, .evaluationStatus {
+  height: 1.75rem;
+  border-radius: .55rem;
+}
+
+:where(.evaluationStatus) {
+  background: #181c1e;
+  border: 1px solid transparent;
+}
+
+.bar {
+  display: flex;
+  overflow: hidden;
+  font-size: .75rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar div {
+  background: #657079;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+}
+
+.bar div:first-child {
+  background: #f3f2ea;
+  color: #141719;
+}
+
+.bar div:last-child {
+  background: #090b0d;
+}
+
+.bar[aria-busy="true"] span, .candidate:disabled > * {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@container (max-width: 1.55rem) {
+  .bar span {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar div {
+    transition: flex-grow .35s ease-in-out;
+  }
+
+  .bar span, .candidate > * {
+    transition: opacity .18s ease-in-out, visibility .18s;
+  }
+}
+
+[role="group"] .candidate {
+  height: 3.875rem;
+  flex-direction: column;
+  gap: .125rem;
+  font-size: 1rem;
+}
+
+.candidate:is(:enabled:hover, :focus-visible) {
+  color: var(--gold);
+  background: #42382b;
+}
+
+.candidate[aria-disabled="true"] {
+  cursor: default;
+}

@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { isBookmark } from "../src/practice-bookmark.ts";
 import { isProgramSetup } from "../src/program.ts";
 import { periods } from "../src/progress.ts";
+import { isPlayableBookmark } from "./profile.ts";
 import { SelectionError, type profileSelection } from "./profile-selection.ts";
-import { isResult, readStats, saveResult } from "./progress.ts";
+import { isResult, saveResult } from "./progress.ts";
+import { readStats } from "./stats.ts";
 import { endProgram, ProgramError, readProgram, startProgram } from "./program.ts";
 import { readQuery, searchMixedPuzzles } from "./puzzles.ts";
 
@@ -90,7 +91,7 @@ export async function serveProgress(
     if (profile) {
       data = { token: store.token, name: user.name, bookmark: user.bookmark };
     } else if (bookmark) {
-      if (!isBookmark(input)) return response.writeHead(400).end();
+      if (!isPlayableBookmark(input)) return response.writeHead(400).end();
       const solved = db.prepare("SELECT 1 FROM puzzle_attempts WHERE id = ? AND finished_at IS NOT NULL");
       if (solved.get(input.attempt.id)) return response.writeHead(204).end();
       user.bookmark = input;

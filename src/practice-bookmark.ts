@@ -1,9 +1,7 @@
-import { batchSize, groups, isCursor, isPuzzle, personalOpening, ratingLimits } from "./puzzles.ts";
+import { batchSize, isCursor, isPuzzle, isPuzzleTag, ratingLimits } from "./puzzles.ts";
 import type { Filters, PuzzlePage } from "./puzzles.ts";
 import { isCount, isPuzzleProgress, isResultId } from "./progress.ts";
 import type { PuzzleProgress } from "./progress.ts";
-
-const tags = new Set([personalOpening, ...groups.flatMap(group => group.tags)]);
 
 type AttemptState = PuzzleProgress & { id: string };
 export type Bookmark = PuzzlePage & { filters: Filters; attempt: AttemptState };
@@ -14,7 +12,7 @@ function isFilters(value: unknown): value is Filters {
     && "max" in value && isCount(value.max) && value.max <= ratingLimits.max && value.min <= value.max
     && "popular" in value && typeof value.popular === "boolean"
     && "reviews" in value && typeof value.reviews === "boolean"
-    && "tags" in value && Array.isArray(value.tags) && value.tags.every(tag => tags.has(tag));
+    && "tags" in value && Array.isArray(value.tags) && value.tags.every(isPuzzleTag);
 }
 
 export function isBookmark(value: unknown): value is Bookmark {

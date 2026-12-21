@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createGame, uci } from "../src/rules/index.ts";
-import { reviewLine } from "../src/ui/game-analysis.ts";
+import { reviewLine } from "../src/ui/analysis/game-analysis.ts";
 import { play } from "./fixtures.mjs";
 
 function result(game, score) {

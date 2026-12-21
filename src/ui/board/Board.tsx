@@ -1,0 +1,376 @@
+import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, Show } from "solid-js";
+
+import type { OpeningHint } from "../../openings/training.ts";
+import { createDrawLoop, drawBoard } from "./canvas";
+import type { CoordinateMode } from "./canvas";
+import { orient, squareCenter } from "./geometry";
+import type { BoardPoint } from "./geometry";
+import { createBoardPointer } from "./pointer";
+import type { BoardConfig } from "./config";
+import type { CoordinateAnswer, TrainingMode } from "../coordinate-training";
+import { boardSize, pieceAt, squareName } from "../../rules/index.ts";
+import type { BoardSquares, Game, LegalMove, Move, Piece } from "../../rules/index.ts";
+import { PromotionPicker } from "./PromotionPicker";
+import type { PromotionInput } from "../MoveInput";
+import { describe } from "./piece-art";
+import { createPieceTransitions, easeOutRemaining } from "./piece-transitions";
+import type { Drop } from "./piece-transitions";
+import styles from "./Board.module.css";
+
+const directions: Record<string, number | undefined> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -boardSize,
+  ArrowDown: boardSize,
+};
+
+const ranks = Array.from({ length: boardSize }, (_, index) => index);
+
+export function Board(props: {
+  config: BoardConfig;
+  game: Game;
+  flipped: boolean;
+  coordinates: CoordinateMode;
+  disabled: boolean;
+  preview: Move | undefined;
+  openingHint: OpeningHint | undefined;
+  feedback: "success" | "failure" | undefined;
+  promotion: PromotionInput;
+  onMove: (move: Move) => boolean;
+  training: {
+    mode: TrainingMode;
+    showPieces: boolean;
+    target: { label: string } | undefined;
+    feedback: CoordinateAnswer | undefined;
+    answer: (index: number) => void;
+  } | undefined;
+  editor: {
+    squares: BoardSquares;
+    tool: Piece | null;
+    place: (index: number) => void;
+    move: (from: number, to: number) => void;
+  } | undefined;
+}) {
+  const squares = () => props.editor?.squares ?? props.game.position.squares;
+  const training = createMemo(() => !!props.training);
+  const hidePieces = createMemo(() => props.training?.showPieces === false);
+  const inPlayMode = () => !props.editor && !training();
+  const transitions = createPieceTransitions(center, () => props.config.animation);
+  const pending = props.promotion.pending;
+  const [selection, setSelection] = createSignal<number | null>(null);
+  const [focusIndex, setFocusIndex] = createSignal(0);
+  const moveSources = createMemo(() => new Set(props.game.moves.map((move) => move.from)));
+  const moveHints = createMemo(() => {
+    const index = selection();
+    if (index === null) return null;
+    const destinations = new Map<number, LegalMove>();
+    for (const move of props.game.moves) {
+      if (move.from === index) destinations.set(move.to, move);
+    }
+    return { destinations, startedAt: performance.now() };
+  });
+  const buttons: HTMLButtonElement[] = [];
+  let frame!: HTMLDivElement;
+  let canvas!: HTMLCanvasElement;
+  let canvasWidth = 0;
+  let reducedMotion: MediaQueryList | undefined;
+  let drop: Drop | null = null;
+
+  function canPickUp(index: number) {
+    if (props.disabled || training() || pending()) return false;
+    if (props.editor) return !props.editor.tool && !!pieceAt(props.editor.squares, index);
+    return moveSources().has(index);
+  }
+
+  function center(index: number) {
+    return squareCenter(orient(index, props.flipped));
+  }
+
+  const { requestDraw, cancelDraw } = createDrawLoop((time) => {
+    const devicePixels = canvasWidth * window.devicePixelRatio;
+    // Whole device pixels per square keep the painted edges crisp.
+    const pixels = Math.round(devicePixels / boardSize) * boardSize;
+    if (!pixels) return false;
+    if (canvas.width !== pixels || canvas.height !== pixels) {
+      canvas.width = pixels;
+      canvas.height = pixels;
+    }
+
+    const cursor = pointer.frame(time);
+    const tool = props.editor?.tool;
+    if (reducedMotion?.matches) transitions.reset();
+    const { movingPieces, impact, promotion, active } = transitions.frame(time);
+    if (cursor?.piece && cursor.from !== undefined) {
+      movingPieces.push({ piece: cursor.piece, position: cursor.position, hiddenSquare: cursor.from });
+    } else if (cursor && tool && cursor.target !== null) {
+      movingPieces.push({ piece: tool, position: cursor.position, opacity: 0.6 });
+    }
+    const pendingPromotion = pending();
+    if (pendingPromotion) {
+      const piece = pieceAt(squares(), pendingPromotion.from);
+      if (piece) movingPieces.push({ piece, position: center(pendingPromotion.to), hiddenSquare: pendingPromotion.from });
+    }
+    const hints = moveHints();
+    const hintOpacity = hints && !reducedMotion?.matches
+      ? 1 - easeOutRemaining(time, hints.startedAt, props.config.animation.hintFadeDurationMs)
+      : 1;
+    const shake = (impact?.progress ?? 0) * 2;
+    if (shake > 0 && shake < 1) {
+      const amplitude = Math.min(2.5, canvasWidth / 240) * (1 - shake);
+      const x = amplitude * Math.sin(4 * Math.PI * shake);
+      const y = amplitude * Math.sin(5 * Math.PI * shake);
+      frame.style.translate = `${x}px ${y}px`;
+    } else if (frame.style.translate) {
+      frame.style.translate = "";
+    }
+    drawBoard(canvas, hidePieces() ? null : squares(), props.config.appearance, {
+      flipped: props.flipped,
+      coordinates: props.coordinates,
+      training: props.training,
+      openingHint: props.openingHint,
+      preview: pendingPromotion ? undefined : props.preview,
+      lastMove: inPlayMode() ? pendingPromotion ?? props.game.lastMove : null,
+      checkedKing: inPlayMode() && !pendingPromotion ? props.game.checkedKing : null,
+      selected: cursor?.from ?? selection(),
+      moveHints: hints?.destinations ?? null,
+      hintOpacity,
+      dropTarget: cursor?.target ?? null,
+      movingPieces,
+      impact,
+      promotion,
+    });
+    return hintOpacity < 1 || !!cursor?.moving || active;
+  });
+
+  const pointer = createBoardPointer({
+    config: props.config,
+    canvas: () => canvas,
+    flipped: () => props.flipped,
+    reducedMotion: () => !!reducedMotion?.matches,
+    piece: index => canPickUp(index) ? pieceAt(squares(), index) : null,
+    pickup: transitions.pickup,
+    requestDraw,
+  });
+
+  onMount(() => {
+    reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let resolution: MediaQueryList | undefined;
+
+    function resize() {
+      canvasWidth = canvas.getBoundingClientRect().width;
+      requestDraw();
+    }
+
+    function watchResolution() {
+      resolution?.removeEventListener("change", watchResolution);
+      resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      resolution.addEventListener("change", watchResolution);
+      resize();
+    }
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    window.addEventListener("scroll", pointer.scroll, { capture: true, passive: true });
+    watchResolution();
+    onCleanup(() => {
+      observer.disconnect();
+      window.removeEventListener("scroll", pointer.scroll, true);
+      resolution?.removeEventListener("change", watchResolution);
+    });
+  });
+
+  createEffect(on([
+    selection, () => props.openingHint, () => props.config.appearance,
+    () => props.coordinates, () => props.preview, () => props.training,
+  ], requestDraw));
+  const boardState = () => ({
+    game: props.game,
+    flipped: props.flipped,
+    squares: squares(),
+    disabled: props.disabled,
+    training: training(),
+    tool: props.editor?.tool,
+  });
+  createEffect(on(boardState, ({ game, flipped, squares: next, tool }, before) => {
+    pointer.clear();
+    if (!tool) pointer.clearHover();
+    setSelection(null);
+    const startedAt = performance.now();
+    if (training() || flipped !== before?.flipped) transitions.reset();
+    if (before && inPlayMode() && game.previous === before.game && flipped === before.flipped) {
+      transitions.play(game, drop?.start, startedAt);
+    } else if (before && !training() && before.squares !== next) {
+      transitions.change(before.squares, next, drop, startedAt);
+    }
+    drop = null;
+    requestDraw();
+  }));
+  createEffect(on([pending, () => props.flipped], ([move, flipped], previous) => {
+    if (move) {
+      pointer.clear();
+      setSelection(null);
+      drop = { ...move, start: center(move.to) };
+    } else if (previous?.[0]) {
+      const { from, to } = previous[0];
+      const canceled = !!pieceAt(squares(), from);
+      if (canceled) drop = null;
+      if (!props.promotion.inputFocused()) {
+        buttons[orient(canceled ? from : to, flipped)]?.focus({ preventScroll: true });
+      }
+    }
+    requestDraw();
+  }));
+  onCleanup(() => {
+    pointer.clear();
+    cancelDraw();
+  });
+
+  function placePiece({ from, to, promotion }: Move, start?: BoardPoint) {
+    if (promotion) {
+      props.promotion.request({ from, to });
+      return;
+    }
+    drop = { from, to, start: start ?? center(from) };
+    if (props.onMove({ from, to })) return;
+    drop = null;
+    setSelection(null);
+    const piece = pieceAt(squares(), from);
+    if (!piece) throw new Error("Missing piece on rejected move.");
+    transitions.pickup(from);
+    transitions.slide(piece, start ?? center(to), from, performance.now());
+    requestDraw();
+  }
+
+  function activateSquare(index: number, active = selection()) {
+    if (props.disabled || pending()) return;
+    if (props.training) return props.training.answer(index);
+    if (props.editor) return props.editor.place(index);
+    if (active === index) setSelection(null);
+    else if (canPickUp(index)) setSelection(index);
+    else if (active !== null) {
+      const move = moveHints()?.destinations.get(index);
+      if (move) placePiece(move);
+      else setSelection(null);
+    }
+  }
+
+  function startPointer(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (props.disabled || pending()) return;
+    const source = pointer.start(event, selection());
+    if (source !== undefined && !props.editor) setSelection(source);
+  }
+
+  function updateHover(event: PointerEvent) {
+    if (props.editor?.tool) pointer.updateHover(event);
+  }
+
+  function finishPointer(event?: PointerEvent) {
+    const press = pointer.release(event);
+    if (!press) return;
+    const { destination, from, piece, previousSelection, start } = press;
+    if (destination === from && !press.dragged && !(props.editor && press.held)) {
+      buttons[orient(from, props.flipped)]?.focus({ preventScroll: true });
+      activateSquare(from, previousSelection);
+      return;
+    }
+    const move = destination !== null ? moveHints()?.destinations.get(destination) : undefined;
+    if (destination === null || destination === from || !piece || (!props.editor && !move)) {
+      if (piece && start) transitions.slide(piece, start, from, performance.now());
+      setSelection(previousSelection);
+      return;
+    }
+    buttons[orient(destination, props.flipped)]?.focus({ preventScroll: true });
+    if (props.editor) {
+      drop = { from, to: destination, start: start ?? center(from) };
+      props.editor.move(from, destination);
+    } else if (move) {
+      placePiece(move, start);
+    }
+  }
+
+  function navigate(event: KeyboardEvent, index: number) {
+    if (event.key === "Escape") {
+      finishPointer();
+      setSelection(null);
+    }
+    const step = directions[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = index + step;
+    if (Math.abs(step) === 1 && Math.floor(next / boardSize) !== Math.floor(index / boardSize)) return;
+    buttons[next]?.focus();
+  }
+
+  return (
+    <div ref={frame} class={styles.frame} data-feedback={props.feedback}>
+      <canvas ref={canvas} aria-hidden="true" />
+      <div
+        class={styles.board}
+        role="grid"
+        inert={!!pending()}
+        aria-label="Chessboard"
+        aria-disabled={props.disabled}
+        style={{ "--board-size": boardSize }}
+        onPointerEnter={updateHover}
+        onPointerLeave={pointer.clearHover}
+        onPointerDown={startPointer}
+        onPointerMove={event => { updateHover(event); pointer.move(event); }}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
+        onLostPointerCapture={finishPointer}
+      >
+        <Index each={ranks}>
+          {(_, row) => (
+            <div class={styles.rank} role="row">
+              <Index each={ranks}>
+                {(_, column) => {
+                  const screen = row * boardSize + column;
+                  const index = () => orient(screen, props.flipped);
+                  const piece = () => pieceAt(squares(), index());
+                  const hint = () => moveHints()?.destinations.get(index());
+                  const label = () => {
+                    if (hidePieces()) return squareName(index());
+                    let text = squareName(index()) + ", " + describe(piece());
+                    if (inPlayMode() && index() === props.game.checkedKing) text += ", in check";
+                    if (index() === props.openingHint?.from) text += ", move from here";
+                    if (index() === props.openingHint?.to) text += ", move here";
+                    const destination = hint();
+                    if (destination) text += destination.capture !== undefined ? ", legal capture" : ", legal move";
+                    return text;
+                  };
+                  return (
+                    <div role="gridcell">
+                      <button
+                        ref={(button) => { buttons[screen] = button; }}
+                        type="button"
+                        aria-label={label()}
+                        aria-pressed={selection() === index()}
+                        data-destination={training() ? !props.disabled : !!props.editor || hint() !== undefined}
+                        data-drag-source={canPickUp(index())}
+                        tabIndex={focusIndex() === screen ? 0 : -1}
+                        onFocus={() => setFocusIndex(screen)}
+                        onKeyDown={(event) => navigate(event, screen)}
+                        onClick={(event) => {
+                          // Pointer activation uses pointerup for fractional coordinates and drag handling.
+                          if (event.detail === 0 && !pointer.active()) activateSquare(index());
+                        }}
+                      />
+                    </div>
+                  );
+                }}
+              </Index>
+            </div>
+          )}
+        </Index>
+      </div>
+      <Show when={training()}>
+        <div class={styles.prompt} role="status">
+          <Show when={props.training?.target} keyed>{target => <span>{target.label}</span>}</Show>
+        </div>
+      </Show>
+      <Show when={pending()}>{move => (
+        <PromotionPicker destination={orient(move().to, props.flipped)} turn={props.game.position.turn} input={props.promotion} />
+      )}</Show>
+    </div>
+  );
+}

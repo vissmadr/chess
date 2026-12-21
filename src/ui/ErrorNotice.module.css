@@ -1,0 +1,34 @@
+.stack {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  z-index: 10;
+  display: grid;
+  gap: .5rem;
+  max-height: 50svh;
+  overflow: auto;
+  width: min(28rem, calc(100% - 2rem));
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .5rem .5rem .875rem;
+  border: 1px solid var(--error-border);
+  border-radius: .75rem;
+  background: #202427;
+  pointer-events: auto;
+}
+
+.notice span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.notice button {
+  min-height: 2rem;
+  padding: .4rem;
+  color: var(--gold);
+}

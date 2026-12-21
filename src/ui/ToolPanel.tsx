@@ -1,5 +1,6 @@
 import { createContext, createSignal, onCleanup, Show, useContext } from "solid-js";
 import type { JSX } from "solid-js";
+import { ErrorStack } from "./ErrorNotice";
 import { Icon } from "./Icon";
 import styles from "./GameView.module.css";
 
@@ -46,8 +47,10 @@ export function createPanelShortcuts() {
       <PanelShortcuts.Provider value={{ active, buttons }}>
         <div class={styles.panels} inert={props.inert} aria-keyshortcuts="W">
           <span class={styles.spoken} role="status">{active() ? "Panel shortcuts on" : "Panel shortcuts off"}</span>
-          {props.progress}
-          <div class={styles.tools}>{props.children}</div>
+          <ErrorStack>
+            {props.progress}
+            <div class={styles.tools}>{props.children}</div>
+          </ErrorStack>
         </div>
       </PanelShortcuts.Provider>
     );

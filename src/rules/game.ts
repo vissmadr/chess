@@ -1,8 +1,8 @@
-import { pieceAt, squareName } from "./board-position.ts";
 import type { BoardSquares } from "./board-position.ts";
 import { parseFen, repetitionKey, startingFen } from "./fen.ts";
 import { isAttacked, legalMoves } from "./moves.ts";
-import { advance, kingSquare, opposite } from "./position.ts";
+import { findUciMove } from "./notation.ts";
+import { advance, kingSquare, opposite, resetsHalfmoveClock } from "./position.ts";
 import type { LegalMove, Move, Position } from "./position.ts";
 
 type Claim = "Threefold repetition" | "Fifty-move rule";
@@ -76,8 +76,15 @@ export function createGame(fen = startingFen) {
 export function applyMove(game: Game, request: Move): Game | null {
   const move = game.moves.find(({ from, to, promotion }) =>
     from === request.from && to === request.to && promotion === request.promotion);
-  if (!move) return null;
-  return evaluate(advance(game.position, move), game, move);
+  return play(game, move);
+}
+
+export function applyUciMove(game: Game, text: string) {
+  return play(game, findUciMove(game, text));
+}
+
+function play(game: Game, move: LegalMove | undefined) {
+  return move ? evaluate(advance(game.position, move), game, move) : null;
 }
 
 function canRepeatOnNextMove(game: Game) {
@@ -100,9 +107,7 @@ export function drawClaim(game: Game): DrawClaim | null {
   const canReachThreefold = position.halfmoves >= 7 && canRepeatOnNextMove(game);
   if (!canReachFiftyMoves && !canReachThreefold) return null;
   for (const move of game.moves) {
-    const piece = pieceAt(position.squares, move.from);
-    if (!piece) throw new Error("A legal move must start on an occupied square.");
-    if (move.capture !== undefined || piece.toLowerCase() === "p") continue;
+    if (resetsHalfmoveClock(position, move)) continue;
     if (canReachFiftyMoves) return { reason: "Fifty-move rule", intended: move };
     const next = advance(position, move);
     const key = repetitionKey(next, []);
@@ -117,42 +122,4 @@ export function claimDraw(game: Game): Game | null {
   const claim = drawClaim(game);
   if (!claim) return null;
   return { ...game, result: claim.reason, moves: [], beforeClaim: game };
-}
-
-export function notation(game: Game, move: LegalMove) {
-  const piece = pieceAt(game.position.squares, move.from);
-  if (!piece) throw new Error("Cannot describe a move from an empty square.");
-  if (move.castle) return move.to > move.from ? "O-O" : "O-O-O";
-  const origin = squareName(move.from);
-  const file = origin.charAt(0);
-  const rank = origin.charAt(1);
-  let prefix = piece.toUpperCase();
-  if (prefix === "P") {
-    prefix = move.capture === undefined ? "" : file;
-  } else {
-    const others = game.moves.filter((other) => other.from !== move.from && other.to === move.to
-      && pieceAt(game.position.squares, other.from) === piece);
-    if (others.length) {
-      const sameFile = others.some((other) => other.from % 8 === move.from % 8);
-      const sameRank = others.some((other) => Math.floor(other.from / 8) === Math.floor(move.from / 8));
-      prefix += !sameFile ? file : sameRank ? origin : rank;
-    }
-  }
-  const capture = move.capture === undefined ? "" : "x";
-  const promotion = move.promotion ? "=" + move.promotion.toUpperCase() : "";
-  return prefix + capture + squareName(move.to) + promotion;
-}
-
-export function lastMoveText(game: Game): string {
-  if (!game.previous || !game.lastMove) return "";
-  const suffix = game.result === "Checkmate" ? "#" : game.checkedKing !== null ? "+" : "";
-  return notation(game.previous, game.lastMove) + suffix;
-}
-
-export function uci(move: Move) {
-  return squareName(move.from) + squareName(move.to) + (move.promotion ?? "");
-}
-
-export function findUciMove(game: Game, text: string) {
-  return game.moves.find(move => uci(move) === text);
 }

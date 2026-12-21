@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { parseFen, startingFen } from "../src/rules/fen.ts";
 import {
-  applyMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, movePrefixLength,
+  applyMove, applyUciMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, movePrefixLength,
   notation, squareName, toFen, uci,
 } from "../src/rules/index.ts";
 import { legalMoves } from "../src/rules/moves.ts";
@@ -65,6 +65,7 @@ test("illegal input is rejected and undo preserves the entire prior position", (
   for (const move of [{ from: 12, to: 28 }, { from: 52, to: 28 }, { from: 52, to: 36, promotion: "r" }]) {
     assert.equal(applyMove(start, move), null);
   }
+  assert.equal(applyUciMove(start, "e2e5"), null);
   const game = applyMove(start, { from: 52, to: 36, capture: 0 });
   assert.equal(game.previous, start);
   assert.equal(toFen(start.position), startingFen);
