@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { parseProfile, profileStore } from "../server/profile.ts";
 import { endProgram, readProgram, startProgram } from "../server/program.ts";
 import { isResult, openProgress, saveResult } from "../server/progress.ts";
+import { withPuzzleLookup } from "../server/puzzles.ts";
 import { readStats } from "../server/stats.ts";
 import { defaultProgram, isProgramSetup, passes, programMix } from "../src/program.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
@@ -41,7 +42,8 @@ function databases(t) {
       }
     }
   }
-  return { db, catalog };
+  const find = catalog.prepare("SELECT * FROM puzzles WHERE id = ?");
+  return { db, catalog, lookup: id => find.get(id) };
 }
 
 function answer(program, changes = {}) {
@@ -64,9 +66,9 @@ test("program settings scale a four-week set and reject unsupported choices", ()
 });
 
 test("sets enforce quotas, both colors, unique puzzles, exact ratings and availability", t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   assert.throws(() => startProgram(db, catalog, { ...setup, max: 975 }), /White has 0 of 15/);
-  assert.equal(readProgram(db), null);
+  assert.equal(readProgram(db, lookup), null);
   startProgram(db, catalog, setup);
   assert.throws(() => startProgram(db, catalog, setup), /already running/);
   const rows = db.prepare("SELECT puzzle, rating FROM program_puzzles ORDER BY slot").all();
@@ -80,10 +82,10 @@ test("sets enforce quotas, both colors, unique puzzles, exact ratings and availa
 });
 
 test("every supported split balances both colors, including odd topic counts", t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   for (let repertoire = 0; repertoire <= 100; repertoire += 10) {
     startProgram(db, catalog, { ...setup, repertoire });
-    const { id } = readProgram(db);
+    const { id } = readProgram(db, lookup);
     const rows = db.prepare("SELECT puzzle FROM program_puzzles WHERE program = ?").all(id);
     assert.equal(rows.filter(row => row.puzzle.includes("white")).length, 25);
     assert.equal(rows.filter(row => row.puzzle.includes("black")).length, 25);
@@ -94,23 +96,25 @@ test("every supported split balances both colors, including odd topic counts", t
 });
 
 test("mislabeled solver colors cannot fill a quota", t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   const black = starterPuzzles[1];
   catalog.prepare("UPDATE puzzles SET fen = ?, moves = ? WHERE id LIKE 'Mwhite%'").run(black.fen, black.moves);
   t.mock.method(console, "warn", () => {});
   assert.throws(() => startProgram(db, catalog, setup), /White has 0 of 15/);
-  assert.equal(readProgram(db), null);
+  assert.equal(readProgram(db, lookup), null);
 });
 
 test("the browser rejects inconsistent pass totals and unsavable positions", async t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   startProgram(db, catalog, setup);
-  saveResult(db, answer(readProgram(db)));
-  const program = readProgram(db);
+  saveResult(db, answer(readProgram(db, lookup)));
+  const program = readProgram(db, lookup);
   let response = program;
   t.mock.method(globalThis, "fetch", async () => Response.json(response));
   const { signal } = new AbortController();
   assert.equal((await requestProgram(signal)).done, 1);
+  response = readProgram(db, () => undefined);
+  assert.equal((await requestProgram(signal)).next.missing, program.next.puzzle.id);
   const puzzle = { ...program.next.puzzle, id: "invalid id" };
   for (const changes of [{ done: 0 }, { done: 1.5 }, { id: 0 }, { rounds: [] }, { next: null },
     { topics: [] }, { topics: [{ name: "Repertoire", count: 51 }] }, { topics: [{ name: " ", count: 50 }] },
@@ -136,7 +140,7 @@ test("100% repertoire requires both the personal setup and the middlegame tag", 
 });
 
 test("0% repertoire uses all endgames and exhausts fresh matches before repeats", t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   const endgames = { ...setup, repertoire: 0 };
   db.exec("INSERT INTO reviews VALUES ('Rwhite0', '2000-01-01', 1, '2000-01-04')");
   startProgram(db, catalog, endgames);
@@ -146,23 +150,23 @@ test("0% repertoire uses all endgames and exhausts fresh matches before repeats"
   // Only ten puzzles per type and color, so all three types must contribute.
   assert.deepEqual(new Set(rows.map(row => row.puzzle[0])), new Set(["R", "P", "Q"]));
   db.exec("INSERT OR IGNORE INTO reviews SELECT puzzle, '2000-01-01', 1, '2000-01-04' FROM program_puzzles");
-  endProgram(db, readProgram(db).id);
-  assert.equal(readProgram(db), null);
+  endProgram(db, readProgram(db, lookup).id);
+  assert.equal(readProgram(db, lookup), null);
   startProgram(db, catalog, endgames);
-  assert.equal(readProgram(db).done, 0);
+  assert.equal(readProgram(db, lookup).done, 0);
 });
 
 test("an assisted step survives resume, ignores stale results and advances atomically", t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   startProgram(db, catalog, setup);
-  const original = readProgram(db);
+  const original = readProgram(db, lookup);
   const miss = answer(original, { solved: false, mistaken: true });
   assert.ok(isResult(miss));
   assert.equal(isResult({ ...miss, program: { id: 1, step: -1 } }), false);
   assert.throws(() => saveResult(db, answer(original, { puzzleId: "other" })), /Unexpected/);
   assert.throws(() => saveResult(db, answer(original, { program: { id: 1, step: 50 } })), /Unexpected/);
   saveResult(db, miss);
-  const resumed = readProgram(db);
+  const resumed = readProgram(db, lookup);
   assert.equal(resumed.done, 0);
   assert.deepEqual({ ...resumed.rounds[0] }, { attempts: 1, solved: 0, averageMs: 0 });
   assert.equal(resumed.next.mistaken, true);
@@ -171,13 +175,13 @@ test("an assisted step survives resume, ignores stale results and advances atomi
   attempt.record("hint");
   db.exec("CREATE TRIGGER broken BEFORE UPDATE ON programs BEGIN SELECT RAISE(ABORT, 'unavailable'); END");
   assert.throws(() => saveResult(db, answer(original)), /unavailable/);
-  assert.equal(readProgram(db).next.hinted, true);
+  assert.equal(readProgram(db, lookup).next.hinted, true);
   db.exec("DROP TRIGGER broken");
   attempt.record("success");
   saveResult(db, answer(original));
   saveResult(db, miss);
-  assert.equal(readProgram(db).done, 1);
-  assert.equal(readProgram(db).today, 1);
+  assert.equal(readProgram(db, lookup).done, 1);
+  assert.equal(readProgram(db, lookup).today, 1);
   const stats = readStats(db, "Today").puzzles;
   assert.equal(stats.solved, 0);
   assert.equal(stats.attempts, 1);
@@ -186,9 +190,9 @@ test("an assisted step survives resume, ignores stale results and advances atomi
 });
 
 test("a miss stays on its original day when the program step is finished after midnight", t => {
-  const { db, catalog } = databases(t);
+  const { db, catalog, lookup } = databases(t);
   startProgram(db, catalog, setup);
-  const program = readProgram(db);
+  const program = readProgram(db, lookup);
   const miss = answer(program, { solved: false, mistaken: true });
   const yesterday = new Date(2026, 2, 28);
   const today = new Date(2026, 2, 29);
@@ -201,29 +205,30 @@ test("a miss stays on its original day when the program step is finished after m
   assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 1);
   assert.equal(readStats(db, "Calendar", yesterday).puzzles.solved, 0);
   assert.equal(readStats(db, "Calendar", today).puzzles.attempts, 0);
-  assert.equal(readProgram(db, yesterday).today, 0);
-  assert.equal(readProgram(db, today).today, 1);
+  assert.equal(readProgram(db, lookup, yesterday).today, 0);
+  assert.equal(readProgram(db, lookup, today).today, 1);
   assert.deepEqual({ ...db.prepare("SELECT day, streak, due FROM reviews").get() },
     { day: "2026-03-29", streak: 0, due: "2026-03-30" });
 });
 
-test("every pass repeats the saved positions even if the puzzle catalog changes", t => {
-  const { db, catalog } = databases(t);
+test("every pass repeats the saved order and ratings even when catalog ratings change", t => {
+  const { db, catalog, lookup } = databases(t);
   startProgram(db, catalog, setup);
-  catalog.exec("DROP TABLE puzzles");
+  catalog.exec("UPDATE puzzles SET rating = 2000");
   const order = [];
   for (let pass = 0; pass < passes; pass++) {
     for (let slot = 0; slot < setup.size; slot++) {
-      const current = readProgram(db);
+      const current = readProgram(db, lookup);
       assert.equal(current.done, pass * setup.size + slot);
+      assert.equal(current.next.puzzle.rating, 1000);
       if (pass === 0) order.push(current.next.puzzle);
       else assert.deepEqual(current.next.puzzle, order[slot]);
       saveResult(db, answer(current, { hinted: slot === 0, elapsedMs: 5000 - pass * 1000 + (slot === 0 ? 5000 : 0) }));
     }
-    const round = readProgram(db).rounds[pass];
+    const round = readProgram(db, lookup).rounds[pass];
     assert.deepEqual({ ...round }, { attempts: 50, solved: 49, averageMs: 5000 - pass * 1000 });
   }
-  const complete = readProgram(db);
+  const complete = readProgram(db, lookup);
   assert.equal(complete.done, 200);
   assert.equal(complete.next, null);
   const stats = readStats(db, "All time");
@@ -233,34 +238,119 @@ test("every pass repeats the saved positions even if the puzzle catalog changes"
   ]);
   assert.equal(stats.topics.reduce((sum, row) => sum + row.solved, 0), 196);
   startProgram(db, databases(t).catalog, setup);
-  assert.equal(readProgram(db).done, 0);
+  assert.equal(readProgram(db, lookup).done, 0);
   assert.equal(readStats(db, "All time").puzzles.attempts, 200);
 });
 
-test("JSON profiles preserve the program set and the current unfinished step", t => {
-  const { catalog } = databases(t);
+function savedProgram(t) {
   const folder = mkdtempSync(join(tmpdir(), "chess-program-"));
-  t.after(() => rmSync(folder, { recursive: true }));
-  const path = join(folder, "profile.json");
-  const store = profileStore(path);
+  const store = profileStore(join(folder, "profile.json"));
   const user = store.create();
-  t.after(() => user.db.close());
+  t.after(() => {
+    store.close();
+    rmSync(folder, { recursive: true });
+  });
+  return { store, user };
+}
+
+test("a completed program opens without the catalog and rejects a pending fifth pass", t => {
+  const { catalog, lookup } = databases(t);
+  const { store, user } = savedProgram(t);
   startProgram(user.db, catalog, setup);
-  saveResult(user.db, answer(readProgram(user.db)));
-  saveResult(user.db, answer(readProgram(user.db), { hinted: true, solved: false }));
+  for (let step = 0; step < setup.size * passes; step++) {
+    saveResult(user.db, answer(readProgram(user.db, lookup)));
+  }
   store.save(user);
-  const file = JSON.parse(readFileSync(path, "utf8"));
+  const file = JSON.parse(readFileSync(store.path, "utf8"));
   const reopened = parseProfile(file);
   t.after(() => reopened.db.close());
-  assert.deepEqual(readProgram(reopened.db), readProgram(user.db));
-  assert.throws(() => parseProfile({ ...file, program_puzzles: file.program_puzzles.slice(1) }));
-  const extra = { ...file.program_puzzles[0], slot: setup.size, puzzle: "extra" };
-  assert.throws(() => parseProfile({ ...file, program_puzzles: [...file.program_puzzles, extra] }), /Invalid program progress/);
-  const later = { ...file.programs[0], id: 2, done: 0, ended: file.programs[0].started };
-  const slots = file.program_puzzles.map(row => ({ ...row, program: later.id }));
+  const complete = readProgram(reopened.db, () => assert.fail("Unexpected catalog lookup"));
+  assert.equal(complete.next, null);
+  assert.equal(complete.rounds.length, passes);
+
+  const { rows, columns } = file.puzzle_attempts;
+  const extra = [...rows[0]];
+  extra[columns.indexOf("id")] = crypto.randomUUID();
+  extra[columns.indexOf("hinted")] = 1;
+  extra[columns.indexOf("step")] = complete.done;
+  extra[columns.indexOf("finished_at")] = null;
+  rows.push(extra);
+  assert.throws(() => parseProfile(file), /Invalid program progress/);
+});
+
+test("JSON profiles preserve the program set and the current unfinished step", t => {
+  const { catalog, lookup } = databases(t);
+  const { store, user } = savedProgram(t);
+  startProgram(user.db, catalog, setup);
+  saveResult(user.db, answer(readProgram(user.db, lookup)));
+  saveResult(user.db, answer(readProgram(user.db, lookup), { hinted: true, solved: false }));
+  store.save(user);
+  const file = JSON.parse(readFileSync(store.path, "utf8"));
+  const reopened = parseProfile(file);
+  t.after(() => reopened.db.close());
+  assert.deepEqual(readProgram(reopened.db, lookup), readProgram(user.db, lookup));
+  assert.deepEqual(file.program_puzzles.columns, ["program", "slot", "puzzle", "rating", "topic"]);
+  assert.equal("program_lines" in file, false);
+  const missing = readProgram(reopened.db, () => undefined);
+  assert.equal(missing.next.missing, readProgram(user.db, lookup).next.puzzle.id);
+  assert.equal(missing.next.hinted, true);
+  assert.equal(missing.done, 1);
+  assert.deepEqual(readStats(reopened.db, "All time"), readStats(user.db, "All time"));
+  const slots = file.program_puzzles.rows;
+  const withSlots = rows => ({ ...file, program_puzzles: { ...file.program_puzzles, rows } });
+  assert.throws(() => parseProfile(withSlots(slots.slice(1))), /Invalid program progress/);
+  const extra = [1, setup.size, "extra", 1000, "Endgames"];
+  assert.throws(() => parseProfile(withSlots([...slots, extra])), /Invalid program progress/);
+  const later = [...file.programs.rows[0]];
+  later[0] = 2;
+  later[2] = later[1];
+  later[3] = 0;
   assert.throws(() => parseProfile({
-    ...file, programs: [...file.programs, later], program_puzzles: [...file.program_puzzles, ...slots],
+    ...withSlots([...slots, ...slots.map(([, ...row]) => [2, ...row])]),
+    programs: { ...file.programs, rows: [...file.programs.rows, later] },
   }), /Invalid program progress/);
-  file.program_puzzles[0].topic = " ";
+  slots[0][4] = " ";
   assert.throws(() => parseProfile(file), /Invalid program_puzzles/);
+});
+
+test("v1 migration keeps only active lines that cannot be recovered from the catalog", t => {
+  const { db, catalog, lookup } = databases(t);
+  startProgram(db, catalog, setup);
+  const original = readProgram(db, lookup);
+  saveResult(db, answer(original, { mistaken: true, solved: false }));
+  const current = readProgram(db, lookup);
+  const createdAt = new Date().toISOString();
+  const file = {
+    version: 1, id: crypto.randomUUID(), name: "Player", createdAt, updatedAt: createdAt, bookmark: null,
+    programs: db.prepare("SELECT * FROM programs").all(),
+    program_puzzles: db.prepare("SELECT * FROM program_puzzles").all().map(row => {
+      const { fen, moves } = lookup(row.puzzle);
+      return { ...row, fen, moves };
+    }),
+    puzzle_attempts: db.prepare("SELECT id, at, puzzle, side, rating, elapsed_ms, hinted, mistaken, repeated, program, step, finished_at FROM puzzle_attempts").all(),
+    reviews: db.prepare("SELECT * FROM reviews").all(), coordinates: [], drill_attempts: [], repertoire_lines: [],
+  };
+  catalog.prepare("DELETE FROM puzzles WHERE id = ?").run(current.next.puzzle.id);
+  const folder = mkdtempSync(join(tmpdir(), "chess-import-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const path = join(folder, "catalog.sqlite");
+  catalog.exec("UPDATE puzzles SET rating = 3500");
+  catalog.prepare("VACUUM INTO ?").run(path);
+  const user = parseProfile(file, path);
+  const store = profileStore(join(folder, "profile.json"));
+  store.save(user);
+  store.close();
+  const reopened = profileStore(store.path);
+  t.after(() => reopened.close());
+  const restored = reopened.load().db;
+  assert.equal(restored.prepare("SELECT count(*) AS n FROM program_lines").get().n, 1);
+  assert.deepEqual(withPuzzleLookup(find => readProgram(restored, find), path), current);
+  const saved = JSON.parse(readFileSync(store.path, "utf8"));
+  saved.programs.rows[0][2] = current.started;
+  assert.throws(() => parseProfile(saved), /ended program/);
+  saveResult(restored, answer(current));
+  const next = withPuzzleLookup(find => readProgram(restored, find), path);
+  assert.equal(next.next.puzzle.rating, 1000);
+  endProgram(restored, current.id);
+  assert.equal(restored.prepare("SELECT count(*) AS n FROM program_lines").get().n, 0);
 });

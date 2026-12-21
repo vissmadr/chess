@@ -26,7 +26,7 @@ export type Program = ProgramSetup & {
   today: number;
   topics: { name: string; count: number }[];
   rounds: PuzzleScore[];
-  next: ProgramPuzzle | null;
+  next: ProgramPuzzle | (PuzzleProgress & { missing: string }) | null;
 };
 
 function inRange(value: unknown, min: number, max: number, step = 1): value is number {

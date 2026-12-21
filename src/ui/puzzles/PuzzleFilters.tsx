@@ -1,7 +1,7 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { defaults, groups, personalOpening, ratingLimits } from "../../puzzles.ts";
-import type { Filters, PuzzlePage } from "../../puzzles.ts";
-import { fetchPuzzles } from "./puzzle";
+import type { Filters } from "../../puzzles.ts";
+import type { createPuzzleSet } from "./puzzle-set";
 import styles from "./PuzzleFilters.module.css";
 import game from "../GameView.module.css";
 
@@ -52,8 +52,8 @@ export function RatingRange(props: { value: Rating; change: (value: Rating) => v
 export function PuzzleFilters(props: {
   reviews: boolean;
   filters: Filters;
-  apply: (filters: Filters, page: PuzzlePage) => void;
-  cancel: () => void;
+  apply: ReturnType<typeof createPuzzleSet>["apply"];
+  close: () => void;
 }) {
   const [draft, setDraft] = createSignal(props.filters);
   const [loading, setLoading] = createSignal(false);
@@ -75,10 +75,9 @@ export function PuzzleFilters(props: {
     setLoading(true);
     setError("");
     try {
-      const page = await fetchPuzzles(draft(), null, controller.signal);
-      if (controller.signal.aborted) return;
-      if (page.puzzles.length) props.apply(draft(), page);
-      else setError("No matches");
+      const result = await props.apply(draft(), controller.signal);
+      if (result === "applied") props.close();
+      else if (result === "empty") setError("No matches");
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error(error);
@@ -128,7 +127,7 @@ export function PuzzleFilters(props: {
       <span class={game.spoken} role="alert">{error()}</span>
       <div class={game.row}>
         <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
-        <button onClick={props.cancel}>Cancel</button>
+        <button onClick={props.close}>Cancel</button>
         <button class={error() ? game.errorBorder : game.primary} disabled={loading()} onClick={apply}>
           {loading() ? "Loading…" : "Apply"}
         </button>

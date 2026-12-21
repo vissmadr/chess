@@ -1,6 +1,6 @@
 # Project review · 21 December 2026
 
-Reviewed the 111 files at `588d26e`. The inventory below uses the final paths for 28 moved files and includes 22 new files. On the next pass, rebuild the inventory from tracked and untracked project files, clear the checkmarks and record the starting commit. Resume at unchecked files and reconcile additions and deletions against Git before signing off.
+Started at `bd21e96` with the compact profile and file dialog changes in the working tree. The inventory covers 132 project files. The checkmarks include automated checks for imports, styles, data and documentation. Manual review focused on profile storage, Programs and practice. On the next pass, rebuild the inventory from tracked and untracked project files, clear the checkmarks and record the starting commit. Resume at unchecked files and reconcile additions and deletions against Git before signing off.
 
 For each directory, identify its owner and callers. Trace imports, public exports, data formats, CSS selectors, settings, documentation links and test fixtures back to active behavior. Remove obsolete paths and redundant tests together with their callers. Preserve supported profile data and cover the behavior that replaces deleted paths.
 
@@ -9,6 +9,15 @@ For large files, identify independent responsibilities and move them behind smal
 Scope includes project files, generated opening data and vendored assets. Exclude the human-only directory, Git and tool metadata, local settings, installed dependencies, import caches and build outputs.
 
 ## Findings and checks
+
+- **Profiles.** Tested version 1 migration, version 2 round trips, column order, invalid rows, pending attempts, save retries and temporary file cleanup. An external file replacement could send an old tab’s result to another player. The store now refreshes the profile before checking the token and checks for file changes again before replacement. The check does not lock the file against simultaneous writers.
+- **Programs.** A new catalog rating outside the search limits could block a saved puzzle and stop later lookups during migration. The indexed lookup now retrieves only the position and moves. Tested with a temporary SQLite catalog containing a missing ID and ratings above the search limit. Checked migration of an active hint, saved line cleanup and rejection of saved lines on ended programs.
+- **Puzzles.** Free practice keeps the queue and filters in memory. Confirmed that untouched puzzles leave the file unchanged. Verified that a failed download can be retried from the last puzzle and that review searches detect a changed profile.
+- **Desktop and browser.** Opened and canceled the real Zenity dialog under headless Wayland. Used a temporary profile, the local catalog and the production build in headless Electron. Simulated a dialog error and checked that Stats and its last row stayed in place. Tested filtered practice, a 700-puzzle program, hint and reload, missing ID recovery, one-step advancement, ending a program, Calendar, drills, Previous board, coordinates, move entry, worker evaluation, analysis and narrow layout. Windows and macOS pickers were outside the Linux test environment.
+- **Project checks.** Checked dependency versions, local Markdown links and anchors, module references, rules dependencies and CSS module selectors. Regenerated the opening book from cached TSVs, counts and scores in a temporary directory. Both shipped JSON files matched byte for byte. Exercised the bundled Lozza worker without changing the distribution.
+- **Automated checks.** Ran `npm run check`, `npm run build`, `npm test` and `python3 -B -m unittest discover -s tests`. All 155 Node tests passed in a single process in both the local time zone and America/New_York. Both Python tests passed.
+
+### Earlier review at `588d26e`
 
 - **Root and docs.** Checked entry points, TypeScript scope, Vite middleware, package scripts, installed dependencies and all 104 lockfile records. Verified local Markdown targets and anchors. Removed the empty root `config/` and `resources/` directories and the obsolete empty `src/engines/stockfish/` directory.
 - **Rules and engines.** Separated notation from game state and the UCI protocol from move selection. Replay now looks up each UCI move once. Claims, clocks and engine choices share the pawn move and capture rule. A gap in a MultiPV report invalidates the remaining alternatives until the next first rank.
@@ -82,7 +91,6 @@ Scope includes project files, generated opening data and vendored assets. Exclud
 
 - [x] `src/drills.ts`
 - [x] `src/main.tsx`
-- [x] `src/practice-bookmark.ts`
 - [x] `src/program.ts`
 - [x] `src/progress.ts`
 - [x] `src/puzzle-line.ts`

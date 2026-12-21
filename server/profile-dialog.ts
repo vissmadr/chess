@@ -31,11 +31,11 @@ export async function chooseProfile() {
   try {
     const { stdout } = await run("zenity", [
       "--file-selection", "--save", "--filename=chess.json", "--title=" + title,
-      "--ok-label=Choose", "--file-filter=Chess profiles | *.json",
+      "--file-filter=Chess profiles | *.json",
     ]);
     return stdout.trimEnd();
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === 1 && !error.message.includes("cannot open display")) return "";
+    if (error instanceof Error && "code" in error && error.code === 1 && !/open display/i.test(error.message)) return "";
     throw error;
   }
 }

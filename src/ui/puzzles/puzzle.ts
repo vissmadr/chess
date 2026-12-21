@@ -1,4 +1,4 @@
-import { localHeaders } from "../local-progress.ts";
+import { localHeaders, ProfileChanged } from "../local-progress.ts";
 import { batchSize, isCursor, isPuzzle } from "../../puzzles.ts";
 import type { Filters, PuzzlePage } from "../../puzzles.ts";
 
@@ -12,6 +12,7 @@ export async function fetchPuzzles(filters: Filters, cursor: string | null, sign
   const response = filters.reviews
     ? await fetch("/api/progress/puzzles?" + params, { signal, headers: localHeaders })
     : await fetch("/api/puzzles?" + params, { signal });
+  if (filters.reviews && response.status === 412) throw new ProfileChanged();
   if (!response.ok) throw new Error(`Puzzle search failed (HTTP ${response.status}).`);
   const data: unknown = await response.json();
   if (!data || typeof data !== "object" || !("puzzles" in data) || !("cursor" in data)) {

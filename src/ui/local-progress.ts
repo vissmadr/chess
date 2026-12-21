@@ -1,8 +1,6 @@
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
-import { isPuzzle } from "../puzzles.ts";
-import { isBookmark } from "../practice-bookmark.ts";
-import type { Bookmark } from "../practice-bookmark.ts";
+import { isPuzzle, isPuzzleId } from "../puzzles.ts";
 import { isCount, isResultId, isPuzzleProgress, maxChartBars } from "../progress.ts";
 import type { Period, PuzzleScore, Result, Stats } from "../progress.ts";
 
@@ -11,7 +9,7 @@ export function localPlay() {
 }
 
 export const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
-export type Profile = { name: string; bookmark: Bookmark | null };
+export type Profile = { name: string };
 
 export async function loadProfile(): Promise<Profile | null | undefined> {
   if (!localPlay()) return;
@@ -20,12 +18,11 @@ export async function loadProfile(): Promise<Profile | null | undefined> {
   if (!response.ok) throw new Error("Could not open the local profile.");
   const data: unknown = await response.json();
   if (!data || typeof data !== "object" || !("token" in data) || !isResultId(data.token)
-    || !("name" in data) || typeof data.name !== "string"
-    || !("bookmark" in data) || (data.bookmark !== null && !isBookmark(data.bookmark))) {
+    || !("name" in data) || typeof data.name !== "string") {
     throw new Error("Invalid profile.");
   }
   localHeaders["X-Chess-Profile"] = data.token;
-  return { name: data.name, bookmark: data.bookmark };
+  return { name: data.name };
 }
 
 export async function selectProfile() {
@@ -89,13 +86,13 @@ export async function fetchStats(period: Period, date: Date, signal: AbortSignal
   return data;
 }
 
-export async function postProgress(result: Result | Bookmark) {
+export async function postProgress(result: Result) {
   const body = JSON.stringify(result);
-  const response = await fetch("kind" in result ? "/api/progress" : "/api/progress/bookmark", {
+  const response = await fetch("/api/progress", {
     method: "POST",
     headers: { ...localHeaders, "Content-Type": "application/json" },
     body,
-    keepalive: body.length < 60000,
+    keepalive: true,
   });
   if (response.status === 412) throw new ProfileChanged();
   if (response.status !== 204) throw new Error(`Could not save progress (HTTP ${response.status}).`);
@@ -117,7 +114,12 @@ function isProgram(value: unknown): value is Program {
   if (total !== size) return false;
   if (done === size * passes) {
     if (next !== null) return false;
-  } else if (!isPuzzleProgress(next) || !("puzzle" in next) || !isPuzzle(next.puzzle, value)) return false;
+  } else {
+    if (!isPuzzleProgress(next)) return false;
+    if ("missing" in next) {
+      if (!isPuzzleId(next.missing) || "puzzle" in next) return false;
+    } else if (!("puzzle" in next) || !isPuzzle(next.puzzle, value)) return false;
+  }
   const attempts = done + (next && (next.hinted || next.mistaken) ? 1 : 0);
   if (rounds.length !== Math.ceil(attempts / size)) return false;
   for (const [index, round] of rounds.entries()) {

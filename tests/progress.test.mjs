@@ -9,14 +9,12 @@ import { profileSelection } from "../server/profile-selection.ts";
 import { serveProgress } from "../server/local.ts";
 import { coordinateRun, drillAttempt, puzzleAttempt, repertoireAttempt } from "../src/ui/attempts.ts";
 import { accuracy } from "../src/progress.ts";
-import { defaults } from "../src/puzzles.ts";
-import { isBookmark, practiceBookmark } from "../src/practice-bookmark.ts";
 import { parseProfile, profileStore } from "../server/profile.ts";
 import { drills } from "../src/drills.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { clean, coordinateResult, database, day, drillResult } from "./progress-fixtures.mjs";
 
-test("one JSON profile reopens with its history, bookmark and editable name", t => {
+test("one JSON profile reopens with its history and editable name", t => {
   const folder = mkdtempSync(join(tmpdir(), "chess-save-"));
   t.after(() => rmSync(folder, { recursive: true }));
   const path = join(folder, "my vault", "chess", "progress.json");
@@ -28,25 +26,29 @@ test("one JSON profile reopens with its history, bookmark and editable name", t 
   saveResult(user.db, drillResult());
   saveResult(user.db, coordinateResult());
   saveResult(user.db, { id: crypto.randomUUID(), kind: "repertoire", side: "white" });
-  const attempt = puzzleAttempt(starterPuzzles[0], "white", () => {});
-  user.bookmark = practiceBookmark(attempt.state(), defaults, { puzzles: starterPuzzles, cursor: null }, 0);
   store.save(user);
   const file = JSON.parse(readFileSync(path, "utf8"));
-  assert.equal(file.version, 1);
+  assert.equal(file.version, 2);
   assert.equal(file.name, "Player");
   assert.ok(Date.parse(file.updatedAt) >= Date.parse(file.createdAt));
-  assert.equal(file.reviews.length, 1);
-  const failed = { ...file.drill_attempts[0], id: crypto.randomUUID(), complete: 0 };
-  const reopened = parseProfile({ ...file, name: "Ани", drill_attempts: [failed, ...file.drill_attempts] });
+  assert.equal(file.reviews.rows.length, 1);
+  const failed = [...file.drill_attempts.rows[0]];
+  failed[0] = crypto.randomUUID();
+  failed[file.drill_attempts.columns.indexOf("complete")] = 0;
+  file.drill_attempts.rows.unshift(failed);
+  const reopened = parseProfile({ ...file, name: "Ани" });
   t.after(() => reopened.db.close());
   assert.equal(reopened.name, "Ани");
-  assert.deepEqual(reopened.bookmark, user.bookmark);
   saveResult(reopened.db, result);
   assert.deepEqual(readStats(reopened.db, "All time"), readStats(user.db, "All time"));
-  assert.throws(() => parseProfile({ ...file, version: 2 }), /version/);
-  for (const change of [{ name: " " }, { bookmark: {} }, { reviews: null }, { coordinates: [{}] },
-    { puzzle_attempts: [{ ...file.puzzle_attempts[0], side: "none" }] },
-    { puzzle_attempts: [...file.puzzle_attempts, ...file.puzzle_attempts] }]) {
+  assert.throws(() => parseProfile({ ...file, version: 3 }), /version/);
+  const attempts = file.puzzle_attempts;
+  const bad = [...attempts.rows[0]];
+  bad[attempts.columns.indexOf("side")] = "none";
+  for (const change of [{ name: " " }, { reviews: null }, { coordinates: [{}] },
+    { puzzle_attempts: { ...attempts, columns: [...attempts.columns].reverse() } },
+    { puzzle_attempts: { ...attempts, rows: [bad] } },
+    { puzzle_attempts: { ...attempts, rows: [...attempts.rows, ...attempts.rows] } }]) {
     assert.throws(() => parseProfile({ ...file, ...change }));
   }
 });
@@ -132,30 +134,18 @@ test("accuracy distinguishes no attempts from all misses and rounds to one decim
   assert.equal(accuracy(3, 3), "100%");
 });
 
-test("resuming free practice keeps untouched puzzles neutral and a miss under the original ID", t => {
+test("leaving free practice untouched saves nothing and a new presentation starts a fresh attempt", t => {
   const db = database(t);
-  const page = { puzzles: starterPuzzles, cursor: "1.101" };
-  const filters = { ...defaults, tags: ["personalOpening"], reviews: true };
   const save = result => saveResult(db, result);
   const attempt = puzzleAttempt(starterPuzzles[1], "black", save);
   attempt.resume();
   attempt.pause();
-  const saved = practiceBookmark(attempt.state(), filters, page, 1);
-  assert.ok(isBookmark(saved));
-  assert.deepEqual(saved.filters, filters);
-  assert.equal(saved.cursor, page.cursor);
-  assert.deepEqual(saved.puzzles, starterPuzzles.slice(1));
   assert.equal(readStats(db, "All time").puzzles.attempts, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM reviews").get().n, 0);
-  const resumed = puzzleAttempt(saved.puzzles[0], "black", save, undefined, saved.attempt);
-  resumed.record("hint");
-  const missed = practiceBookmark(resumed.state(), filters, saved, 0);
-  assert.ok(missed.attempt.hinted);
-  const final = puzzleAttempt(missed.puzzles[0], "black", save, undefined, missed.attempt);
-  final.record("failure");
-  final.record("success");
-  assert.equal(final.state().id, attempt.state().id);
-  assert.deepEqual({ ...readStats(db, "All time").puzzles }, { attempts: 1, solved: 0, repeats: 0, averageMs: 0 });
+  attempt.record("hint");
+  const next = puzzleAttempt(starterPuzzles[1], "black", save);
+  next.record("success");
+  assert.deepEqual({ ...readStats(db, "All time").puzzles }, { attempts: 2, solved: 1, repeats: 1, averageMs: 0 });
 });
 
 test("attempt and review writes roll back together", t => {

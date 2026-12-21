@@ -4,7 +4,7 @@ import type { ProgramSetup } from "../src/program.ts";
 import { puzzleLine } from "../src/puzzle-line.ts";
 import type { Puzzle } from "../src/puzzles.ts";
 import { periodBounds } from "./stats.ts";
-import { puzzleQuery, readPuzzle, searchPuzzles } from "./puzzles.ts";
+import { puzzleQuery, readPuzzle, searchPuzzles, type PuzzleLookup } from "./puzzles.ts";
 
 export class ProgramError extends Error {}
 
@@ -72,9 +72,9 @@ export function startProgram(db: DatabaseSync, catalog: DatabaseSync, setup: Pro
       INSERT INTO programs(started, size, daily, repertoire, min, max)
       VALUES (unixepoch(), ?, ?, ?, ?, ?)
     `).run(size, daily, repertoire, min, max);
-    const insert = db.prepare("INSERT INTO program_puzzles VALUES (?, ?, ?, ?, ?, ?, ?)");
+    const insert = db.prepare("INSERT INTO program_puzzles VALUES (?, ?, ?, ?, ?)");
     for (const [slot, { puzzle, topic }] of puzzles.entries()) {
-      insert.run(lastInsertRowid, slot, puzzle.id, puzzle.rating, puzzle.fen, puzzle.moves, topic);
+      insert.run(lastInsertRowid, slot, puzzle.id, puzzle.rating, topic);
     }
     db.exec("COMMIT");
   } catch (error) {
@@ -87,7 +87,30 @@ export function endProgram(db: DatabaseSync, id: number) {
   db.prepare("UPDATE programs SET ended = unixepoch() WHERE id = ? AND ended IS NULL").run(id);
 }
 
-export function readProgram(db: DatabaseSync, now = new Date()) {
+function nextPuzzle(db: DatabaseSync, lookup: PuzzleLookup, program: number, step: number, size: number) {
+  const item = db.prepare(`
+    SELECT q.puzzle AS id, q.rating, l.fen, l.moves, a.elapsed_ms, a.hinted, a.mistaken
+    FROM program_puzzles q LEFT JOIN program_lines l USING (program, slot)
+    LEFT JOIN puzzle_attempts a ON a.program = q.program AND a.step = ?
+    WHERE q.program = ? AND q.slot = ?
+  `).get(step, program, step % size);
+  if (!item || typeof item.id !== "string") throw new Error("Missing program puzzle.");
+  const { id, rating } = item;
+  const progress = { elapsedMs: item.elapsed_ms ?? 0, hinted: !!item.hinted, mistaken: !!item.mistaken };
+  const line = item.fen === null ? lookup(id) : item;
+  if (line) {
+    try {
+      const puzzle = readPuzzle({ id, rating, fen: line.fen, moves: line.moves });
+      puzzleLine(puzzle);
+      return { ...progress, puzzle };
+    } catch (error) {
+      console.warn("Unplayable program puzzle", id, error);
+    }
+  }
+  return { ...progress, missing: id };
+}
+
+export function readProgram(db: DatabaseSync, lookup: PuzzleLookup, now = new Date()) {
   const row = db.prepare("SELECT * FROM programs ORDER BY id DESC LIMIT 1").get();
   if (!row) return null;
   if (typeof row.id !== "number" || typeof row.size !== "number" || typeof row.done !== "number") {
@@ -109,15 +132,6 @@ export function readProgram(db: DatabaseSync, now = new Date()) {
     SELECT count(*) AS count FROM puzzle_attempts
     WHERE program = ? AND finished_at >= ? AND finished_at < ?
   `).get(row.id, from, to)?.count;
-  let next = null;
-  if (row.ended === null) {
-    const item = db.prepare(`
-      SELECT q.puzzle AS id, q.rating, q.fen, q.moves, a.elapsed_ms, a.hinted, a.mistaken
-      FROM program_puzzles q LEFT JOIN puzzle_attempts a ON a.program = q.program AND a.step = ?
-      WHERE q.program = ? AND q.slot = ? % ?
-    `).get(row.done, row.id, row.done, row.size);
-    if (!item) throw new Error("Missing program puzzle.");
-    next = { puzzle: readPuzzle(item), elapsedMs: item.elapsed_ms ?? 0, hinted: !!item.hinted, mistaken: !!item.mistaken };
-  }
+  const next = row.ended === null ? nextPuzzle(db, lookup, row.id, row.done, row.size) : null;
   return { ...row, today, topics, rounds, next };
 }

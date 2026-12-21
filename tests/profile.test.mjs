@@ -8,6 +8,7 @@ import { parseEnv } from "node:util";
 import { defaults } from "../src/puzzles.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { serveProgress } from "../server/local.ts";
+import { replaceFile } from "../server/replace-file.ts";
 import { profileSelection } from "../server/profile-selection.ts";
 
 function setup(t) {
@@ -112,37 +113,74 @@ test("invalid files and cancellation leave the selected profile intact", async t
   assert.equal(existsSync(file), false);
 });
 
-test("an invalid solution cannot overwrite a playable bookmark or prevent reopening the profile", async t => {
-  const { dir, pick, selection, env } = setup(t);
-  const path = join(dir, "stats.json");
-  pick(path);
-  await selection.select();
-  const { token } = selection.current();
-  const attempt = { id: crypto.randomUUID(), elapsedMs: 1200, hinted: false, mistaken: false };
-  const bookmark = { filters: defaults, puzzles: starterPuzzles, cursor: null, attempt };
-  assert.equal((await request(selection, "/bookmark", bookmark, token)).status, 204);
-  const invalid = { ...bookmark, puzzles: [{ ...starterPuzzles[0], moves: "a1a1" }] };
-  assert.equal((await request(selection, "/bookmark", invalid, token)).status, 400);
-  const reopened = profileSelection(env).current();
-  t.after(() => reopened.close());
-  assert.deepEqual(reopened.load().bookmark, bookmark);
-});
-
-test("a failed profile replacement discards in-memory edits and cleans up the temporary file", async t => {
+test("opening a v1 profile ignores the free practice queue and upgrades only on save", async t => {
   const { dir, pick, selection } = setup(t);
   const path = join(dir, "stats.json");
-  const backup = join(dir, "backup.json");
+  const attempt = { id: crypto.randomUUID(), elapsedMs: 1200, hinted: false, mistaken: false };
+  const bookmark = { filters: defaults, puzzles: starterPuzzles, cursor: null, attempt };
+  const createdAt = new Date().toISOString();
+  const original = JSON.stringify({
+    version: 1, name: "Player", id: crypto.randomUUID(), createdAt, updatedAt: createdAt, bookmark,
+    programs: [], program_puzzles: [], puzzle_attempts: [], reviews: [], coordinates: [], drill_attempts: [],
+    repertoire_lines: [{ id: crypto.randomUUID(), at: 100, side: "black" }],
+  });
+  writeFileSync(path, original);
+  pick(path);
+  await selection.select();
+  const profile = JSON.parse((await request(selection, "/profile")).body);
+  assert.deepEqual(Object.keys(profile).sort(), ["name", "token"]);
+  assert.equal(readFileSync(path, "utf8"), original);
+  const result = { id: crypto.randomUUID(), kind: "repertoire", side: "white" };
+  assert.equal((await request(selection, "", result, profile.token)).status, 204);
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  assert.equal(saved.version, 2);
+  assert.equal("bookmark" in saved, false);
+  assert.equal(saved.repertoire_lines.rows.length, 2);
+  assert.equal(saved.puzzle_attempts.rows.length, 0);
+});
+
+test("a failed rename cleans up the temporary file", t => {
+  const { dir } = setup(t);
+  const target = join(dir, "folder");
+  mkdirSync(target);
+  assert.throws(() => replaceFile(target, "new contents"));
+  assert.deepEqual(readdirSync(dir), ["folder"]);
+});
+
+test("a concurrent edit survives a failed save and the same player can retry", async t => {
+  const { dir, pick, selection } = setup(t);
+  const path = join(dir, "stats.json");
   pick(path);
   await selection.select();
   const store = selection.current();
+  const token = store.token;
   const user = store.load();
   user.name = "unsaved";
-  renameSync(path, backup);
-  mkdirSync(path);
-  const before = readdirSync(dir);
-  assert.throws(() => store.save(user));
-  assert.deepEqual(readdirSync(dir), before);
-  rmSync(path, { recursive: true });
-  renameSync(backup, path);
-  assert.equal(store.load().name, "Player");
+  const updated = { ...JSON.parse(readFileSync(path)), name: "Another name" };
+  writeFileSync(path, JSON.stringify(updated));
+  assert.throws(() => store.save(user), /changed during save/);
+  assert.deepEqual(JSON.parse(readFileSync(path)), updated);
+  const result = { id: crypto.randomUUID(), kind: "repertoire", side: "white" };
+  assert.equal((await request(selection, "", result, token)).status, 204);
+  assert.equal(store.load().name, updated.name);
+});
+
+test("replacing the file with a different player invalidates open tabs before a write", async t => {
+  const { dir, pick, selection } = setup(t);
+  const path = join(dir, "stats.json");
+  pick(path);
+  await selection.select();
+  const { token } = JSON.parse((await request(selection, "/profile")).body);
+  const other = { ...JSON.parse(readFileSync(path)), id: crypto.randomUUID(), name: "Other" };
+  const replacement = join(dir, "other.json");
+  writeFileSync(replacement, JSON.stringify(other));
+  renameSync(replacement, path);
+
+  const result = { id: crypto.randomUUID(), kind: "repertoire", side: "white" };
+  assert.equal((await request(selection, "", result, token)).status, 412);
+  assert.deepEqual(JSON.parse(readFileSync(path)), other);
+  const reopened = JSON.parse((await request(selection, "/profile")).body);
+  assert.equal(reopened.name, "Other");
+  assert.notEqual(reopened.token, token);
+  assert.equal((await request(selection, "", result, reopened.token)).status, 204);
 });

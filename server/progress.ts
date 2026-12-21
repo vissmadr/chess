@@ -43,9 +43,18 @@ export function openProgress() {
     CREATE UNIQUE INDEX active_program ON programs(1) WHERE ended IS NULL;
     CREATE TABLE program_puzzles (
       program INTEGER NOT NULL REFERENCES programs, slot INTEGER NOT NULL CHECK(slot >= 0), puzzle TEXT NOT NULL,
-      rating INTEGER NOT NULL, fen TEXT NOT NULL, moves TEXT NOT NULL, topic TEXT NOT NULL,
+      rating INTEGER NOT NULL, topic TEXT NOT NULL,
       PRIMARY KEY (program, slot), UNIQUE (program, puzzle)
     ) STRICT;
+    -- Only for active positions from older profiles that the catalog cannot reproduce.
+    CREATE TABLE program_lines (
+      program INTEGER NOT NULL, slot INTEGER NOT NULL, fen TEXT NOT NULL, moves TEXT NOT NULL,
+      PRIMARY KEY (program, slot), FOREIGN KEY (program, slot) REFERENCES program_puzzles
+    ) STRICT;
+    CREATE TRIGGER clear_program_lines AFTER UPDATE OF ended ON programs WHEN NEW.ended IS NOT NULL
+    BEGIN
+      DELETE FROM program_lines WHERE program = NEW.id;
+    END;
     CREATE TABLE puzzle_attempts (
       id TEXT PRIMARY KEY, at INTEGER NOT NULL, puzzle TEXT NOT NULL, side TEXT NOT NULL,
       rating INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL, hinted INTEGER NOT NULL CHECK(hinted IN (0, 1)),

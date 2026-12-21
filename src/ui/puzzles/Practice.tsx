@@ -1,11 +1,11 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
+import type { PuzzleProgress } from "../../progress.ts";
 import type { ProgramStep } from "../../program.ts";
 import { puzzleLine, solutionStep } from "../../puzzle-line.ts";
 import type { Puzzle } from "../../puzzles.ts";
 import { notation } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
 import { puzzleAttempt } from "../attempts";
-import type { PreviousAttempt } from "../attempts";
 import { ErrorNotice } from "../ErrorNotice";
 import type { Progress } from "../progress";
 import { createPuzzleSet } from "./puzzle-set";
@@ -39,7 +39,7 @@ export function createPractice(
     const puzzle = board();
     if (puzzle && !puzzle.program) return puzzle;
   };
-  const free = createPuzzleSet(freePuzzle, progress, (puzzle, index, attempt) => choose(puzzle, { index }, attempt));
+  const free = createPuzzleSet(freePuzzle, (puzzle, index) => choose(puzzle, { index }), () => progress.setStale(true));
   const programPuzzle = () => woodpecker.active() ? board() : undefined;
   const solution = () => {
     if (puzzlesVisible()) return freePuzzle();
@@ -83,7 +83,7 @@ export function createPractice(
     if (currentPuzzle) startPuzzle(currentPuzzle);
   }
 
-  function choose(puzzle: Puzzle, source: Source, previous?: PreviousAttempt) {
+  function choose(puzzle: Puzzle, source: Source, previous?: PuzzleProgress) {
     const line = puzzleLine(puzzle);
     const first = line[0];
     const attempt = progress.save && puzzleAttempt(puzzle, first.position.turn, progress.save, source.program, previous);
@@ -136,14 +136,11 @@ export function createPractice(
       <>
         <span class={styles.spoken} role="alert">{free.skipped() ? "Invalid puzzle skipped" : ""}</span>
         <Show when={!filtering()} fallback={
-          <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={(filters, page) => {
-            free.apply(filters, page);
-            setFiltering(false);
-          }} cancel={() => setFiltering(false)} />
+          <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={free.apply} close={() => setFiltering(false)} />
         }>
           <div class={styles.row}>
             <button onClick={() => setFiltering(true)}>Filters</button>
-            <button class={free.skipped() ? styles.errorBorder : styles.primary} disabled={!free.remaining()}
+            <button class={free.skipped() ? styles.errorBorder : styles.primary} disabled={!free.remaining() && !free.failed()}
               aria-keyshortcuts={canStart() ? "S" : undefined}
               title={canStart() ? free.nextLabel() + " (S)" : free.nextLabel()} onClick={free.next}>
               {free.nextLabel()}

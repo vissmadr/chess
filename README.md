@@ -157,7 +157,7 @@ Turn off **Editor** to apply a valid position. If the FEN is invalid, turning of
 
 ## Puzzles
 
-Open **Puzzles** and choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. **Popular puzzles only** starts on. It requires at least 1,000 plays and a [Lichess popularity score](https://database.lichess.org/#puzzles) of 95 or higher. The score reflects player votes and ranges from −100 to 100. Uncheck it to search the entire collection.
+Open **Puzzles** and choose **Load** to play the six built-in puzzles. They shuffle each time you reload the page. Choose **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. **Popular puzzles only** starts on. It requires at least 1,000 plays and a [Lichess popularity score](https://database.lichess.org/#puzzles) of 95 or higher. The score reflects player votes and ranges from −100 to 100. Uncheck it to search the entire collection.
 
 **Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Position** unset to include every game phase.
 
@@ -167,11 +167,11 @@ For spaced repetition, open a [profile](#profile-file) and enable **Mix in revie
 
 A hint or wrong move brings a puzzle back as early as tomorrow. Clean solves on separate days move the next review out by 3, 7, 14, 30 and finally 90 days. Solving again on the same day keeps the existing schedule. There is no daily quota.
 
-In local play, **Resume** reopens your last unfinished free practice puzzle from its setup move. Your profile keeps the current puzzle, its filters and its score. Opening a puzzle and leaving it untouched has no effect on Stats.
+Reloading clears the free practice set and filters. Your profile keeps scores and review dates. Opening a puzzle and leaving it untouched has no effect on Stats.
 
-With **Filters** closed, press **S** to load, resume or advance after finishing a puzzle. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
+With **Filters** closed, press **S** to load a puzzle or advance after finishing one. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
-Find the stored continuation after the highlighted setup move. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
+Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 
 You can keep playing from any puzzle position. Automatic puzzle replies pause while the computer handles a **Move** request or either AI side is enabled. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
@@ -208,7 +208,9 @@ The dialog opens on the computer running Vite. Linux uses Zenity, macOS uses the
 
 The app remembers the last file in `CHESS_PROFILE_PATH` in the project’s Git-ignored `.env.local`. Clear that setting and refresh to play without saving. If you move a profile, open it again with the folder button.
 
-Keep personal profiles outside the public repository. Copy the JSON file to back up your training history, review schedule, Woodpecker programs and unfinished free practice puzzle. The puzzle catalog stays in `data/puzzles.sqlite` and can be replaced independently.
+Keep personal profiles outside the public repository. Copy the JSON file to back up your training history, review schedule and program progress. Chess converts older profiles to the compact format on the next save. Each table lists its columns once, followed by one line per record.
+
+Programs keep the puzzle IDs in order, with the original ratings and topics. Chess looks up each position and solution in `data/puzzles.sqlite` when you reach it. Keep the catalog for an active program. If a replacement catalog lacks a puzzle, restore the original catalog and choose **Reload program**, or end the program under **Details**. Stats works without the catalog.
 
 ### Reading Stats
 

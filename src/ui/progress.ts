@@ -1,5 +1,4 @@
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
-import type { Bookmark } from "../practice-bookmark.ts";
 import type { Result } from "../progress.ts";
 import { localPlay, postProgress, ProfileChanged } from "./local-progress.ts";
 import type { Profile } from "./local-progress.ts";
@@ -13,7 +12,7 @@ export function createProgress(profile: Profile | null | undefined) {
   const [stale, setStale] = createSignal(false);
   const synced = () => status() === "synced";
   const unsaved = () => status() === "failed";
-  const pending: (Result | Bookmark)[] = [];
+  const pending: Result[] = [];
 
   createEffect(() => {
     if (!localPlay()) return;
@@ -29,9 +28,8 @@ export function createProgress(profile: Profile | null | undefined) {
     let resultsChanged = false;
     try {
       while (pending[0]) {
-        const item = pending[0];
-        await postProgress(item);
-        if ("kind" in item) resultsChanged = true;
+        await postProgress(pending[0]);
+        resultsChanged = true;
         pending.shift();
       }
       setStatus("synced");
@@ -44,9 +42,8 @@ export function createProgress(profile: Profile | null | undefined) {
     }
   }
 
-  function save(result: Result | Bookmark) {
+  function save(result: Result) {
     pending.push(result);
-    // A bookmark effect must not subscribe to the queue it writes to.
     void untrack(flush);
   }
 

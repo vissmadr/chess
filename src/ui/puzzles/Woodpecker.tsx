@@ -114,7 +114,7 @@ export function createWoodpecker(
 
   function advance() {
     const data = program();
-    if (!data?.next || !canAdvance()) return;
+    if (!data?.next || !("puzzle" in data.next) || !canAdvance()) return;
     choose(data.next, { id: data.id, step: data.done });
   }
 
@@ -130,7 +130,10 @@ export function createWoodpecker(
       setProgram(data);
       setEnding(false);
       if (data?.next || action) setCreating(false);
-      if (starting && data?.next) choose(data.next, { id: data.id, step: data.done });
+      if (!data?.next) return;
+      if ("missing" in data.next) {
+        setError(`Puzzle ${data.next.missing} is unavailable. Restore the original catalog and reload the program.`);
+      } else if (starting) choose(data.next, { id: data.id, step: data.done });
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof ProfileChanged) {
@@ -202,7 +205,7 @@ export function createWoodpecker(
               </div>
               <Show when={data().next}>
                 <Show when={ending()} fallback={
-                  <button disabled={!ready()} onClick={() => setEnding(true)}>End program</button>
+                  <button disabled={busy()} onClick={() => setEnding(true)}>End program</button>
                 }>
                   <div class={game.pair}>
                     <button onClick={() => setEnding(false)}>Cancel</button>

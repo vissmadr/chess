@@ -1,44 +1,51 @@
 import { batch, createEffect, createSignal, on, onCleanup } from "solid-js";
-import type { Progress } from "../progress.ts";
-import type { PreviousAttempt, puzzleAttempt } from "../attempts.ts";
-import { practiceBookmark } from "../../practice-bookmark.ts";
+import { ProfileChanged } from "../local-progress.ts";
 import { fetchPuzzles } from "./puzzle.ts";
 import { starterPuzzles } from "./starter-puzzles.ts";
 import { defaults } from "../../puzzles.ts";
-import type { Filters, Puzzle, PuzzlePage } from "../../puzzles.ts";
+import type { Filters, Puzzle } from "../../puzzles.ts";
+
+function shuffledStarterPuzzles() {
+  const puzzles: Puzzle[] = [];
+  for (const puzzle of starterPuzzles) {
+    const index = Math.floor(Math.random() * (puzzles.length + 1));
+    puzzles.splice(index, 0, puzzle);
+  }
+  return puzzles;
+}
 
 export function createPuzzleSet(
-  current: () => { index: number; attempt: ReturnType<typeof puzzleAttempt> | undefined } | undefined,
-  progress: Progress,
-  choose: (puzzle: Puzzle, index: number, previous?: PreviousAttempt) => void,
+  current: () => { index: number } | undefined,
+  choose: (puzzle: Puzzle, index: number) => void,
+  profileChanged: () => void,
 ) {
-  const saved = progress.profile?.bookmark;
-  const [bookmark, setBookmark] = createSignal(saved && { index: 0, attempt: saved.attempt });
-  const [filters, setFilters] = createSignal(saved?.filters ?? defaults);
-  const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(saved?.puzzles ?? starterPuzzles);
+  const [filters, setFilters] = createSignal(defaults);
+  const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(shuffledStarterPuzzles());
   const index = () => current()?.index ?? -1;
   const remaining = () => puzzles().length - index() - 1;
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
-  let cursor = saved?.cursor ?? null;
+  let cursor: string | null = null;
   let controller = new AbortController();
   onCleanup(() => controller.abort());
 
   const [skipped, setSkipped] = createSignal(false);
   createEffect(on(current, () => setSkipped(false)));
-  createEffect(() => {
-    const puzzle = current();
-    if (!puzzle?.attempt) return;
-    const attempt = puzzle.attempt.state();
-    setBookmark(attempt.solved ? undefined : { index: puzzle.index, attempt });
-    if (attempt.solved) return;
-    const page = { puzzles: puzzles(), cursor };
-    progress.save?.(practiceBookmark(attempt, filters(), page, puzzle.index));
-  });
 
-  function apply(filters: Filters, page: PuzzlePage) {
+  async function search(filters: Filters, cursor: string | null, signal: AbortSignal) {
+    try {
+      return await fetchPuzzles(filters, cursor, signal);
+    } catch (error) {
+      if (!(error instanceof ProfileChanged)) throw error;
+      if (!signal.aborted) profileChanged();
+    }
+  }
+
+  async function apply(filters: Filters, signal: AbortSignal): Promise<"applied" | "empty" | undefined> {
+    const page = await search(filters, null, signal);
+    if (!page || signal.aborted) return;
     const first = page.puzzles[0];
-    if (!first) throw new Error("Missing first puzzle.");
+    if (!first) return "empty";
     batch(() => {
       choose(first, 0);
       controller.abort();
@@ -49,6 +56,7 @@ export function createPuzzleSet(
       setFilters(filters);
       setPuzzles(page.puzzles);
     });
+    return "applied";
   }
 
   async function loadMore() {
@@ -57,8 +65,8 @@ export function createPuzzleSet(
     setLoading(true);
     setFailed(false);
     try {
-      const page = await fetchPuzzles(filters(), cursor, signal);
-      if (signal.aborted) return;
+      const page = await search(filters(), cursor, signal);
+      if (!page || signal.aborted) return;
       cursor = page.cursor;
       setPuzzles(items => [...items, ...page.puzzles]);
     } catch (error) {
@@ -77,15 +85,16 @@ export function createPuzzleSet(
   }
 
   function next() {
-    const resume = current() ? undefined : bookmark();
-    const target = resume?.index ?? index() + 1;
+    const target = index() + 1;
     const puzzle = puzzles()[target];
-    if (!puzzle) return;
+    if (!puzzle) {
+      if (failed()) void loadMore();
+      return;
+    }
     try {
-      choose(puzzle, target, resume?.attempt);
+      choose(puzzle, target);
     } catch (error) {
       console.error(error);
-      setBookmark(undefined);
       setSkipped(true);
       setPuzzles(items => items.filter((_, i) => i !== target));
     }
@@ -93,9 +102,9 @@ export function createPuzzleSet(
   }
 
   function nextLabel() {
+    if (failed() && !remaining()) return "Load more";
     if (loading() && !remaining()) return "Loading…";
-    if (current()) return "Next puzzle";
-    return bookmark() ? "Resume" : "Load";
+    return current() ? "Next puzzle" : "Load";
   }
 
   return { index, remaining, skipped, filters, apply, previous, next, nextLabel, failed, loadMore };

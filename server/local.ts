@@ -2,12 +2,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { isProgramSetup } from "../src/program.ts";
 import { periods } from "../src/progress.ts";
-import { isPlayableBookmark } from "./profile.ts";
 import { SelectionError, type profileSelection } from "./profile-selection.ts";
 import { isResult, saveResult } from "./progress.ts";
 import { readStats } from "./stats.ts";
 import { endProgram, ProgramError, readProgram, startProgram } from "./program.ts";
-import { readQuery, searchMixedPuzzles } from "./puzzles.ts";
+import { readQuery, searchMixedPuzzles, withPuzzleLookup } from "./puzzles.ts";
 
 function local(request: IncomingMessage) {
   const { host, origin } = request.headers;
@@ -18,13 +17,13 @@ function local(request: IncomingMessage) {
     && request.headers["x-chess-local"] === "1";
 }
 
-async function body(request: IncomingMessage, limit: number): Promise<unknown> {
+async function body(request: IncomingMessage): Promise<unknown> {
   if (request.headers["content-type"] !== "application/json") return;
   let json = "";
   request.setEncoding("utf8");
   for await (const chunk of request) {
     json += chunk;
-    if (json.length > limit) return;
+    if (json.length > 2048) return;
   }
   try {
     return JSON.parse(json);
@@ -64,18 +63,17 @@ export async function serveProgress(
   const [path, search] = (request.url ?? "").split("?");
   const program = path === "/api/progress/program";
   const profile = path === "/api/progress/profile";
-  const bookmark = path === "/api/progress/bookmark";
   const puzzles = path === "/api/progress/puzzles";
-  if (path !== "/api/progress" && !puzzles && !program && !profile && !bookmark) return next();
+  if (path !== "/api/progress" && !puzzles && !program && !profile) return next();
   response.setHeader("Cache-Control", "no-store");
   if (!local(request)) return response.writeHead(403).end();
   const post = request.method === "POST";
   if (request.method !== "GET" && !post) return response.writeHead(405).end();
-  if ((post && puzzles) || (!post && bookmark)) return response.writeHead(405).end();
+  if (post && puzzles) return response.writeHead(405).end();
 
   const params = new URLSearchParams(search);
   try {
-    const input = post ? await body(request, bookmark ? 1024 * 1024 : 2048) : null;
+    const input = post ? await body(request) : null;
     if (profile && post) {
       if (input !== "select") return response.writeHead(400).end();
       const changed = await selection.select();
@@ -84,25 +82,18 @@ export async function serveProgress(
 
     const store = selection.current();
     if (!store) return response.writeHead(profile ? 204 : 412).end();
-    if (!profile && request.headers["x-chess-profile"] !== store.token) return response.writeHead(412).end();
     const user = store.load();
+    if (!profile && request.headers["x-chess-profile"] !== store.token) return response.writeHead(412).end();
     const db = user.db;
     let data;
     if (profile) {
-      data = { token: store.token, name: user.name, bookmark: user.bookmark };
-    } else if (bookmark) {
-      if (!isPlayableBookmark(input)) return response.writeHead(400).end();
-      const solved = db.prepare("SELECT 1 FROM puzzle_attempts WHERE id = ? AND finished_at IS NOT NULL");
-      if (solved.get(input.attempt.id)) return response.writeHead(204).end();
-      user.bookmark = input;
-      store.save(user);
-      return response.writeHead(204).end();
+      data = { token: store.token, name: user.name };
     } else if (program) {
       if (post) {
         if (!updateProgram(db, input)) return response.writeHead(400).end();
         store.save(user);
       }
-      data = readProgram(db);
+      data = withPuzzleLookup(find => readProgram(db, find));
     } else if (puzzles) {
       const query = readQuery(params);
       if (!query) return response.writeHead(400).end();
@@ -115,7 +106,6 @@ export async function serveProgress(
     } else if (post) {
       if (!isResult(input)) return response.writeHead(400).end();
       saveResult(db, input);
-      if (input.kind === "puzzle" && input.solved && user.bookmark?.attempt.id === input.id) user.bookmark = null;
       store.save(user);
       return response.writeHead(204).end();
     } else {

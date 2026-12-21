@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { Filters, Puzzle } from "../src/puzzles.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { batchSize, groups, isCursor, isPuzzle, isPuzzleTag, personalOpening, ratingLimits } from "../src/puzzles.ts";
@@ -45,6 +45,35 @@ export function readPuzzle(row: Record<string, unknown>): Puzzle {
   if (!isPuzzle(row, ratingLimits)) throw new Error("Invalid puzzle data.");
   const { id, rating, fen, moves } = row;
   return { id, rating, fen, moves };
+}
+
+export type PuzzleLookup = (id: string) => Pick<Puzzle, "fen" | "moves"> | undefined;
+
+// Reuse the indexed query when importing a program from an older profile.
+export function withPuzzleLookup<T>(run: (lookup: PuzzleLookup) => T, path = "data/puzzles.sqlite") {
+  let catalog: DatabaseSync | undefined;
+  let find: StatementSync | null | undefined;
+  function lookup(id: string) {
+    if (find === null) return;
+    try {
+      if (!find) {
+        catalog = new DatabaseSync(path, { readOnly: true });
+        find = catalog.prepare("SELECT fen, moves FROM puzzles WHERE id = ?");
+      }
+      const row = find.get(id);
+      if (!row) return;
+      if (typeof row.fen === "string" && typeof row.moves === "string") return { fen: row.fen, moves: row.moves };
+      console.warn("Invalid catalog line for puzzle", id);
+    } catch (error) {
+      console.warn("Puzzle lookup failed.", error);
+      find = null;
+    }
+  }
+  try {
+    return run(lookup);
+  } finally {
+    catalog?.close();
+  }
 }
 
 export function searchPuzzles(db: DatabaseSync, query: Query, unseen = false) {

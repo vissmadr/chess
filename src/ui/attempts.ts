@@ -5,14 +5,12 @@ import type { Completion, PuzzleProgress, SaveResult } from "../progress.ts";
 import type { Puzzle } from "../puzzles.ts";
 import type { Color } from "../rules/index.ts";
 
-export type PreviousAttempt = PuzzleProgress & { id?: string };
-
-export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, program?: ProgramStep, previous?: PreviousAttempt) {
-  const id = previous?.id ?? crypto.randomUUID();
+export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, program?: ProgramStep, previous?: PuzzleProgress) {
+  const id = crypto.randomUUID();
   let elapsed = previous?.elapsedMs ?? 0;
   let started: number | undefined;
   const [state, setState] = createSignal({
-    id, elapsedMs: elapsed, hinted: previous?.hinted ?? false, mistaken: previous?.mistaken ?? false, solved: false,
+    hinted: previous?.hinted ?? false, mistaken: previous?.mistaken ?? false, solved: false,
   });
 
   function resume() {
@@ -23,7 +21,6 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
     if (started === undefined) return;
     elapsed += performance.now() - started;
     started = undefined;
-    setState(current => current.solved ? current : { ...current, elapsedMs: Math.round(elapsed) });
   }
 
   function record(event: "hint" | "failure" | "success") {
@@ -31,13 +28,13 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
     if (current.solved || (event === "hint" && current.hinted) || (event === "failure" && current.mistaken)) return;
     const now = performance.now();
     const result = {
-      id, elapsedMs: Math.round(elapsed + (now - (started ?? now))),
       hinted: current.hinted || event === "hint",
       mistaken: current.mistaken || event === "failure",
       solved: event === "success",
     };
     setState(result);
-    save({ ...result, kind: "puzzle", side, puzzleId: puzzle.id, rating: puzzle.rating, ...(program && { program }) });
+    const elapsedMs = Math.round(elapsed + (now - (started ?? now)));
+    save({ ...result, kind: "puzzle", id, elapsedMs, side, puzzleId: puzzle.id, rating: puzzle.rating, ...(program && { program }) });
   }
 
   return { resume, pause, record, state };

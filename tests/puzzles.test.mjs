@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { createRoot } from "solid-js";
+import { createPuzzleSet } from "../src/ui/puzzles/puzzle-set.ts";
 import { readQuery, searchMixedPuzzles, searchPuzzles } from "../server/puzzles.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { uci } from "../src/rules/index.ts";
@@ -126,6 +129,37 @@ test("practice starts after the setup move and replays a legal solution", () => 
   assert.throws(() => puzzleLine({ ...puzzle, moves: "a1a2" }), /Invalid move/);
 });
 
+test("any mate in one solves the puzzle, but a check alone does not", () => {
+  const solution = puzzleLine({
+    id: "EeYza",
+    fen: "6k1/6pp/1p6/p7/P1PQ4/1P4rq/4p3/R3R1K1 w - - 1 35",
+    moves: "g1f2 h3h2",
+  });
+  const [start] = solution;
+  for (const move of ["h3h2", "h3g2", "g3g2"]) {
+    assert.equal(solutionStep(solution, [start, play(start, move)], 1), 1, move);
+  }
+  assert.equal(solutionStep(solution, [start, play(start, "g3f3")], 1), -1);
+});
+
+test("an alternative mate finishes a longer puzzle only after the correct moves", () => {
+  const solution = puzzleLine({
+    id: "00KYU",
+    fen: "3r4/p2n2kp/1p2Bpp1/2r2N2/4q3/6QP/P5P1/5R1K b - - 1 40",
+    moves: "g7f8 g3d6 f8e8 d6e7",
+  });
+  const [start, check, reply] = solution;
+  const played = [start, check, reply, play(reply, "f5g7")];
+  assert.equal(solutionStep(solution, played, 3), 3);
+  assert.equal(solutionStep(solution, played, 2), 2);
+
+  const detour = play(start, "g3h4");
+  const defense = play(detour, "d8e8");
+  const mate = play(defense, "h4h6");
+  assert.equal(mate.result, "Checkmate");
+  assert.equal(solutionStep(solution, [start, detour, defense, mate], 3), -1);
+});
+
 test("puzzle progress follows the displayed moves through detours, review and continued play", () => {
   const solution = puzzleLine(starterPuzzles[2]);
   const start = solution[0];
@@ -179,4 +213,34 @@ test("full mixed batches cap reviews and page through unseen puzzles exactly onc
   assert.equal(second.cursor, null);
   assert.equal(second.puzzles.length, 50);
   assert.equal(new Set([...first.puzzles, ...second.puzzles].map(item => item.id)).size, 250);
+});
+
+test("practice retries the exhausted page and keeps the set through a profile change", async t => {
+  let current;
+  let changed = false;
+  const set = createRoot(dispose => {
+    t.after(dispose);
+    return createPuzzleSet(() => current, (puzzle, index) => { current = { puzzle, index }; }, () => { changed = true; });
+  });
+  const first = { puzzles: Array(batchSize).fill(starterPuzzles[0]), cursor: "1.2" };
+  const last = { puzzles: [starterPuzzles[1]], cursor: null };
+  const responses = [Response.json(first), new Response(null, { status: 503 }), Response.json(last),
+    new Response(null, { status: 412 })];
+  t.mock.method(globalThis, "fetch", async () => responses.shift());
+  t.mock.method(console, "error", () => {});
+  const signal = new AbortController().signal;
+  assert.equal(await set.apply(defaults, signal), "applied");
+  for (let i = 1; i < batchSize; i++) set.next();
+  await setImmediate();
+  assert.equal(set.failed(), true);
+  assert.equal(set.nextLabel(), "Load more");
+  set.next();
+  await setImmediate();
+  assert.equal(set.remaining(), 1);
+  set.next();
+  assert.equal(current.puzzle.id, starterPuzzles[1].id);
+  await set.apply({ ...defaults, reviews: true }, signal);
+  assert.equal(changed, true);
+  assert.deepEqual(set.filters(), defaults);
+  assert.equal(set.index(), batchSize);
 });

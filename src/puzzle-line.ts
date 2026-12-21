@@ -24,8 +24,10 @@ export function puzzleLine(puzzle: Puzzle): readonly [Game, ...Game[]] {
 export function solutionStep(solution: readonly Game[], played: readonly Game[], cursor: number) {
   const end = Math.min(cursor, solution.length - 1);
   for (let index = 1; index <= end; index++) {
+    const game = played[index];
+    if (index % 2 === 1 && game?.result === "Checkmate") return solution.length - 1;
     const expected = solution[index]?.lastMove;
-    const actual = played[index]?.lastMove;
+    const actual = game?.lastMove;
     if (!expected || !actual || uci(expected) !== uci(actual)) return -1;
   }
   return end;
