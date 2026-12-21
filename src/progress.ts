@@ -17,6 +17,8 @@ export type Result = { id: string; side: Color } & (PuzzleAttempt | {
   position: number;
   complete: boolean;
 } | {
+  kind: "repertoire";
+} | {
   kind: "coordinates";
   elapsedMs: number;
   correct: number;
@@ -43,10 +45,10 @@ export function isPuzzleProgress(value: unknown): value is PuzzleProgress {
 export const periods = ["Today", "7 days", "All time", "Calendar"] as const;
 export type Period = typeof periods[number];
 
-export type Activity = { day: number; puzzles: number; solved: number; drills: number; coordinates: number };
+export type Activity = { day: number; puzzles: number; solved: number; drills: number; repertoire: number; coordinates: number };
 
-export const maxChartBars = { Today: 25, "7 days": 7, "All time": 10, Calendar: 0 };
-export type TrainingBar = { from: number; to: number; attempts: number; solved: number; drills: number };
+export const maxChartBars = { Today: 7, "7 days": 7, "All time": 10, Calendar: 0 };
+export type TrainingBar = { from: number; to: number; attempts: number; solved: number; drills: number; repertoire: number };
 
 export type PuzzleScore = { attempts: number; solved: number; averageMs: number };
 
@@ -59,6 +61,7 @@ export type Stats = {
   activity: Activity[];
   topics: (PuzzleScore & { topic: string })[];
   puzzles: PuzzleScore & { repeats: number };
-  drills: { name: string; complete: number }[];
+  drills: number;
+  repertoire: number;
   coordinates: { side: Color; correct: number; missed: number; elapsedMs: number; best: number }[];
 };

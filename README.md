@@ -197,18 +197,18 @@ Run `npm run dev` as usual and open the localhost address. On wide screens, **St
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average solve time** uses solves only. The clock pauses while the panel or tab is hidden.
 - **Woodpecker** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
-- **Drills** counts one completion per start, grouped by technique. You can undo a failed line and still earn the completion. Retry starts a new attempt.
+- **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
+- **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit. Tracking starts with this update.
 - **Coordinates** records Squares with all files and ranks selected. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
-**Today**, **7 days** and **All time** show a graph below the puzzle statistics and another below the drill completion counts. Both graphs use the same time intervals, each with its own vertical scale.
+**Today**, **7 days** and **All time** show separate graphs for puzzles, drills and repertoire lines. All three use the same time intervals, each with its own vertical scale.
 
-- **Today** shows each hour from local midnight through the current hour. The graphs advance automatically at the start of each hour.
-- **7 days** shows one bar per day, including today.
-- **All time** starts with the first puzzle attempt or drill completion and groups longer histories into at most ten bars.
+- **Today** and **7 days** share the same seven daily bars, ending today. The totals beside the headings cover the selected period.
+- **All time** starts with the first puzzle attempt, completed drill or completed repertoire line and groups longer histories into at most ten bars.
 
-Puzzle bars stack green solves above red misses. Gold bars count completed drills. Hover or focus a bar to see its time range and results, including accuracy for puzzles. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
+Puzzle bars stack green solves above red misses. Gold bars count completed drills or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
 
-In **Calendar**, browse months and select a day to see its results. **Volume** shades days up to 150 puzzle attempts and marks completed drills or full-board coordinate practice with a dot. **Accuracy** shows daily percentages, leaving days without puzzle attempts blank. The monthly percentage uses all attempts in that month. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
+In **Calendar**, browse months and select a day to see its results. **Volume** shades days up to 150 puzzle attempts and marks completed drills, repertoire lines or full-board coordinate practice with a dot. **Accuracy** shows daily percentages, leaving days without puzzle attempts blank. The monthly percentage uses all attempts in that month. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
 
 If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
 

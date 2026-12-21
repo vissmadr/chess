@@ -8,7 +8,7 @@ import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
 import { Analysis } from "./Analysis";
-import { drillAttempt } from "./attempts";
+import { drillAttempt, repertoireAttempt } from "./attempts";
 import { Board } from "./Board";
 import type { CoordinateMode } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
@@ -47,7 +47,7 @@ type HistoryState = Readonly<{
   session?:
     | { kind: "drill"; selection: DrillSession; finish: (complete: boolean) => void }
     | { kind: "puzzle"; solution: Solution }
-    | { kind: "opening"; training: TrainingLine }
+    | { kind: "opening"; training: TrainingLine; finish: () => void }
     | { kind: "explore" };
 }>;
 
@@ -162,7 +162,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   function chooseSide(side: Color, fromHere: boolean) {
     const position = fromHere ? { line: line(), cursor: cursor() } : { line: [createGame()], cursor: 0 };
     const training = createTrainingLine(side, position.line);
-    start({ ...position, session: { kind: "opening", training } });
+    const finish = repertoireAttempt(side, progress.save);
+    start({ ...position, session: { kind: "opening", training, finish } });
     setFlipped(side === "black");
   }
 
@@ -221,6 +222,9 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     const current = session();
     if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
     setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index });
+    if (current?.kind === "opening" && !engine && !next.beforeClaim && openings.step()?.status === "complete") {
+      current.finish();
+    }
     const result = previousResult ? undefined : practiceResult();
     setFeedback(result);
     if (!result) return;

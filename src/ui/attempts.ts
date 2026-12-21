@@ -53,6 +53,15 @@ export function drillAttempt(selection: DrillSession, save?: SaveResult) {
   };
 }
 
+export function repertoireAttempt(side: Color, save?: SaveResult) {
+  let finished = false;
+  return () => {
+    if (!save || finished) return;
+    finished = true;
+    save({ kind: "repertoire", id: crypto.randomUUID(), side });
+  };
+}
+
 export function coordinateRun(save?: SaveResult) {
   let run: { side: Color; start: number; correct: number; missed: number } | undefined;
 

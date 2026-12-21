@@ -10,6 +10,7 @@ export function isResult(value: unknown): value is Result {
     || !("id" in value) || !isResultId(value.id)
     || !("side" in value) || (value.side !== "white" && value.side !== "black")) return false;
 
+  if (value.kind === "repertoire") return true;
   if (value.kind === "drill") {
     const drill = "name" in value && drills.find(item => item.name === value.name);
     return !!drill && "position" in value && isCount(value.position) && !!drill.positions[value.position]
@@ -36,8 +37,8 @@ export function openProgress(path: string) {
   try {
     db.exec("PRAGMA busy_timeout = 1000");
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version === 3) return db;
-    if (version !== 0 && version !== 1 && version !== 2) throw new Error("Unsupported progress database version.");
+    if (version === 4) return db;
+    if (typeof version !== "number" || version < 0 || version > 3) throw new Error("Unsupported progress database version.");
     db.exec("BEGIN IMMEDIATE");
     if (version === 0) db.exec(`
       CREATE TABLE puzzle_attempts (
@@ -78,12 +79,18 @@ export function openProgress(path: string) {
       CREATE UNIQUE INDEX program_attempt ON puzzle_attempts(program, step) WHERE program IS NOT NULL;
     `);
     // Older saves only have one timestamp. New misses keep their date even if finished later.
-    db.exec(`
+    if (version < 3) db.exec(`
       ALTER TABLE puzzle_attempts ADD COLUMN finished_at INTEGER;
       UPDATE puzzle_attempts SET finished_at = at WHERE solved;
       ALTER TABLE puzzle_attempts DROP COLUMN solved;
       ALTER TABLE puzzle_attempts ADD COLUMN clean INTEGER AS (finished_at IS NOT NULL AND NOT hinted AND NOT mistaken);
-      PRAGMA user_version = 3;
+    `);
+    db.exec(`
+      CREATE TABLE repertoire_lines (
+        id TEXT PRIMARY KEY, at INTEGER NOT NULL, side TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX repertoire_time ON repertoire_lines(at);
+      PRAGMA user_version = 4;
       COMMIT;
     `);
     return db;
@@ -109,6 +116,10 @@ function schedule(db: DatabaseSync, puzzle: string, clean: boolean, at: number) 
 
 export function saveResult(db: DatabaseSync, result: Result, at = Math.floor(Date.now() / 1000)) {
   const { id, side } = result;
+  if (result.kind === "repertoire") {
+    db.prepare("INSERT INTO repertoire_lines VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING").run(id, at, side);
+    return;
+  }
   if (result.kind === "coordinates") {
     db.prepare("INSERT INTO coordinates VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING")
       .run(id, at, side, result.elapsedMs, result.correct, result.missed);
@@ -176,17 +187,20 @@ function monthActivity(db: DatabaseSync, now: Date) {
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() / 1000;
   return db.prepare(`
     SELECT CAST(strftime('%d', at, 'unixepoch', 'localtime') AS INTEGER) AS day,
-      sum(puzzles) AS puzzles, sum(clean) AS solved, sum(drills) AS drills, sum(coordinates) AS coordinates
+      sum(puzzles) AS puzzles, sum(clean) AS solved, sum(drills) AS drills,
+      sum(repertoire) AS repertoire, sum(coordinates) AS coordinates
     FROM (
-      SELECT at, 1 AS puzzles, clean, 0 AS drills, 0 AS coordinates FROM puzzle_attempts WHERE at >= ? AND at < ?
-      UNION ALL SELECT at, 0, 0, 1, 0 FROM drill_attempts WHERE complete = 1 AND at >= ? AND at < ?
-      UNION ALL SELECT at, 0, 0, 0, correct + missed FROM coordinates WHERE at >= ? AND at < ?
+      SELECT at, 1 AS puzzles, clean, 0 AS drills, 0 AS repertoire, 0 AS coordinates FROM puzzle_attempts WHERE at >= :start AND at < :end
+      UNION ALL SELECT at, 0, 0, 1, 0, 0 FROM drill_attempts WHERE complete = 1 AND at >= :start AND at < :end
+      UNION ALL SELECT at, 0, 0, 0, 1, 0 FROM repertoire_lines WHERE at >= :start AND at < :end
+      UNION ALL SELECT at, 0, 0, 0, 0, correct + missed FROM coordinates WHERE at >= :start AND at < :end
     ) GROUP BY day ORDER BY day
-  `).all(from, to, from, to, from, to);
+  `).all({ start: from, end: to });
 }
 
-function trainingChart(db: DatabaseSync, period: Period, now: Date, from: number, to: number) {
+function trainingChart(db: DatabaseSync, period: Period, now: Date) {
   if (period === "Calendar") return [];
+  let { from, to } = periodBounds(period === "All time" ? "Today" : "7 days", now);
   if (period === "All time") {
     const bounds = db.prepare(`
       SELECT min(at) AS first, max(at) AS last FROM (
@@ -194,13 +208,13 @@ function trainingChart(db: DatabaseSync, period: Period, now: Date, from: number
         UNION ALL SELECT max(at) FROM puzzle_attempts
         UNION ALL SELECT min(at) FROM drill_attempts WHERE complete = 1
         UNION ALL SELECT max(at) FROM drill_attempts WHERE complete = 1
+        UNION ALL SELECT min(at) FROM repertoire_lines
+        UNION ALL SELECT max(at) FROM repertoire_lines
       )
     `).get();
     const first = bounds?.first;
     const last = bounds?.last;
-    const today = periodBounds("Today", now);
-    from = typeof first === "number" ? periodBounds("Today", new Date(first * 1000)).from : today.from;
-    to = today.to;
+    if (typeof first === "number") from = periodBounds("Today", new Date(first * 1000)).from;
     if (typeof last === "number" && last >= to) to = periodBounds("Today", new Date(last * 1000)).to;
   }
 
@@ -209,14 +223,15 @@ function trainingChart(db: DatabaseSync, period: Period, now: Date, from: number
   const daysPerBar = Math.ceil(days / maxChartBars[period]);
   const counts = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
-      (SELECT count(*) FROM drill_attempts WHERE complete = 1 AND at >= ? AND at < ?) AS drills
-    FROM puzzle_attempts WHERE at >= ? AND at < ?
+      (SELECT count(*) FROM drill_attempts WHERE complete = 1 AND at >= :start AND at < :end) AS drills,
+      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire
+    FROM puzzle_attempts WHERE at >= :start AND at < :end
   `);
   const bars = [];
   const date = new Date(from * 1000);
   while (from < to) {
-    const next = Math.min(to, period === "Today" ? from + 3600 : date.setDate(date.getDate() + daysPerBar) / 1000);
-    bars.push({ from, to: next, ...counts.get(from, next, from, next) });
+    const next = Math.min(to, date.setDate(date.getDate() + daysPerBar) / 1000);
+    bars.push({ from, to: next, ...counts.get({ start: from, end: next }) });
     from = next;
   }
   return bars;
@@ -235,14 +250,9 @@ export function periodBounds(period: Period, now: Date) {
 }
 
 export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
-  let { from, to } = periodBounds(period, now);
-  if (period === "Today") {
-    // Count elapsed hours so the repeated hour on a clock change gets its own bar.
-    const hours = Math.floor((now.getTime() / 1000 - from) / 3600) + 1;
-    to = Math.min(to, from + hours * 3600);
-  }
+  const { from, to } = periodBounds(period, now);
   const activity = period === "Calendar" ? monthActivity(db, now) : [];
-  const chart = trainingChart(db, period, now, from, to);
+  const chart = trainingChart(db, period, now);
   const puzzles = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
       count(*) FILTER (WHERE repeated) AS repeats,
@@ -256,14 +266,14 @@ export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
     JOIN program_puzzles q ON q.program = a.program AND q.slot = a.step % p.size
     WHERE a.at >= ? AND a.at < ? GROUP BY q.topic ORDER BY attempts DESC, q.topic
   `).all(from, to);
-  const drills = db.prepare(`
-    SELECT name, count(*) AS complete FROM drill_attempts
-    WHERE complete = 1 AND at >= ? AND at < ? GROUP BY name ORDER BY name
-  `).all(from, to);
+  const completions = db.prepare(`
+    SELECT (SELECT count(*) FROM drill_attempts WHERE complete = 1 AND at >= :start AND at < :end) AS drills,
+      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire
+  `).get({ start: from, end: to });
   const coordinates = db.prepare(`
     SELECT side, sum(correct) AS correct, sum(missed) AS missed, sum(elapsed_ms) AS elapsedMs,
       coalesce(max(60000.0 * correct / elapsed_ms) FILTER (WHERE elapsed_ms >= 30000), 0) AS best
     FROM coordinates WHERE at >= ? AND at < ? GROUP BY side
   `).all(from, to);
-  return { puzzles, topics, drills, coordinates, activity, chart };
+  return { puzzles, topics, ...completions, coordinates, activity, chart };
 }

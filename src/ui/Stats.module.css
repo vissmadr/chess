@@ -1,6 +1,20 @@
+.results {
+  display: grid;
+  gap: .875rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+  margin-inline: -.75rem;
+  padding-inline: .75rem;
+}
+
+.results:has(> .summary:only-child) {
+  flex-grow: 1;
+}
+
 .summary {
   display: grid;
-  gap: .35rem;
+  align-content: space-between;
+  gap: .15rem;
   font-variant-numeric: tabular-nums;
   font-size: .9rem;
 }
@@ -25,8 +39,8 @@
 }
 
 .summary > strong:not(:first-child) {
-  margin-top: .5rem;
-  padding-top: .75rem;
+  margin-top: .25rem;
+  padding-top: .45rem;
   border-top: 1px solid var(--edge);
 }
 
@@ -57,6 +71,29 @@
 @container (max-width: 21rem) {
   table.scores {
     font-size: .74rem;
+  }
+}
+
+@container (height < 45.75rem) {
+  .summary {
+    font-size: .85rem;
+    line-height: 1.35;
+  }
+}
+
+@container (height < 41rem) {
+  .summary {
+    gap: .05rem;
+    line-height: 1.25;
+  }
+
+  .summary > strong:not(:first-child) {
+    margin-top: .1rem;
+    padding-top: .3rem;
+  }
+
+  .scores th {
+    padding-block: .1rem;
   }
 }
 

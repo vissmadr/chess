@@ -47,12 +47,13 @@ function Calendar(props: { date: Date; today: Date; activity: Activity[] | undef
             : `${day} ${title()}, ${volume()} puzzles, `
             + (volume() ? `${accuracy(solved(), volume())} accuracy, ` : "")
             + `${row()?.drills ?? 0} drills, `
+            + `${row()?.repertoire ?? 0} repertoire lines, `
             + `${row()?.coordinates ?? 0} coordinates`;
           return (
             <button aria-label={description()} title={description()} aria-pressed={props.date.getDate() === day}
               aria-current={current() && props.today.getDate() === day ? "date" : undefined}
               disabled={current() && day > props.today.getDate()}
-              class={!showAccuracy() && (row()?.drills || row()?.coordinates) ? styles.other : undefined}
+              class={!showAccuracy() && (row()?.drills || row()?.repertoire || row()?.coordinates) ? styles.other : undefined}
               style={{ "grid-column": day === 1 ? offset() + 1 : undefined, "--intensity": volume() ? 15 + intensity() * 85 + "%" : "0%" }}
               onClick={() => props.select(new Date(year(), month(), day))}>
               {day}
@@ -64,7 +65,7 @@ function Calendar(props: { date: Date; today: Date; activity: Activity[] | undef
         }}</For>
       </div>
       <Show when={!showAccuracy()}>
-        <small class={styles.legend}><span>0</span><i />150+ puzzles <span>• Drills or coordinates</span></small>
+        <small class={styles.legend}><span>0</span><i />150+ puzzles <span>• Other training</span></small>
       </Show>
       <Show when={props.activity}>{days => (
         <small>
@@ -80,8 +81,6 @@ function Calendar(props: { date: Date; today: Date; activity: Activity[] | undef
 
 function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
   const puzzles = () => props.stats.puzzles;
-  const drills = () => props.stats.drills;
-  const complete = () => drills().reduce((sum, item) => sum + item.complete, 0);
   return (
     <div class={styles.summary} aria-busy={props.pending}>
       <strong>Puzzles <span>{puzzles().attempts}</span></strong>
@@ -98,10 +97,13 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
         <strong>Woodpecker</strong>
         <PuzzleScores rows={props.stats.topics} group="Topic" />
       </Show>
-      <strong>Drills <span>{complete()}</span></strong>
-      <For each={drills()}>{row => <div>{row.name} <span>{row.complete}</span></div>}</For>
+      <strong>Drills <span>{props.stats.drills}</span></strong>
       <Show when={props.stats.chart.length}>
         <TrainingChart bars={props.stats.chart} period={props.period} kind="drills" />
+      </Show>
+      <strong>Repertoire <span>{props.stats.repertoire}</span></strong>
+      <Show when={props.stats.chart.length}>
+        <TrainingChart bars={props.stats.chart} period={props.period} kind="repertoire" />
       </Show>
       <strong>Coordinates</strong>
       <table class={styles.scores}>
@@ -128,7 +130,8 @@ export function createProgress() {
   const [today, setToday] = createSignal(new Date());
   const [selected, setSelected] = createSignal<Date>();
   const date = () => selected() ?? today();
-  const [stats, setStats] = createSignal<{ date: Date; data: Stats }>();
+  const [stats, setStats] = createSignal<{ period: Period; date: Date; data: Stats }>();
+  const displayedPeriod = () => stats()?.period ?? period();
   const activity = () => {
     const last = stats();
     if (last && sameMonth(last.date, date())) return last.data.activity;
@@ -147,16 +150,6 @@ export function createProgress() {
     const now = today();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const timer = window.setTimeout(() => setToday(new Date()), midnight.getTime() - Date.now());
-    onCleanup(() => window.clearTimeout(timer));
-  });
-
-  createEffect(() => {
-    if (!open() || period() !== "Today") return;
-    const last = stats()?.data.chart.at(-1);
-    if (!last || new Date(last.to * 1000).getHours() === 0) return;
-    const delay = last.to * 1000 - Date.now();
-    if (delay <= 0) return;
-    const timer = window.setTimeout(() => refresh(n => n + 1), delay);
     onCleanup(() => window.clearTimeout(timer));
   });
 
@@ -192,12 +185,14 @@ export function createProgress() {
     const { signal } = controller;
     setLoading(true);
     setFailed(false);
-    const day = date();
-    fetchStats(period(), day, signal).then(data => {
-      if (!signal.aborted) setStats({ date: day, data });
+    const requested = period();
+    const day = requested === "Calendar" ? date() : today();
+    fetchStats(requested, day, signal).then(data => {
+      if (!signal.aborted) setStats({ period: requested, date: day, data });
     }).catch(error => {
       if (signal.aborted) return;
       console.error(error);
+      setStats(undefined);
       setFailed(true);
     }).finally(() => {
       if (!signal.aborted) setLoading(false);
@@ -211,26 +206,25 @@ export function createProgress() {
         detail={<Show when={unsaved()} fallback={<PanelSpinner />}><small role="alert">Unsaved</small></Show>}>
         <div class={styles.periods} aria-busy={loading()}>
           <For each={periods}>{item => (
-            <button aria-pressed={period() === item} onClick={() => {
-              if (item !== period()) {
-                setStats(undefined);
-                setSelected(undefined);
-              }
+            <button aria-pressed={displayedPeriod() === item} onClick={() => {
+              if (item === "Calendar" && displayedPeriod() !== item) setSelected(undefined);
               setPeriod(item);
             }}>{item}</button>
           )}</For>
         </div>
         <Show when={unsaved()}><button class={game.errorBorder} onClick={flush}>Retry save</button></Show>
-        <Show when={period() === "Calendar"}>
-          <Calendar date={date()} today={today()} activity={activity()} select={select} />
-        </Show>
-        <Show when={failed()} fallback={
+        <div class={styles.results}>
+          <Show when={displayedPeriod() === "Calendar"}>
+            <Calendar date={date()} today={today()} activity={activity()} select={select} />
+          </Show>
           <Show when={stats()}>{last => (
-            <Summary stats={last().data} pending={last().date !== date()} period={period()} />
+            <Summary stats={last().data} period={last().period}
+              pending={last().period === "Calendar" && last().date !== date()} />
           )}</Show>
-        }>
-          <button class={game.errorBorder} onClick={() => refresh(n => n + 1)}>Retry stats</button>
-        </Show>
+          <Show when={failed()}>
+            <button class={game.errorBorder} onClick={() => refresh(n => n + 1)}>Retry stats</button>
+          </Show>
+        </div>
       </ToolPanel>
     );
   }
