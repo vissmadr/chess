@@ -45,7 +45,7 @@
   text-align: left;
 }
 
-.summary thead, .summary small {
+.summary thead {
   color: var(--muted);
 }
 

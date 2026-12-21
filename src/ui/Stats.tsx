@@ -65,11 +65,11 @@ function Summary(props: { stats: Stats; pending: boolean }) {
   const puzzles = () => props.stats.puzzles;
   const drills = () => props.stats.drills;
   const complete = () => drills().reduce((sum, item) => sum + item.complete, 0);
-  const attempts = () => drills().reduce((sum, item) => sum + item.attempts, 0);
   return (
     <div class={styles.summary} aria-busy={props.pending}>
       <strong>Puzzles <span>{puzzles().attempts}</span></strong>
-      <div>New / repeated <span>{puzzles().attempts - puzzles().repeats} / {puzzles().repeats}</span></div>
+      <div>New <span>{puzzles().attempts - puzzles().repeats}</span></div>
+      <div>Repeated <span>{puzzles().repeats}</span></div>
       <div>Clean solves <span>{puzzles().clean}</span></div>
       <div>Assisted solves <span>{puzzles().assisted}</span></div>
       <div>Unsolved <span>{puzzles().attempts - puzzles().clean - puzzles().assisted}</span></div>
@@ -88,8 +88,8 @@ function Summary(props: { stats: Stats; pending: boolean }) {
           </tbody>
         </table>
       </Show>
-      <strong>Drills completed <span>{complete()} / {attempts()}</span></strong>
-      <For each={drills()}>{row => <div>{row.name} <span>{row.complete} / {row.attempts}</span></div>}</For>
+      <strong>Drills completed <span>{complete()}</span></strong>
+      <For each={drills()}>{row => <div>{row.name} <span>{row.complete}</span></div>}</For>
       <strong>Coordinates</strong>
       <table>
         <thead><tr><th>Side</th><th>Correct</th><th>Missed</th><th>Best/min</th></tr></thead>
@@ -105,7 +105,6 @@ function Summary(props: { stats: Stats; pending: boolean }) {
           }}</For>
         </tbody>
       </table>
-      <small>All 64 squares · Best pace from runs of 30s or more</small>
     </div>
   );
 }

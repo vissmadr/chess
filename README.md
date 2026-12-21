@@ -192,10 +192,10 @@ Run `npm run dev` as usual and open the localhost address. **Stats** shows **Tod
 
 - **Puzzles** counts a position when you solve it, use Hint or play a legal move outside the solution. A solve after a hint or mistake counts as assisted. If you finish that attempt on a later day, it moves to the solve date and the next review is due the following day. Retry, Undo and reviewing moves keep the same attempt. Skipping an untouched position has no effect. The clock pauses while the panel or tab is hidden.
 - **Woodpecker** breaks down program attempts by topic, with the percentage solved cleanly and average time for clean solves. Program attempts also count in the puzzle totals and update the free practice review schedule.
-- **Drills** counts the first result of each attempt, grouped by technique. Retry starts a new attempt.
+- **Drills** counts one completion per start, grouped by technique. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Coordinates** records Squares with all files and ranks selected. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
-In **Calendar**, browse months and select a day to see its results. Gold shading shows puzzle volume up to 150 attempts per day. A dot marks days with drills or full-board coordinate practice. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
+In **Calendar**, browse months and select a day to see its results. Gold shading shows puzzle volume up to 150 attempts per day. A dot marks days with completed drills or full-board coordinate practice. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
 
 If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
 

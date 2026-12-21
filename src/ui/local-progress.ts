@@ -25,7 +25,7 @@ function isStats(value: unknown): value is Stats {
     && value.topics.every(row => counts(row, ["attempts", "clean", "averageMs"]) && typeof row.topic === "string")
     && "puzzles" in value && counts(value.puzzles, ["attempts", "clean", "assisted", "repeats", "averageMs"])
     && "drills" in value && Array.isArray(value.drills)
-    && value.drills.every(row => counts(row, ["attempts", "complete"]) && typeof row.name === "string")
+    && value.drills.every(row => counts(row, ["complete"]) && typeof row.name === "string")
     && "coordinates" in value && Array.isArray(value.coordinates)
     && value.coordinates.every(row => counts(row, ["correct", "missed", "elapsedMs"])
       && typeof row.best === "number" && Number.isFinite(row.best) && row.best >= 0

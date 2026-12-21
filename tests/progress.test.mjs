@@ -113,19 +113,35 @@ test("attempt and review writes roll back together", t => {
   assert.equal(readStats(db, "Today").puzzles.attempts, 0);
 });
 
-test("each new drill start records its first terminal result once", t => {
+test("each drill start records only its first completion, even after undoing a failure", t => {
   const db = database(t);
   const selection = { drill: drills[0], index: 2, side: "black" };
   const save = result => {
     assert.ok(isResult(result));
+    assert.equal(result.complete, true);
     saveResult(db, result);
     saveResult(db, result);
   };
   const first = drillAttempt(selection, save);
+  first(false);
   first(true);
   first(true);
   drillAttempt(selection, save)(false);
-  assert.deepEqual({ ...readStats(db, "Today").drills[0] }, { name: "Queen", attempts: 2, complete: 1 });
+  drillAttempt(selection, save)(true);
+  assert.deepEqual({ ...readStats(db, "Today").drills[0] }, { name: "Queen", complete: 2 });
+});
+
+test("failed drills in existing saves add no techniques, counts or active days", t => {
+  const db = database(t);
+  const result = { id: crypto.randomUUID(), kind: "drill", name: "Queen", position: 0, side: "white" };
+  saveResult(db, { ...result, complete: false }, day(1));
+  assert.equal(db.prepare("SELECT count(*) AS count FROM drill_attempts").get().count, 0);
+  db.prepare("INSERT INTO drill_attempts VALUES (?, ?, ?, 0, 'white', 0)").run("old1", day(1), "Rook");
+  db.prepare("INSERT INTO drill_attempts VALUES (?, ?, ?, 0, 'white', 0)").run("old2", day(2), "Queen");
+  saveResult(db, { ...result, complete: true }, day(2));
+  const stats = readStats(db, "Calendar", new Date(day(2) * 1000));
+  assert.deepEqual(stats.activity.map(row => ({ ...row })), [{ day: 2, puzzles: 0, drills: 1, coordinates: 0 }]);
+  assert.deepEqual(readStats(db, "All time").drills.map(row => ({ ...row })), [{ name: "Queen", complete: 1 }]);
 });
 
 test("only full squares count, splitting by side and ignoring short runs for personal bests", t => {

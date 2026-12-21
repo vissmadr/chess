@@ -109,8 +109,9 @@ export function saveResult(db: DatabaseSync, result: Result, at = Math.floor(Dat
     return;
   }
   if (result.kind === "drill") {
-    db.prepare("INSERT INTO drill_attempts VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING")
-      .run(id, at, result.name, result.position, side, Number(result.complete));
+    if (!result.complete) return;
+    db.prepare("INSERT INTO drill_attempts VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT(id) DO NOTHING")
+      .run(id, at, result.name, result.position, side);
     return;
   }
 
@@ -172,7 +173,7 @@ function monthActivity(db: DatabaseSync, now: Date) {
       sum(puzzles) AS puzzles, sum(drills) AS drills, sum(coordinates) AS coordinates
     FROM (
       SELECT at, 1 AS puzzles, 0 AS drills, 0 AS coordinates FROM puzzle_attempts WHERE at >= ? AND at < ?
-      UNION ALL SELECT at, 0, 1, 0 FROM drill_attempts WHERE at >= ? AND at < ?
+      UNION ALL SELECT at, 0, 1, 0 FROM drill_attempts WHERE complete = 1 AND at >= ? AND at < ?
       UNION ALL SELECT at, 0, 0, correct + missed FROM coordinates WHERE at >= ? AND at < ?
     ) GROUP BY day ORDER BY day
   `).all(from, to, from, to, from, to);
@@ -207,8 +208,8 @@ export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
     WHERE a.at >= ? AND a.at < ? GROUP BY q.topic ORDER BY attempts DESC, q.topic
   `).all(from, to);
   const drills = db.prepare(`
-    SELECT name, count(*) AS attempts, sum(complete) AS complete
-    FROM drill_attempts WHERE at >= ? AND at < ? GROUP BY name ORDER BY name
+    SELECT name, count(*) AS complete FROM drill_attempts
+    WHERE complete = 1 AND at >= ? AND at < ? GROUP BY name ORDER BY name
   `).all(from, to);
   const coordinates = db.prepare(`
     SELECT side, sum(correct) AS correct, sum(missed) AS missed, sum(elapsed_ms) AS elapsedMs,

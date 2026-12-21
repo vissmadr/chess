@@ -42,7 +42,7 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
 export function drillAttempt(selection: DrillSession, save?: SaveResult) {
   let finished = false;
   return (complete: boolean) => {
-    if (!save || finished) return;
+    if (!complete || !save || finished) return;
     finished = true;
     const { drill, index, side } = selection;
     save({ kind: "drill", id: crypto.randomUUID(), name: drill.name, position: index, side, complete });

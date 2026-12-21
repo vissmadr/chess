@@ -39,6 +39,6 @@ export type Stats = {
   activity: Activity[];
   topics: { topic: string; attempts: number; clean: number; averageMs: number }[];
   puzzles: { attempts: number; clean: number; assisted: number; repeats: number; averageMs: number };
-  drills: { name: string; attempts: number; complete: number }[];
+  drills: { name: string; complete: number }[];
   coordinates: { side: Color; correct: number; missed: number; elapsedMs: number; best: number }[];
 };
