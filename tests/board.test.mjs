@@ -33,7 +33,7 @@ test("board settings reject unknown fields, unsafe timer delays, invalid colors 
   }
 });
 
-test("a flipped drag uses the release point and releases capture once, even outside the board", () => {
+function flippedPointer() {
   const captures = new Set();
   const layer = {
     setPointerCapture: id => captures.add(id),
@@ -44,11 +44,18 @@ test("a flipped drag uses the release point and releases capture once, even outs
   };
   const canvas = { getBoundingClientRect: () => ({ top: 4.5, left: 10.5, width: 400, height: 400 }) };
   const pickups = [];
+  const cancellations = [];
   const pointer = createBoardPointer({
     config, canvas: () => canvas, flipped: () => true, reducedMotion: () => true,
     piece: index => index === 63 ? "R" : null, pickup: index => pickups.push(index), requestDraw() {},
+    cancel: () => cancellations.push(pointer.release()),
   });
-  const event = { pointerId: 2, isPrimary: true, button: 0, currentTarget: layer, clientX: 35.5, clientY: 29.5 };
+  const event = { pointerId: 2, isPrimary: true, button: 0, buttons: 1, currentTarget: layer, clientX: 35.5, clientY: 29.5 };
+  return { pointer, event, pickups, captures, cancellations };
+}
+
+test("a flipped drag uses the release point and releases capture once, even outside the board", () => {
+  const { pointer, event, pickups, captures } = flippedPointer();
   assert.equal(pointer.start(event, 8), 63);
   pointer.move({ ...event, clientX: 36.5 });
   assert.equal(pointer.frame(0), undefined);
@@ -62,6 +69,39 @@ test("a flipped drag uses the release point and releases capture once, even outs
   assert.deepEqual(pickups, [63]);
   assert.equal(captures.size, 0);
   assert.equal(pointer.release(event), undefined);
+});
+
+test("pressing the right button cancels a left drag before either button is released", () => {
+  const { pointer, event, captures, cancellations } = flippedPointer();
+  assert.equal(pointer.start({ ...event, button: 2, buttons: 2 }, null), undefined);
+  pointer.start(event, null);
+  const target = { ...event, clientX: 85.5 };
+  pointer.move(target);
+  pointer.move({ ...target, button: 2, buttons: 3 });
+  assert.equal(cancellations.length, 1);
+  assert.equal(cancellations[0].destination, null);
+  assert.deepEqual(cancellations[0].start, { x: 1.5, y: 0.5 });
+  assert.equal(captures.size, 0);
+  assert.equal(pointer.frame(0), undefined);
+  assert.equal(pointer.release({ ...target, type: "pointerup", buttons: 0 }), undefined);
+});
+
+test("a reply keeps the source drag and discards any earlier selection or destination press", () => {
+  const { pointer, event, captures } = flippedPointer();
+  pointer.start(event, 8);
+  const target = { ...event, clientX: 85.5 };
+  pointer.move(target);
+  pointer.keepSource(63);
+  assert.equal(pointer.frame(0).piece, "R");
+  assert.equal(captures.size, 1);
+  const release = pointer.release({ ...target, type: "pointerup", buttons: 0 });
+  assert.equal(release.previousSelection, null);
+  assert.equal(release.destination, 62);
+
+  pointer.start(target, 63);
+  pointer.keepSource(63);
+  assert.equal(captures.size, 0);
+  assert.equal(pointer.release({ ...target, type: "pointerup", buttons: 0 }), undefined);
 });
 
 test("coordinate drags fill skipped buttons only within the current row", () => {

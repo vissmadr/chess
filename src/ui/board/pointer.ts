@@ -24,6 +24,7 @@ export function createBoardPointer(options: {
   reducedMotion: () => boolean;
   piece: (square: number) => Piece | null;
   pickup: (square: number) => void;
+  cancel: () => void;
   requestDraw: () => void;
 }) {
   let press: Press | null = null;
@@ -80,6 +81,8 @@ export function createBoardPointer(options: {
 
   function move(event: PointerEvent) {
     if (!press || press.id !== event.pointerId) return;
+    // Pressing a second mouse button sends pointermove instead of another pointerdown.
+    if (event.buttons & 2) return options.cancel();
     track(press, event);
     if (!press.piece) return;
     if (press.pickup) options.requestDraw();
@@ -109,6 +112,13 @@ export function createBoardPointer(options: {
       layer.removeAttribute("data-holding");
       options.requestDraw();
     }
+  }
+
+  function keepSource(square: number) {
+    if (!press) return;
+    if (!press.piece || press.from !== square) return clear();
+    // Canceling this drag must not restore a selection from the previous position.
+    press.previousSelection = null;
   }
 
   function pickupPosition(current: Press, target: BoardPoint, time: number) {
@@ -149,5 +159,5 @@ export function createBoardPointer(options: {
     if (press?.pickup || hover) options.requestDraw();
   }
 
-  return { start, move, release, clear, frame, scroll, updateHover, clearHover, active: () => !!press };
+  return { start, move, release, clear, keepSource, frame, scroll, updateHover, clearHover, active: () => !!press };
 }

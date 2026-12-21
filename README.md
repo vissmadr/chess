@@ -25,7 +25,9 @@ All six levels use **Lozza 12**, loaded when you request a move or an evaluation
 
 The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt). The 679 KB worker embeds the 256-wide network and uses WebAssembly SIMD.
 
-Click or tap a movable piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Click or tap another movable friendly piece to switch selection. Clicking or tapping the selected piece again or any other square without a legal move clears the selection. Dropping anywhere other than a legal destination cancels the drag.
+Click or tap a piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Click the selected piece again or an empty square without a legal move to clear the selection. To cancel a drag, press the right mouse button while holding the left button or drop outside the legal destinations. Right-clicking the board never opens the browser menu.
+
+You can select or hold a piece during your opponent’s turn. When they move, the board shows your legal destinations. Click one or release the held piece there to play. Dropping early returns the piece without queuing a move. If your opponent captures the piece, the board clears the selection.
 
 With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares.
 

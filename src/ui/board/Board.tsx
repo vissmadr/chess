@@ -8,7 +8,7 @@ import type { BoardPoint } from "./geometry";
 import { createBoardPointer } from "./pointer";
 import type { BoardConfig } from "./config";
 import type { CoordinateAnswer, TrainingMode } from "../coordinate-training";
-import { boardSize, pieceAt, squareName } from "../../rules/index.ts";
+import { boardSize, colorOf, pieceAt, squareName } from "../../rules/index.ts";
 import type { BoardSquares, Game, LegalMove, Move, Piece } from "../../rules/index.ts";
 import { PromotionPicker } from "./PromotionPicker";
 import type { PromotionInput } from "../MoveInput";
@@ -29,6 +29,8 @@ const ranks = Array.from({ length: boardSize }, (_, index) => index);
 export function Board(props: {
   config: BoardConfig;
   game: Game;
+  played: boolean;
+  waiting: boolean;
   flipped: boolean;
   coordinates: CoordinateMode;
   disabled: boolean;
@@ -59,10 +61,10 @@ export function Board(props: {
   const pending = props.promotion.pending;
   const [selection, setSelection] = createSignal<number | null>(null);
   const [focusIndex, setFocusIndex] = createSignal(0);
-  const moveSources = createMemo(() => new Set(props.game.moves.map((move) => move.from)));
+  const moveSources = createMemo(() => new Set(props.waiting ? [] : props.game.moves.map(move => move.from)));
   const moveHints = createMemo(() => {
     const index = selection();
-    if (index === null) return null;
+    if (index === null || !moveSources().has(index)) return null;
     const destinations = new Map<number, LegalMove>();
     for (const move of props.game.moves) {
       if (move.from === index) destinations.set(move.to, move);
@@ -79,7 +81,10 @@ export function Board(props: {
   function canPickUp(index: number) {
     if (props.disabled || training() || pending()) return false;
     if (props.editor) return !props.editor.tool && !!pieceAt(props.editor.squares, index);
-    return moveSources().has(index);
+    if (moveSources().has(index)) return true;
+    const piece = pieceAt(squares(), index);
+    // A click on a legal capture must still play the selected piece.
+    return !!piece && colorOf(piece) !== props.game.position.turn && !moveHints()?.destinations.has(index);
   }
 
   function center(index: number) {
@@ -149,6 +154,7 @@ export function Board(props: {
     reducedMotion: () => !!reducedMotion?.matches,
     piece: index => canPickUp(index) ? pieceAt(squares(), index) : null,
     pickup: transitions.pickup,
+    cancel: finishPointer,
     requestDraw,
   });
 
@@ -188,16 +194,24 @@ export function Board(props: {
     flipped: props.flipped,
     squares: squares(),
     disabled: props.disabled,
+    waiting: props.waiting,
     training: training(),
     tool: props.editor?.tool,
   });
-  createEffect(on(boardState, ({ game, flipped, squares: next, tool }, before) => {
-    pointer.clear();
+  createEffect(on(boardState, ({ game, flipped, squares: next, tool, disabled }, before) => {
+    const forward = before && inPlayMode() && game.previous === before.game && flipped === before.flipped;
+    const selected = selection();
+    const piece = selected === null ? null : pieceAt(next, selected);
+    if (forward && props.played && !disabled && selected !== null && piece && colorOf(piece) === game.position.turn) {
+      pointer.keepSource(selected);
+    } else {
+      pointer.clear();
+      setSelection(null);
+    }
     if (!tool) pointer.clearHover();
-    setSelection(null);
     const startedAt = performance.now();
     if (training() || flipped !== before?.flipped) transitions.reset();
-    if (before && inPlayMode() && game.previous === before.game && flipped === before.flipped) {
+    if (forward) {
       transitions.play(game, drop?.start, startedAt);
     } else if (before && !training() && before.squares !== next) {
       transitions.change(before.squares, next, drop, startedAt);
@@ -302,7 +316,8 @@ export function Board(props: {
   }
 
   return (
-    <div ref={frame} class={styles.frame} data-feedback={props.feedback}>
+    <div ref={frame} class={styles.frame} data-feedback={props.feedback}
+      onContextMenu={event => event.preventDefault()}>
       <canvas ref={canvas} aria-hidden="true" />
       <div
         class={styles.board}

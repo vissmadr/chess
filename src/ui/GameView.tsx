@@ -48,6 +48,7 @@ type PracticePanel = "opening" | "puzzle" | "program" | "drill";
 type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
+  played?: boolean;
   session?:
     | { kind: "drill"; selection: DrillSession; finish: () => void }
     | { kind: "puzzle" | "program"; solution: Solution }
@@ -118,15 +119,15 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (openingsVisible() && current?.kind === "opening") return current.training;
   });
   const openings = createOpenings(openingBook.book, game, activeOpening, atEnd, chooseSide);
-  const waitingForOpening = () => !!activeOpening() && (openingBook.book() === undefined || !!openings.reply());
-  const waiting = () => opponentTurn() || waitingForOpening();
+  const loadingOpening = () => !!activeOpening() && openingBook.book() === undefined;
+  const waiting = () => opponentTurn() || loadingOpening() || !!openings.reply();
   const canPlay = () => inPlayMode() && !waiting();
   const keyboard = createMoveInput(game,
     () => !shortcuts.active() && inPlayMode() && (!game().result || !!practicePanel()),
     () => waiting() || !!game().result, flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
-  const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && (waiting() || !!game().result);
+  const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && (loadingOpening() || !!game().result);
   const computer = createComputer(props.computerOptions, game,
     () => !promoting() && !trainer.enabled() && !!editor.preview()?.moves.length,
     () => opponentTurn() && atEnd(), prepareComputer, next => record(next, true));
@@ -223,7 +224,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const index = cursor() + (next.beforeClaim ? 0 : 1);
     const current = session();
     if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
-    setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index });
+    setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index, played: true });
     if (current?.kind === "opening" && !engine && !next.beforeClaim && openings.step()?.status === "complete") {
       current.finish();
     }
@@ -237,7 +238,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function navigate(next: HistoryState) {
     computer.stop();
     setFeedback(undefined);
-    setHistory(next);
+    setHistory({ ...next, played: false });
   }
 
   function setCursor(index: number) {
@@ -363,6 +364,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
+          played={!!history().played} waiting={waiting()}
           editor={editor.board()} training={trainer.board()} disabled={boardDisabled()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
