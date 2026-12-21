@@ -1,3 +1,11 @@
+.balance {
+  font-variant-numeric: tabular-nums;
+}
+
+.balance > :nth-child(2), .balance > :last-child {
+  text-align: right;
+}
+
 .mix, .report {
   display: grid;
   gap: .4rem;

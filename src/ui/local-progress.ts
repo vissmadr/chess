@@ -106,8 +106,15 @@ function isProgram(value: unknown): value is Program {
     || !("id" in value) || !isCount(value.id) || value.id < 1
     || !("done" in value) || !isCount(value.done) || value.done > value.size * passes
     || !("today" in value) || !isCount(value.today) || value.today > value.done
+    || !("topics" in value) || !Array.isArray(value.topics)
     || !("rounds" in value) || !Array.isArray(value.rounds) || !("next" in value)) return false;
-  const { next, rounds, done, size } = value;
+  const { next, rounds, done, size, topics } = value;
+  let total = 0;
+  for (const topic of topics) {
+    if (!topic || typeof topic.name !== "string" || !topic.name.trim() || !isCount(topic.count) || !topic.count) return false;
+    total += topic.count;
+  }
+  if (total !== size) return false;
   if (done === size * passes) {
     if (next !== null) return false;
   } else if (!isPuzzleProgress(next) || !("puzzle" in next) || !isPuzzle(next.puzzle, value)) return false;
@@ -128,6 +135,7 @@ export async function requestProgram(signal: AbortSignal, action?: ProgramSetup 
     body: JSON.stringify(action),
     signal,
   }) : await fetch(url, { headers: localHeaders, signal });
+  if (response.status === 412) throw new ProfileChanged();
   if (response.status === 409) throw new Error(await response.text());
   if (!response.ok) throw new Error("Program unavailable. Check Vite and the puzzle catalog.");
   const data: unknown = await response.json();

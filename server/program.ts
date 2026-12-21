@@ -13,10 +13,8 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
   const selected = new Set<string>();
   const set: { puzzle: Puzzle; topic: string; order: number }[] = [];
 
-  function select(tag: string, side: string, count: number) {
-    const tags = [tag, side];
-    if (tag === "rookEndgame" || tag === "pawnEndgame") tags.push("endgame");
-    const query = puzzleQuery(setup, tags);
+  function select(tags: readonly string[], side: string, count: number) {
+    const query = puzzleQuery(setup, [...tags, side]);
 
     const fresh: Puzzle[] = [];
     const repeated: Puzzle[] = [];
@@ -46,7 +44,8 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
     const white = Math.round((set.length + source.count) / 2) - Math.round(set.length / 2);
     for (const side of ["white", "black"]) {
       const count = side === "white" ? white : source.count - white;
-      const puzzles = select(source.tag, side, count);
+      if (!count) continue;
+      const puzzles = select(source.tags, side, count);
       if (puzzles.length < count) {
         const color = side === "white" ? "White" : "Black";
         throw new ProgramError(`${source.name} as ${color} has ${puzzles.length} of ${count} puzzles. Widen the filters or shrink the set.`);
@@ -63,16 +62,16 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
 
 export function startProgram(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup) {
   if (db.prepare("SELECT 1 FROM programs WHERE ended IS NULL").get()) {
-    throw new ProgramError("A program is already running. Reopen Woodpecker to resume it.");
+    throw new ProgramError("A program is already running. Reopen Programs to resume it.");
   }
   const puzzles = selectSet(db, catalog, setup);
   db.exec("BEGIN IMMEDIATE");
   try {
-    const { size, daily, opening, ending, min, max, popular } = setup;
+    const { size, daily, repertoire, min, max, popular } = setup;
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO programs(started, size, daily, opening, ending, min, max, popular)
-      VALUES (unixepoch(), ?, ?, ?, ?, ?, ?, ?)
-    `).run(size, daily, opening, ending, min, max, Number(popular));
+      INSERT INTO programs(started, size, daily, repertoire, min, max, popular)
+      VALUES (unixepoch(), ?, ?, ?, ?, ?, ?)
+    `).run(size, daily, repertoire, min, max, Number(popular));
     const insert = db.prepare("INSERT INTO program_puzzles VALUES (?, ?, ?, ?, ?, ?, ?)");
     for (const [slot, { puzzle, topic }] of puzzles.entries()) {
       insert.run(lastInsertRowid, slot, puzzle.id, puzzle.rating, puzzle.fen, puzzle.moves, topic);
@@ -95,6 +94,10 @@ export function readProgram(db: DatabaseSync, now = new Date()) {
     throw new Error("Invalid saved program.");
   }
   if (row.ended !== null && row.done !== row.size * passes) return null;
+  const topics = db.prepare(`
+    SELECT topic AS name, count(*) AS count FROM program_puzzles WHERE program = ?
+    GROUP BY topic ORDER BY count DESC, topic
+  `).all(row.id);
   const rounds = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs
@@ -116,5 +119,5 @@ export function readProgram(db: DatabaseSync, now = new Date()) {
     if (!item) throw new Error("Missing program puzzle.");
     next = { puzzle: readPuzzle(item), elapsedMs: item.elapsed_ms ?? 0, hinted: !!item.hinted, mistaken: !!item.mistaken };
   }
-  return { ...row, popular: !!row.popular, today, rounds, next };
+  return { ...row, popular: !!row.popular, today, topics, rounds, next };
 }

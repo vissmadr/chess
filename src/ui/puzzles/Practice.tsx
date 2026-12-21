@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import type { ProgramStep } from "../../program.ts";
 import { puzzleLine, solutionStep } from "../../puzzle-line.ts";
 import type { Puzzle } from "../../puzzles.ts";
@@ -25,19 +25,14 @@ export function createPractice(
   board: () => Solution | undefined,
   played: () => readonly Game[],
   positionIndex: () => number,
-  visible: () => boolean,
+  puzzlesVisible: () => boolean,
+  programsVisible: () => boolean,
   progress: Progress,
   start: (solution: Solution) => void,
 ) {
-  const [programMode, setProgramMode] = createSignal(false);
   const [filtering, setFiltering] = createSignal(false);
-  createEffect(on(board, puzzle => {
-    if (!puzzle) return;
-    if (puzzle.program) setFiltering(false);
-    setProgramMode(!!puzzle.program);
-  }));
   const woodpecker = createWoodpecker(
-    () => programMode() && visible(), progress, () => board()?.program,
+    programsVisible, progress, () => board()?.program,
     (next, step) => choose(next.puzzle, { program: step }, next),
   );
   const freePuzzle = () => {
@@ -45,9 +40,10 @@ export function createPractice(
     if (puzzle && !puzzle.program) return puzzle;
   };
   const free = createPuzzleSet(freePuzzle, progress, (puzzle, index, attempt) => choose(puzzle, { index }, attempt));
+  const programPuzzle = () => woodpecker.active() ? board() : undefined;
   const solution = () => {
-    if (!programMode()) return freePuzzle();
-    if (woodpecker.active()) return board();
+    if (puzzlesVisible()) return freePuzzle();
+    if (programsVisible()) return programPuzzle();
   };
   const [hintFor, setHintFor] = createSignal<Game>();
   const [guided, setGuided] = createSignal(true);
@@ -63,7 +59,7 @@ export function createPractice(
 
   createEffect(() => {
     const attempt = solution()?.attempt;
-    if (!attempt || !visible()) return;
+    if (!attempt) return;
     const updateClock = () => document.hidden ? attempt.pause() : attempt.resume();
     updateClock();
     document.addEventListener("visibilitychange", updateClock);
@@ -100,7 +96,7 @@ export function createPractice(
   const canStart = () => !filtering() && free.remaining() > 0 && (!solution() || solved());
 
   function startOrAdvance() {
-    if (programMode()) return woodpecker.advance();
+    if (programsVisible()) return woodpecker.advance();
     if (canStart()) free.next();
   }
 
@@ -121,12 +117,6 @@ export function createPractice(
   function Controls(props: { stopAI: () => void }) {
     return (
       <>
-        <Show when={progress.save && !filtering()}>
-          <div class={styles.pair} role="group" aria-label="Puzzle practice">
-            <button aria-pressed={!programMode()} onClick={() => setProgramMode(false)}>Free practice</button>
-            <button aria-pressed={programMode()} onClick={() => setProgramMode(true)}>Woodpecker</button>
-          </div>
-        </Show>
         <Show when={solution()}>
           <Show when={message()}>{text => <strong role="status">{text()}</strong>}</Show>
           <label>
@@ -137,7 +127,7 @@ export function createPractice(
             Automatic puzzle replies
           </label>
           <div class={styles.row}>
-            <Show when={!programMode()}>
+            <Show when={puzzlesVisible()}>
               <button disabled={free.index() < 1} title="Previous puzzle" onClick={free.previous}>Previous</button>
             </Show>
             <button class={offSolution() ? styles.errorBorder : undefined}
@@ -146,33 +136,38 @@ export function createPractice(
           </div>
         </Show>
         <span class={styles.spoken} role="status">{offSolution() ? "Off solution" : ""}</span>
-        <Show when={programMode()}>
-          <woodpecker.Controls />
+      </>
+    );
+  }
+
+  function PuzzleControls() {
+    return (
+      <>
+        <span class={styles.spoken} role="alert">{free.skipped() ? "Invalid puzzle skipped" : ""}</span>
+        <Show when={!filtering()} fallback={
+          <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={(filters, page) => {
+            free.apply(filters, page);
+            setFiltering(false);
+          }} cancel={() => setFiltering(false)} />
+        }>
+          <div class={styles.row}>
+            <button onClick={() => setFiltering(true)}>Filters</button>
+            <button class={free.skipped() ? styles.errorBorder : styles.primary} disabled={!free.remaining()}
+              aria-keyshortcuts={canStart() ? "S" : undefined}
+              title={canStart() ? free.nextLabel() + " (S)" : free.nextLabel()} onClick={free.next}>
+              {free.nextLabel()}
+            </button>
+          </div>
         </Show>
-        <Show when={!programMode()}>
-          <span class={styles.spoken} role="alert">{free.skipped() ? "Invalid puzzle skipped" : ""}</span>
-          <Show when={!filtering()} fallback={
-            <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={(filters, page) => {
-              free.apply(filters, page);
-              setFiltering(false);
-            }} cancel={() => setFiltering(false)} />
-          }>
-            <div class={styles.row}>
-              <button onClick={() => setFiltering(true)}>Filters</button>
-              <button class={free.skipped() ? styles.errorBorder : styles.primary} disabled={!free.remaining()}
-                aria-keyshortcuts={canStart() ? "S" : undefined}
-                title={canStart() ? free.nextLabel() + " (S)" : free.nextLabel()} onClick={free.next}>
-                {free.nextLabel()}
-              </button>
-            </div>
-          </Show>
-          <Show when={free.failed()}>
-            <ErrorNotice message="Could not load more puzzles." action={{ label: "Load more", run: free.loadMore }} />
-          </Show>
+        <Show when={free.failed()}>
+          <ErrorNotice message="Could not load more puzzles." action={{ label: "Load more", run: free.loadMore }} />
         </Show>
       </>
     );
   }
 
-  return { solution, reply, setGuided, solved, offSolution, startOrAdvance, retry, Controls, ProgramReport: woodpecker.ProgramReport };
+  return {
+    freePuzzle, programPuzzle, solution, reply, setGuided, solved, offSolution, startOrAdvance, retry,
+    Controls, PuzzleControls, ProgramControls: woodpecker.Controls, ProgramReport: woodpecker.ProgramReport,
+  };
 }

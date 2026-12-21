@@ -15,7 +15,7 @@ Press **W** to highlight the panel shortcuts. Press a highlighted letter to open
 | E | Editor | C | Computer | P | Puzzles |
 | D | Drills | R | Repertoire | O | Coordinates |
 | V | Evaluation | X | Explore | A | Analysis |
-| M | Moves | T | Stats (local) | | |
+| M | Moves | T | Stats (local) | G | Programs (local profile) |
 
 Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Closing Computer stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 
@@ -157,7 +157,7 @@ Turn off **Editor** to apply a valid position. If the FEN is invalid, turning of
 
 ## Puzzles
 
-Open **Puzzles**. In **Free practice**, choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
+Open **Puzzles** and choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
 
 **Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Position** unset to include every game phase.
 
@@ -175,20 +175,24 @@ Find the stored continuation after the highlighted setup move. The board border 
 
 You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
+## Programs
+
 ### Woodpecker
 
-With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Puzzles → Woodpecker** and choose **Start program**. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
+With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Programs**, adjust the Woodpecker settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
-The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass includes 420 **Personal Opening**, 140 **Rook endgame** and 140 **Pawn endgame** positions. The app alternates between topics throughout the set. Popularity starts off here because it removes many Personal Opening positions.
+The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass mixes 420 **Repertoire** middlegames (60%) with 280 **Endgames** (40%).
 
-- Set **Personal Opening** anywhere from 0% for endgames only to 100% for your opening only. Choose an equal mix of rook and pawn endgames, either type alone, or all endgames for the remaining positions.
+- Move the slider to change the repertoire share in 10% steps. Both puzzle counts update as you change the split or the set size. At 0% you get only endgames. At 100% you get only repertoire middlegames.
+- **Repertoire** draws from middlegames with your [Personal Opening setup](#puzzles). The exact move order can vary. Popularity starts off because it removes many matching positions.
+- **Endgames** draws from all endgame types. For a specific type, use **Puzzles → Filters → Endgame type**.
 - Choose 50–1,050 puzzles per pass and a daily goal of 25–150 completions. The default 100 completions a day gives you a four-week program. You can stop early each day or keep playing past the goal. Missed days never expire a set.
 - Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
-- Play the final answer yourself with Woodpecker open. If the computer finishes the line or you finish while practice is paused, use **Retry** to finish the step. Finishing after a miss advances the pass and daily goal while preserving the miss. Once the completion is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
+- Play the final answer yourself with **Programs** open. If the computer finishes the line or you finish while practice is paused, use **Retry** to finish the step. Finishing after a miss advances the pass and daily goal while preserving the miss. Once the completion is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
-- Switch to **Free practice** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Woodpecker** and choose **Resume program** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
+- Switch to **Puzzles** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
-Only one program runs at a time. After four passes, **New program** offers the previous settings for a fresh set. To stop early, choose **Program details → End program → End now**. Results stay in Stats. Starting another program replaces the pass comparison.
+Only one program runs at a time. Older programs keep their saved puzzles, order and topic breakdown. After four passes, **New program** reuses the previous split, set size, daily goal and filters for a fresh set of repertoire middlegames and endgames. To stop early, choose **Program details → End program → End now**. Results stay in Stats. Starting another program replaces the pass comparison.
 
 ## Local progress
 

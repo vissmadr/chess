@@ -43,14 +43,14 @@ function status(game: Game) {
   return "";
 }
 
-type PracticePanel = "opening" | "puzzle" | "drill";
+type PracticePanel = "opening" | "puzzle" | "program" | "drill";
 
 type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
   session?:
     | { kind: "drill"; selection: DrillSession; finish: () => void }
-    | { kind: "puzzle"; solution: Solution }
+    | { kind: "puzzle" | "program"; solution: Solution }
     | { kind: "opening"; training: TrainingLine; finish: () => void }
     | { kind: "explore" };
 }>;
@@ -67,7 +67,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const session = createMemo(() => history().session);
   const puzzle = createMemo(() => {
     const current = session();
-    if (current?.kind === "puzzle") return current.solution;
+    if (current?.kind === "puzzle" || current?.kind === "program") return current.solution;
   });
   const game = createMemo(() => {
     const current = line()[cursor()];
@@ -87,9 +87,11 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
   const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
-  const practice = createPractice(puzzle, line, cursor, puzzlesVisible, progress, puzzle => {
+  const programsVisible = () => practicePanel() === "program" && inPlayMode();
+  const practice = createPractice(puzzle, line, cursor, puzzlesVisible, programsVisible, progress, puzzle => {
     const first = puzzle.line[0];
-    start({ line: [first], cursor: 0, session: { kind: "puzzle", solution: puzzle } });
+    const kind = puzzle.program ? "program" : "puzzle";
+    start({ line: [first], cursor: 0, session: { kind, solution: puzzle } });
     setFlipped(first.position.turn === "black");
   });
   const openingsVisible = () => practicePanel() === "opening" && inPlayMode();
@@ -211,10 +213,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   function practiceResult() {
-    if (puzzlesVisible()) {
-      if (practice.solved()) return "success";
-      if (practice.offSolution()) return "failure";
-    }
+    if (practice.solved()) return "success";
+    if (practice.offSolution()) return "failure";
     if (drills.result() === "Complete") return "success";
     if (drills.result() === "Try again") return "failure";
   }
@@ -232,7 +232,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFeedback(result);
     if (!result) return;
     if (current?.kind === "drill" && result === "success") current.finish();
-    if (current?.kind === "puzzle" && !engine) current.solution.attempt?.record(result);
+    if (!engine) practice.solution()?.attempt?.record(result);
   }
 
   function navigate(next: HistoryState) {
@@ -264,12 +264,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       if (event.repeat) return;
       if (event.shiftKey) {
         if (drillsVisible()) return batch(drills.retry);
-        if (puzzlesVisible()) return batch(practice.retry);
+        if (puzzlesVisible() || programsVisible()) return batch(practice.retry);
         return;
       }
       if (trainer.enabled()) return batch(trainer.toggleTimer);
       if (drillsVisible()) return batch(drills.startOrAdvance);
-      return batch(puzzlesVisible() ? practice.startOrAdvance : openings.startOrAdvance);
+      return batch(openingsVisible() ? openings.startOrAdvance : practice.startOrAdvance);
     }
     if (!inPlayMode()) return;
     const previousMove = key === "," || key === "<";
@@ -316,7 +316,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   createEffect(() => {
     if (!atEnd() || !inPlayMode() || promoting() || game().result) return;
-    const move = openings.reply() ?? (puzzlesVisible() && practice.reply());
+    const move = openings.reply() ?? practice.reply();
     if (!move) return;
     const timer = window.setTimeout(() => {
       const next = applyMove(game(), move);
@@ -385,9 +385,17 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </ToolPanel>
         <computer.Panel />
         <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}
-          detail={<Show when={practice.solution()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
+          detail={<Show when={practice.freePuzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
           <practice.Controls stopAI={computer.stop} />
+          <practice.PuzzleControls />
         </ToolPanel>
+        <Show when={progress.profile}>
+          <ToolPanel title="Programs" enabled={programsVisible()} onToggle={() => togglePractice("program")}
+            detail={<Show when={practice.programPuzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
+            <practice.Controls stopAI={computer.stop} />
+            <practice.ProgramControls />
+          </ToolPanel>
+        </Show>
         <ToolPanel title="Drills" enabled={drillsVisible()} onToggle={() => togglePractice("drill")} detail={<PanelSpinner />}>
           <div class={styles.stack} aria-busy={opponentTurn() && computer.searching()}>
             <drills.Controls />

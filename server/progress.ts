@@ -37,7 +37,7 @@ export function openProgress() {
   db.exec(`
     CREATE TABLE programs (
       id INTEGER PRIMARY KEY CHECK(id > 0), started INTEGER NOT NULL, ended INTEGER, done INTEGER NOT NULL DEFAULT 0,
-      size INTEGER NOT NULL, daily INTEGER NOT NULL, opening INTEGER NOT NULL, ending TEXT NOT NULL,
+      size INTEGER NOT NULL, daily INTEGER NOT NULL, repertoire INTEGER NOT NULL,
       min INTEGER NOT NULL, max INTEGER NOT NULL, popular INTEGER NOT NULL CHECK(popular IN (0, 1))
     ) STRICT;
     CREATE UNIQUE INDEX active_program ON programs(1) WHERE ended IS NULL;

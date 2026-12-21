@@ -38,7 +38,7 @@ function validRow(table: string, row: Record<string, unknown>) {
   }
   if (table === "program_puzzles") {
     puzzleLine(readPuzzle({ ...row, id: row.puzzle }));
-    return !!row.topic;
+    return typeof row.topic === "string" && !!row.topic.trim();
   }
   if (!isTimestamp(row.at)) return false;
   const result = { id: row.id, side: row.side };
@@ -52,13 +52,25 @@ function validRow(table: string, row: Record<string, unknown>) {
   });
 }
 
+// Older programs stored the opening share and an endgame preset. Their puzzles keep the original topics.
+function restoreProgram(row: Record<string, unknown>) {
+  if ("repertoire" in row) return row;
+  const { opening, ending, ...rest } = row;
+  if (ending !== "Rooks & pawns" && ending !== "Rooks" && ending !== "Pawns" && ending !== "All endgames") {
+    throw new Error("Invalid program ending.");
+  }
+  return { ...rest, repertoire: opening };
+}
+
 // Only the app's schema supplies SQL identifiers. table_info omits generated columns.
 function restoreTable(db: DatabaseSync, table: string, rows: unknown) {
   if (!Array.isArray(rows)) throw new Error("Missing " + table);
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   const insert = db.prepare(`INSERT INTO ${table} VALUES (${columns.map(() => "?")})`);
-  for (const row of rows) {
-    if (!isObject(row) || Object.keys(row).length !== columns.length) throw new Error("Invalid " + table);
+  for (const item of rows) {
+    if (!isObject(item)) throw new Error("Invalid " + table);
+    const row = table === "programs" ? restoreProgram(item) : item;
+    if (Object.keys(row).length !== columns.length) throw new Error("Invalid " + table);
     const values = columns.map(column => {
       const field = row[String(column.name)];
       if (field === null && !column.notnull && !column.pk) return null;
@@ -93,7 +105,9 @@ export function parseProfile(value: unknown): Profile {
     for (const table of tables) restoreTable(db, table, value[table]);
     const incomplete = db.prepare(`
       SELECT 1 FROM programs p WHERE
-        size != (SELECT count(*) FROM program_puzzles WHERE program = p.id AND slot < p.size AND rating BETWEEN p.min AND p.max)
+        size != (SELECT count(*) FROM program_puzzles WHERE program = p.id)
+        OR EXISTS (SELECT 1 FROM program_puzzles WHERE program = p.id AND (slot >= p.size OR rating NOT BETWEEN p.min AND p.max))
+        OR (ended IS NULL AND id != (SELECT max(id) FROM programs))
         OR done != (SELECT count(*) FROM puzzle_attempts WHERE program = p.id AND finished_at IS NOT NULL)
       UNION ALL
       SELECT 1 FROM puzzle_attempts a JOIN programs p ON p.id = a.program

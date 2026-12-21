@@ -1,17 +1,17 @@
+import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseProfile, profileStore } from "../server/profile.ts";
-import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { parseProfile, profileStore } from "../server/profile.ts";
 import { endProgram, readProgram, startProgram } from "../server/program.ts";
 import { isResult, openProgress, saveResult } from "../server/progress.ts";
 import { readStats } from "../server/stats.ts";
 import { defaultProgram, isProgramSetup, passes, programMix } from "../src/program.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { puzzleAttempt } from "../src/ui/attempts.ts";
-import { requestProgram } from "../src/ui/local-progress.ts";
+import { ProfileChanged, requestProgram } from "../src/ui/local-progress.ts";
 
 const setup = { ...defaultProgram, size: 50 };
 
@@ -30,8 +30,10 @@ function databases(t) {
   const search = catalog.prepare("INSERT INTO search(rowid, tags) VALUES (?, ?)");
   for (const [index, side] of ["white", "black"].entries()) {
     const { fen, moves } = starterPuzzles[index];
-    for (const [prefix, theme] of [["O", "personalOpening"], ["R", "endgame rookEndgame"],
-      ["P", "endgame pawnEndgame"], ["Q", "endgame queenEndgame"]]) {
+    for (const [prefix, theme] of [
+      ["M", "personalOpening middlegame"], ["O", "personalOpening opening"], ["G", "middlegame"],
+      ["R", "endgame rookEndgame"], ["P", "endgame pawnEndgame"], ["Q", "endgame queenEndgame"],
+    ]) {
       for (let i = 0; i < 32; i++) {
         const { lastInsertRowid } = puzzle.run(prefix + side + i, i === 31 ? 1501 : 1000, fen, moves);
         search.run(lastInsertRowid, `${side} ${theme} ${i < 10 ? "popular" : ""} r10`);
@@ -53,9 +55,9 @@ function answer(program, changes = {}) {
 test("program settings scale a four-week set and reject unsupported choices", () => {
   assert.equal(isProgramSetup(defaultProgram), true);
   assert.equal(defaultProgram.size * passes / defaultProgram.daily, 28);
-  assert.deepEqual(programMix(defaultProgram).map(row => row.count), [420, 140, 140]);
-  for (const change of [{ size: 0 }, { size: 75 }, { size: 1100 }, { daily: 5 }, { opening: 120 },
-    { min: 2200 }, { max: 3500 }, { popular: 0 }, { ending: "unknown" }]) {
+  assert.deepEqual(programMix(defaultProgram).map(row => row.count), [420, 280]);
+  for (const change of [{ size: 0 }, { size: 75 }, { size: 1100 }, { daily: 5 }, { repertoire: 120 }, { repertoire: 55 },
+    { min: 2200 }, { max: 3500 }, { popular: 0 }, { ending: "Rooks" }]) {
     assert.equal(isProgramSetup({ ...setup, ...change }), false);
   }
 });
@@ -70,27 +72,30 @@ test("sets enforce quotas, both colors, unique puzzles, exact ratings and availa
   assert.equal(new Set(rows.map(row => row.puzzle)).size, 50);
   assert.ok(rows.every(row => row.rating <= 1500));
   for (const side of ["white", "black"]) {
-    for (const [tag, count] of [["O", 15], ["R", 5], ["P", 5]]) {
-      assert.equal(rows.filter(row => row.puzzle.startsWith(tag + side)).length, count);
-    }
+    const positions = rows.filter(row => row.puzzle.includes(side));
+    assert.equal(positions.filter(row => row.puzzle.startsWith("M")).length, 15);
+    assert.equal(positions.filter(row => /^[RPQ]/.test(row.puzzle)).length, 10);
   }
 });
 
-test("odd topic counts still balance the solver colors across the whole set", t => {
+test("every supported split balances both colors, including odd topic counts", t => {
   const { db, catalog } = databases(t);
-  startProgram(db, catalog, { ...setup, opening: 50 });
-  const rows = db.prepare("SELECT puzzle FROM program_puzzles").all();
-  assert.equal(rows.filter(row => row.puzzle.includes("white")).length, 25);
-  assert.equal(rows.filter(row => row.puzzle.includes("black")).length, 25);
-  for (const [prefix, count] of [["O", 25], ["R", 13], ["P", 12]]) {
-    assert.equal(rows.filter(row => row.puzzle.startsWith(prefix)).length, count);
+  for (let repertoire = 0; repertoire <= 100; repertoire += 10) {
+    startProgram(db, catalog, { ...setup, repertoire });
+    const { id } = readProgram(db);
+    const rows = db.prepare("SELECT puzzle FROM program_puzzles WHERE program = ?").all(id);
+    assert.equal(rows.filter(row => row.puzzle.includes("white")).length, 25);
+    assert.equal(rows.filter(row => row.puzzle.includes("black")).length, 25);
+    assert.equal(rows.filter(row => row.puzzle.startsWith("M")).length, repertoire / 2);
+    assert.equal(rows.filter(row => /^[RPQ]/.test(row.puzzle)).length, 50 - repertoire / 2);
+    endProgram(db, id);
   }
 });
 
 test("mislabeled solver colors cannot fill a quota", t => {
   const { db, catalog } = databases(t);
   const black = starterPuzzles[1];
-  catalog.prepare("UPDATE puzzles SET fen = ?, moves = ? WHERE id LIKE 'Owhite%'").run(black.fen, black.moves);
+  catalog.prepare("UPDATE puzzles SET fen = ?, moves = ? WHERE id LIKE 'Mwhite%'").run(black.fen, black.moves);
   t.mock.method(console, "warn", () => {});
   assert.throws(() => startProgram(db, catalog, setup), /White has 0 of 15/);
   assert.equal(readProgram(db), null);
@@ -107,28 +112,42 @@ test("the browser rejects inconsistent pass totals and unsavable positions", asy
   assert.equal((await requestProgram(signal)).done, 1);
   const puzzle = { ...program.next.puzzle, id: "invalid id" };
   for (const changes of [{ done: 0 }, { done: 1.5 }, { id: 0 }, { rounds: [] }, { next: null },
+    { topics: [] }, { topics: [{ name: "Repertoire", count: 51 }] }, { topics: [{ name: " ", count: 50 }] },
     { rounds: [{ attempts: 1, solved: 2, averageMs: 2000 }] }, { next: { ...program.next, puzzle } }]) {
     response = { ...program, ...changes };
     await assert.rejects(requestProgram(signal), /Invalid training program/);
   }
 });
 
-test("endgame presets exhaust new matching puzzles before reusing known ones", t => {
+test("loading or starting a program detects a profile change", async t => {
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 412 }));
+  const { signal } = new AbortController();
+  await assert.rejects(requestProgram(signal), ProfileChanged);
+  await assert.rejects(requestProgram(signal, setup), ProfileChanged);
+});
+
+test("100% repertoire requires both the personal setup and the middlegame tag", t => {
   const { db, catalog } = databases(t);
-  db.exec(`INSERT INTO reviews VALUES ('Rwhite0', '2000-01-01', 1, '2000-01-04')`);
-  for (const ending of ["Rooks", "Pawns", "All endgames"]) {
-    startProgram(db, catalog, { ...setup, opening: 0, ending });
-    const { id } = readProgram(db);
-    const rows = db.prepare("SELECT puzzle FROM program_puzzles WHERE program = ?").all(id);
-    assert.ok(rows.every(row => !row.puzzle.startsWith("O") && row.puzzle !== "Rwhite0"));
-    if (ending !== "All endgames") assert.ok(rows.every(row => row.puzzle.startsWith(ending[0])));
-    endProgram(db, id);
-    assert.equal(readProgram(db), null);
-  }
-  startProgram(db, catalog, { ...setup, opening: 0, ending: "Rooks" });
+  startProgram(db, catalog, { ...setup, repertoire: 100 });
+  const rows = db.prepare("SELECT puzzle, topic FROM program_puzzles").all();
+  assert.equal(rows.length, 50);
+  assert.ok(rows.every(row => row.puzzle.startsWith("M") && row.topic === "Repertoire"));
+});
+
+test("0% repertoire uses all endgames and exhausts fresh matches before repeats", t => {
+  const { db, catalog } = databases(t);
+  const endgames = { ...setup, repertoire: 0, popular: true };
+  db.exec("INSERT INTO reviews VALUES ('Rwhite0', '2000-01-01', 1, '2000-01-04')");
+  startProgram(db, catalog, endgames);
+  const rows = db.prepare("SELECT puzzle, topic FROM program_puzzles").all();
+  assert.equal(rows.length, 50);
+  assert.ok(rows.every(row => row.topic === "Endgames" && row.puzzle !== "Rwhite0"));
+  // Only ten popular puzzles per type and color, so all three types must contribute.
+  assert.deepEqual(new Set(rows.map(row => row.puzzle[0])), new Set(["R", "P", "Q"]));
   db.exec("INSERT OR IGNORE INTO reviews SELECT puzzle, '2000-01-01', 1, '2000-01-04' FROM program_puzzles");
   endProgram(db, readProgram(db).id);
-  startProgram(db, catalog, { ...setup, opening: 0, ending: "Rooks" });
+  assert.equal(readProgram(db), null);
+  startProgram(db, catalog, endgames);
   assert.equal(readProgram(db).done, 0);
 });
 
@@ -209,7 +228,7 @@ test("every pass repeats the saved positions even if the puzzle catalog changes"
   const stats = readStats(db, "All time");
   assert.equal(stats.puzzles.repeats, 150);
   assert.deepEqual(stats.topics.map(row => [row.topic, row.attempts]), [
-    ["Personal Opening", 120], ["Pawn endgame", 40], ["Rook endgame", 40],
+    ["Repertoire", 120], ["Endgames", 80],
   ]);
   assert.equal(stats.topics.reduce((sum, row) => sum + row.solved, 0), 196);
   startProgram(db, databases(t).catalog, setup);
@@ -234,4 +253,45 @@ test("JSON profiles preserve the program set and the current unfinished step", t
   t.after(() => reopened.db.close());
   assert.deepEqual(readProgram(reopened.db), readProgram(user.db));
   assert.throws(() => parseProfile({ ...file, program_puzzles: file.program_puzzles.slice(1) }));
+  const extra = { ...file.program_puzzles[0], slot: setup.size, puzzle: "extra" };
+  assert.throws(() => parseProfile({ ...file, program_puzzles: [...file.program_puzzles, extra] }), /Invalid program progress/);
+  const later = { ...file.programs[0], id: 2, done: 0, ended: file.programs[0].started };
+  const slots = file.program_puzzles.map(row => ({ ...row, program: later.id }));
+  assert.throws(() => parseProfile({
+    ...file, programs: [...file.programs, later], program_puzzles: [...file.program_puzzles, ...slots],
+  }), /Invalid program progress/);
+  file.program_puzzles[0].topic = " ";
+  assert.throws(() => parseProfile(file), /Invalid program_puzzles/);
+});
+
+test("older profiles resume their saved topics and reuse the split for the next program", t => {
+  const { catalog } = databases(t);
+  const folder = mkdtempSync(join(tmpdir(), "chess-legacy-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const path = join(folder, "profile.json");
+  const store = profileStore(path);
+  const user = store.create();
+  t.after(() => store.close());
+  startProgram(user.db, catalog, { ...setup, repertoire: 40 });
+  saveResult(user.db, answer(readProgram(user.db)));
+  store.save(user);
+  const file = JSON.parse(readFileSync(path, "utf8"));
+  const { repertoire, ...settings } = file.programs[0];
+  file.programs[0] = { ...settings, opening: repertoire, ending: "Rooks" };
+  for (const row of file.program_puzzles) {
+    row.topic = row.topic === "Repertoire" ? "Personal Opening" : "Rook endgame";
+  }
+  const restored = parseProfile(file);
+  const program = readProgram(restored.db);
+  assert.equal(program.repertoire, 40);
+  assert.equal(program.done, 1);
+  assert.deepEqual(program.next, readProgram(user.db).next);
+  assert.deepEqual(program.topics.map(row => [row.name, row.count]), [["Rook endgame", 30], ["Personal Opening", 20]]);
+  store.save(restored);
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  assert.equal(saved.programs[0].repertoire, 40);
+  assert.ok(!("ending" in saved.programs[0]));
+  assert.deepEqual(saved.program_puzzles, file.program_puzzles);
+  file.programs[0].ending = "unknown";
+  assert.throws(() => parseProfile(file), /Invalid program ending/);
 });

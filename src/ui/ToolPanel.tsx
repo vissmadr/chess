@@ -12,6 +12,7 @@ const panels = {
   Repertoire: { icon: "book", letter: 0 },
   Computer: { icon: "ai", letter: 0 },
   Puzzles: { icon: "puzzle", letter: 0 },
+  Programs: { icon: "calendar", letter: 3 },
   Drills: { icon: "target", letter: 0 },
   Coordinates: { icon: "coordinates", letter: 1 },
   Stats: { icon: "trophy", letter: 1 },

@@ -3,19 +3,18 @@ import type { Puzzle } from "./puzzles.ts";
 import type { PuzzleProgress, PuzzleScore } from "./progress.ts";
 
 export const passes = 4;
-export const endings = ["Rooks & pawns", "Rooks", "Pawns", "All endgames"] as const;
+
 export type ProgramSetup = {
   size: number;
   daily: number;
-  opening: number;
-  ending: typeof endings[number];
+  repertoire: number;
   min: number;
   max: number;
   popular: boolean;
 };
 
 export const defaultProgram: ProgramSetup = {
-  size: 700, daily: 100, opening: 60, ending: "Rooks & pawns",
+  size: 700, daily: 100, repertoire: 60,
   min: defaults.min, max: defaults.max, popular: false,
 };
 
@@ -26,6 +25,7 @@ export type Program = ProgramSetup & {
   started: number;
   done: number;
   today: number;
+  topics: { name: string; count: number }[];
   rounds: PuzzleScore[];
   next: ProgramPuzzle | null;
 };
@@ -38,25 +38,17 @@ export function isProgramSetup(value: unknown): value is ProgramSetup {
   return !!value && typeof value === "object"
     && "size" in value && inRange(value.size, 50, 1050, 50)
     && "daily" in value && inRange(value.daily, 25, 150, 25)
-    && "opening" in value && inRange(value.opening, 0, 100, 10)
-    && "ending" in value && endings.some(ending => ending === value.ending)
+    && "repertoire" in value && inRange(value.repertoire, 0, 100, 10)
+    && !("opening" in value || "ending" in value)
     && "min" in value && inRange(value.min, ratingLimits.min, ratingLimits.max)
     && "max" in value && inRange(value.max, ratingLimits.min, ratingLimits.max)
     && value.min <= value.max && "popular" in value && typeof value.popular === "boolean";
 }
 
 export function programMix(setup: ProgramSetup) {
-  const opening = setup.size * setup.opening / 100;
-  const endgame = setup.size - opening;
-  const sources = [{ name: "Personal Opening", tag: personalOpening, count: opening }];
-  if (setup.ending === "All endgames") {
-    sources.push({ name: "Endgame", tag: "endgame", count: endgame });
-  } else {
-    let rooks = Math.ceil(endgame / 2);
-    if (setup.ending === "Rooks") rooks = endgame;
-    if (setup.ending === "Pawns") rooks = 0;
-    sources.push({ name: "Rook endgame", tag: "rookEndgame", count: rooks });
-    sources.push({ name: "Pawn endgame", tag: "pawnEndgame", count: endgame - rooks });
-  }
-  return sources.filter(source => source.count > 0);
+  const repertoire = setup.size * setup.repertoire / 100;
+  return [
+    { name: "Repertoire", tags: [personalOpening, "middlegame"], count: repertoire },
+    { name: "Endgames", tags: ["endgame"], count: setup.size - repertoire },
+  ];
 }
