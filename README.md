@@ -200,10 +200,9 @@ Run `npm run dev` as usual and open the localhost address. On wide screens, **St
 
 You can play without a profile. Stats stays dimmed and practice results are unsaved until you choose a file in the Stats header.
 
-- **+** creates a profile. Choose a folder and file name. The app adds `.json` if needed and keeps existing files intact.
-- **Folder** opens an existing JSON profile. Progress saves directly to that file. To edit the player name, change the `"name"` field in a text editor and refresh the page.
+Click the **folder** button to open an existing profile or type a new file name to create one. Chess adds `.json` if needed. Progress saves directly to the chosen file. To edit the player name, change the `"name"` field in a text editor and refresh the page.
 
-Both buttons open a desktop dialog on the computer running Vite. Linux uses Zenity, macOS uses the system file picker and Windows uses Windows PowerShell. Choosing a profile reloads the board. Refresh other open tabs before playing there.
+The dialog opens on the computer running Vite. Linux uses Zenity, macOS uses the system file picker and Windows uses Windows PowerShell. On Linux and macOS the dialog may ask to replace an existing file. Confirming only passes the path to Chess, which validates the profile and opens it without changing its contents. Choosing a profile reloads the board. Refresh other open tabs before playing there.
 
 The app remembers the last file in `CHESS_PROFILE_PATH` in the project’s Git-ignored `.env.local`. Clear that setting and refresh to play without saving. If you move a profile, open it again with the folder button.
 

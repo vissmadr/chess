@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { accuracy, periods } from "../progress.ts";
+import { accuracy, maxChartBars, periods } from "../progress.ts";
 import type { Activity, Period, Result, Stats } from "../progress.ts";
 import type { Bookmark } from "../practice-bookmark.ts";
 import { fetchStats, localPlay, postProgress, ProfileChanged, selectProfile } from "./local-progress";
@@ -128,10 +128,19 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
   );
 }
 
-const emptyStats: Stats = {
-  puzzles: { attempts: 0, solved: 0, repeats: 0, averageMs: 0 },
-  drills: 0, repertoire: 0, coordinates: [], chart: [], topics: [], activity: [],
-};
+function emptyStats(today: Date): Stats {
+  const days = maxChartBars.Today;
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + 1);
+  const chart = Array.from({ length: days }, () => {
+    const from = date.getTime() / 1000;
+    const to = date.setDate(date.getDate() + 1) / 1000;
+    return { from, to, attempts: 0, solved: 0, drills: 0, repertoire: 0 };
+  });
+  return {
+    puzzles: { attempts: 0, solved: 0, repeats: 0, averageMs: 0 },
+    drills: 0, repertoire: 0, coordinates: [], chart, topics: [], activity: [],
+  };
+}
 
 export function createProgress(profile: Profile | null | undefined) {
   const [open, setOpen] = createSignal(localPlay() && window.matchMedia("(min-width: 62rem)").matches);
@@ -159,7 +168,7 @@ export function createProgress(profile: Profile | null | undefined) {
   let saving = false;
 
   createEffect(() => {
-    if (!profile) return;
+    if (!localPlay()) return;
     const now = today();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const timer = window.setTimeout(() => setToday(new Date()), midnight.getTime() - Date.now());
@@ -215,12 +224,12 @@ export function createProgress(profile: Profile | null | undefined) {
     onCleanup(() => controller.abort());
   });
 
-  async function choose(action: "open" | "new") {
+  async function choose() {
     if (!canSelect()) return;
     setSelecting(true);
     setFileError("");
     try {
-      if (await selectProfile(action)) location.reload();
+      if (await selectProfile()) location.reload();
     } catch (error) {
       setOpen(true);
       setFileError(error instanceof Error ? error.message : "Could not select the stats file.");
@@ -236,16 +245,12 @@ export function createProgress(profile: Profile | null | undefined) {
           <Show when={unsaved()} fallback={<PanelSpinner />}><small role="alert">Unsaved</small></Show>
           <small class={styles.name} title={profile?.name}>{profile?.name}</small>
         </>}
-        action={<>
-          <button class={styles.load} aria-label="Load stats file" title="Load stats file"
-            disabled={!canSelect()} onClick={() => choose("open")}>
+        action={
+          <button class={styles.load} aria-label="Open or create stats file" title="Open or create stats file"
+            disabled={!canSelect()} onClick={choose}>
             <Icon name="folder" />
           </button>
-          <button class={styles.load} aria-label="New stats file" title="New stats file"
-            disabled={!canSelect()} onClick={() => choose("new")}>
-            <Icon name="plus" />
-          </button>
-        </>}>
+        }>
         <Show when={fileError()}><small role="alert">{fileError()}</small></Show>
         <div class={styles.periods} aria-busy={loading() || selecting()}>
           <For each={periods}>{item => (
@@ -261,7 +266,7 @@ export function createProgress(profile: Profile | null | undefined) {
         <Show when={!stale() && unsaved()}><button class={game.errorBorder} onClick={flush}>Retry save</button></Show>
         <div class={styles.results} inert={!profile} aria-disabled={!profile}>
           <Show when={!profile}>
-            <Summary stats={emptyStats} period="Today" pending={false} />
+            <Summary stats={emptyStats(today())} period="Today" pending={false} />
           </Show>
           <Show when={displayedPeriod() === "Calendar"}>
             <Calendar date={date()} today={today()} activity={activity()} select={select} />

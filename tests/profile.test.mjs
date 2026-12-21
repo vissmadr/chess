@@ -34,7 +34,7 @@ async function request(selection, route, input, id) {
 test("no profile or cancelled dialog leaves Stats inactive without creating a save", async t => {
   const { selection, env } = setup(t);
   assert.equal((await request(selection, "/profile")).status, 204);
-  assert.equal((await request(selection, "/profile", "new")).status, 200);
+  assert.equal((await request(selection, "/profile", "select")).status, 200);
   assert.equal((await request(selection, "", { kind: "repertoire" })).status, 412);
   assert.equal((await request(selection, "/profile", { path: "anything.json" })).status, 400);
   assert.equal(existsSync(env), false);
@@ -48,16 +48,16 @@ test("creating and opening remember the selected file and save subsequent result
   const second = join(dir, "Other.json");
   writeFileSync(env, "OTHER=keep\nCHESS_PROFILE_PATH=\n");
   pick(first.slice(0, -5));
-  assert.equal((await request(selection, "/profile", "new")).status, 204);
+  assert.equal((await request(selection, "/profile", "select")).status, 204);
   const firstFile = JSON.parse(readFileSync(first));
   assert.equal(firstFile.name, "Player");
   writeFileSync(first, JSON.stringify({ ...firstFile, name: "Alex" }));
   pick(second);
-  await selection.select("new");
+  await selection.select();
   const other = readFileSync(second, "utf8");
   const previous = selection.current().token;
   pick(first);
-  assert.equal((await request(selection, "/profile", "open")).status, 204);
+  assert.equal((await request(selection, "/profile", "select")).status, 204);
   const { name, token } = JSON.parse((await request(selection, "/profile")).body);
   assert.equal(name, "Alex");
   const result = { id: crypto.randomUUID(), kind: "repertoire", side: "white" };
@@ -73,19 +73,36 @@ test("creating and opening remember the selected file and save subsequent result
   assert.equal(reopened.load().db.prepare("SELECT id FROM repertoire_lines").get().id, result.id);
 });
 
-test("invalid files and collisions leave the selected profile intact", async t => {
+test("typing an existing profile name without .json opens it without rewriting it", async t => {
+  const { selection, dir, pick } = setup(t);
+  const file = join(dir, "stats.json");
+  pick(file);
+  await selection.select();
+  const original = readFileSync(file, "utf8");
+  pick(join(dir, "stats"));
+  await selection.select();
+  assert.equal(selection.current().load().id, JSON.parse(original).id);
+  assert.equal(readFileSync(file, "utf8"), original);
+});
+
+test("invalid files and cancellation leave the selected profile intact", async t => {
   const { selection, env, dir, pick } = setup(t);
   const file = join(dir, "stats.json");
   pick(file);
-  await selection.select("new");
+  await selection.select();
+  const active = selection.current();
   const original = readFileSync(file, "utf8");
   const settings = readFileSync(env, "utf8");
-  await assert.rejects(selection.select("new"), /already exists/);
+  pick("");
+  assert.equal(await selection.select(), false);
+  assert.equal(selection.current(), active);
   const bad = join(dir, "bad.json");
   writeFileSync(bad, "{}");
   pick(bad);
   t.mock.method(console, "error", () => {});
-  await assert.rejects(selection.select("open"), /valid/);
+  await assert.rejects(selection.select(), /valid/);
+  assert.equal(selection.current(), active);
+  assert.equal(readFileSync(bad, "utf8"), "{}");
   assert.equal(readFileSync(env, "utf8"), settings);
   assert.equal(readFileSync(file, "utf8"), original);
   rmSync(file);

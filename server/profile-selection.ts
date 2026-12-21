@@ -3,7 +3,6 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { parseEnv } from "node:util";
 import { chooseProfile } from "./profile-dialog.ts";
-import type { ProfileAction } from "./profile-dialog.ts";
 import { profileStore } from "./profile.ts";
 
 export class SelectionError extends Error {}
@@ -39,35 +38,32 @@ export function profileSelection(env = ".env.local", choose = chooseProfile) {
     return active;
   }
 
-  async function select(action: ProfileAction) {
+  async function select() {
     if (selecting) throw new SelectionError("A file dialog is already open.");
     selecting = true;
     try {
-      let file = await choose(action).catch(error => {
+      let file = await choose().catch(error => {
         console.error("Profile dialog failed.", error);
         throw new SelectionError("Could not open the desktop file dialog.");
       });
       if (!file) return false;
       if (!isAbsolute(file) || /[\r\n]/.test(file)) throw new SelectionError("Invalid file path.");
-      if (action === "new" && !/\.json$/i.test(file)) file += ".json";
-      const path = action === "open" ? realpathSync(file) : file;
+      if (!/\.json$/i.test(file) && !existsSync(file)) file += ".json";
+      const existing = existsSync(file);
+      const path = existing ? realpathSync(file) : file;
       const store = profileStore(path);
       try {
-        if (action === "new") store.create();
-        else {
+        if (existing) {
           accessSync(path, constants.W_OK);
           accessSync(dirname(path), constants.W_OK);
           store.load();
-        }
+        } else store.create();
         remember(env, path);
       } catch (error) {
         store.close();
-        if (error instanceof Error && "code" in error && error.code === "EEXIST") {
-          throw new SelectionError("That file already exists. Open it or choose a new name.");
-        }
         if (error instanceof SelectionError) throw error;
         console.error("Profile selection failed.", error);
-        throw new SelectionError(action === "new" ? "Could not create the stats file." : "Choose a valid, writable stats file.");
+        throw new SelectionError(existing ? "Choose a valid, writable stats file." : "Could not create the stats file.");
       }
       active?.close();
       active = store;

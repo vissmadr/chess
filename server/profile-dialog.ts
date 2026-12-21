@@ -3,15 +3,11 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-export type ProfileAction = "open" | "new";
-
-export async function chooseProfile(action: ProfileAction) {
-  const create = action === "new";
-  const title = create ? "New stats file" : "Open stats file";
+export async function chooseProfile() {
+  const title = "Open or create stats file";
   if (process.platform === "darwin") {
-    const dialog = create ? 'choose file name default name "chess.json"' : 'choose file of type {"public.json"}';
     const script = `try
-      return POSIX path of (${dialog})
+      return POSIX path of (choose file name with prompt "${title}" default name "chess.json")
     on error number -128
       return ""
     end try`;
@@ -19,23 +15,24 @@ export async function chooseProfile(action: ProfileAction) {
     return stdout.trimEnd();
   }
   if (process.platform === "win32") {
-    const dialog = create ? "SaveFileDialog" : "OpenFileDialog";
     const script = `
       Add-Type -AssemblyName System.Windows.Forms
       [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-      $picker = New-Object System.Windows.Forms.${dialog}
+      $picker = New-Object System.Windows.Forms.OpenFileDialog
       $picker.Title = '${title}'
       $picker.Filter = 'Chess profiles (*.json)|*.json'
-      ${create ? "$picker.FileName = 'chess.json'" : ""}
+      $picker.CheckFileExists = $false
+      $picker.DefaultExt = 'json'
       if ($picker.ShowDialog() -eq 'OK') { $picker.FileName }
     `;
     const { stdout } = await run("powershell.exe", ["-NoProfile", "-STA", "-Command", script]);
     return stdout.trimEnd();
   }
   try {
-    const args = ["--file-selection", "--title=" + title, "--file-filter=Chess profiles | *.json"];
-    if (create) args.push("--save", "--filename=chess.json");
-    const { stdout } = await run("zenity", args);
+    const { stdout } = await run("zenity", [
+      "--file-selection", "--save", "--filename=chess.json", "--title=" + title,
+      "--ok-label=Choose", "--file-filter=Chess profiles | *.json",
+    ]);
     return stdout.trimEnd();
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === 1 && !error.message.includes("cannot open display")) return "";

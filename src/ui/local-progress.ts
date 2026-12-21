@@ -28,11 +28,11 @@ export async function loadProfile(): Promise<Profile | null | undefined> {
   return { name: data.name, bookmark: data.bookmark };
 }
 
-export async function selectProfile(action: "open" | "new") {
+export async function selectProfile() {
   const response = await fetch("/api/progress/profile", {
     method: "POST",
     headers: { ...localHeaders, "Content-Type": "application/json" },
-    body: JSON.stringify(action),
+    body: JSON.stringify("select"),
   });
   if (response.status === 409) throw new Error(await response.text());
   if (!response.ok) throw new Error("Could not select the stats file.");

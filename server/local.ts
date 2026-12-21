@@ -76,8 +76,8 @@ export async function serveProgress(
   try {
     const input = post ? await body(request, bookmark ? 1024 * 1024 : 2048) : null;
     if (profile && post) {
-      if (input !== "open" && input !== "new") return response.writeHead(400).end();
-      const changed = await selection.select(input);
+      if (input !== "select") return response.writeHead(400).end();
+      const changed = await selection.select();
       return response.writeHead(changed ? 204 : 200).end();
     }
 
