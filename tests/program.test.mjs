@@ -232,11 +232,7 @@ test("every pass repeats the saved order and ratings even when catalog ratings c
   assert.equal(complete.done, 200);
   assert.equal(complete.next, null);
   const stats = readStats(db, "All time");
-  assert.equal(stats.puzzles.repeats, 150);
-  assert.deepEqual(stats.topics.map(row => [row.topic, row.attempts]), [
-    ["Repertoire", 120], ["Endgames", 80],
-  ]);
-  assert.equal(stats.topics.reduce((sum, row) => sum + row.solved, 0), 196);
+  assert.deepEqual({ ...stats.puzzles }, { attempts: 200, repeats: 150, solved: 196, averageMs: 3500 });
   startProgram(db, databases(t).catalog, setup);
   assert.equal(readProgram(db, lookup).done, 0);
   assert.equal(readStats(db, "All time").puzzles.attempts, 200);

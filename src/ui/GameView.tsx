@@ -48,7 +48,6 @@ type PracticePanel = "opening" | "puzzle" | "program" | "drill";
 type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
-  played?: boolean;
   session?:
     | { kind: "drill"; selection: DrillSession; finish: () => void }
     | { kind: "puzzle" | "program"; solution: Solution }
@@ -59,7 +58,9 @@ type HistoryState = Readonly<{
 export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; computerOptions: ComputerOptions }) {
   let main!: HTMLElement;
   const shortcuts = createPanelShortcuts();
-  const [history, setHistory] = createSignal<HistoryState>({ line: [createGame()], cursor: 0 });
+  const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
+    line: [createGame()], cursor: 0, played: false,
+  });
   const [previous, setPrevious] = createSignal<{ history: HistoryState; flipped: boolean }>();
   const line = createMemo(() => history().line);
   const moveCount = () => line().length - 1;
@@ -119,15 +120,19 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (openingsVisible() && current?.kind === "opening") return current.training;
   });
   const openings = createOpenings(openingBook.book, game, activeOpening, atEnd, chooseSide);
-  const loadingOpening = () => !!activeOpening() && openingBook.book() === undefined;
-  const waiting = () => opponentTurn() || loadingOpening() || !!openings.reply();
-  const canPlay = () => inPlayMode() && !waiting();
+  const boardInput = createMemo(() => {
+    if (trainer.enabled()) return trainer.canAnswer() ? "enabled" : "disabled";
+    if (editor.unlocked()) return "enabled";
+    if (game().result || (activeOpening() && openingBook.book() === undefined)) return "disabled";
+    if (opponentTurn() || openings.reply()) return "select";
+    return "enabled";
+  });
+  const canPlay = () => inPlayMode() && boardInput() === "enabled";
   const keyboard = createMoveInput(game,
     () => !shortcuts.active() && inPlayMode() && (!game().result || !!practicePanel()),
-    () => waiting() || !!game().result, flipped, play);
+    () => !canPlay(), flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
-  const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && (loadingOpening() || !!game().result);
   const computer = createComputer(props.computerOptions, game,
     () => !promoting() && !trainer.enabled() && !!editor.preview()?.moves.length,
     () => opponentTurn() && atEnd(), prepareComputer, next => record(next, true));
@@ -224,7 +229,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const index = cursor() + (next.beforeClaim ? 0 : 1);
     const current = session();
     if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
-    setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index, played: true });
+    setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index, played: !next.beforeClaim });
     if (current?.kind === "opening" && !engine && !next.beforeClaim && openings.step()?.status === "complete") {
       current.finish();
     }
@@ -364,8 +369,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
-          played={!!history().played} waiting={waiting()}
-          editor={editor.board()} training={trainer.board()} disabled={boardDisabled()}
+          played={history().played} input={boardInput()} editor={editor.board()} training={trainer.board()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
         <div class={styles.lower}>

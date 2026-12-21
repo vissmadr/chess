@@ -95,17 +95,21 @@
 
   .progress {
     order: -1;
-    position: sticky;
-    top: calc(var(--inset) + var(--strip-height));
-    max-height: calc(100svh - var(--strip-height) - 2 * var(--inset));
-    overflow-y: auto;
-    scrollbar-width: none;
   }
 
   .progress > .panel:has(.toggle[aria-expanded="true"]) {
-    height: var(--board-width);
-    flex: none;
-    container-type: size;
+    min-height: var(--board-width);
+  }
+}
+
+@media (min-width: 62rem) and (min-height: 45rem) {
+  .progress {
+    position: sticky;
+    top: calc(var(--inset) + var(--strip-height));
+  }
+
+  .progress > .panel {
+    max-height: calc(100svh - var(--strip-height) - 2 * var(--inset));
   }
 }
 

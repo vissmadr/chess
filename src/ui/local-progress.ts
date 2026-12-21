@@ -58,8 +58,6 @@ function isStats(value: unknown, period: Period): value is Stats {
     && "activity" in value && Array.isArray(value.activity)
     && value.activity.every(row => counts(row, ["day", "puzzles", "solved", "drills", "repertoire", "coordinates"])
       && row.day >= 1 && row.day <= 31 && row.solved <= row.puzzles)
-    && "topics" in value && Array.isArray(value.topics)
-    && value.topics.every(row => isScore(row) && "topic" in row && typeof row.topic === "string")
     && "puzzles" in value && isScore(value.puzzles) && "repeats" in value.puzzles
     && isCount(value.puzzles.repeats) && value.puzzles.repeats <= value.puzzles.attempts
     && counts(value, ["drills", "repertoire"])

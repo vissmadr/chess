@@ -3,7 +3,7 @@
   --misses: #ed7066;
   position: relative;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: 2rem minmax(0, 1fr);
   column-gap: .3rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -24,7 +24,7 @@
   height: 3.75rem;
 }
 
-@container (height < 45.75rem) {
+@media (width > 52rem) and (height < 56rem) {
   .plot {
     height: 4.25rem;
   }

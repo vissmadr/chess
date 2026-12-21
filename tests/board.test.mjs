@@ -86,6 +86,27 @@ test("pressing the right button cancels a left drag before either button is rele
   assert.equal(pointer.release({ ...target, type: "pointerup", buttons: 0 }), undefined);
 });
 
+test("a reply preserves the pickup timer and a right click cancels it", context => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const { pointer, event, pickups, captures, cancellations } = flippedPointer();
+  const delay = config.input.pickupDelayMs;
+  pointer.start(event, 8);
+  context.mock.timers.tick(delay / 2);
+  pointer.keepSource(63);
+  context.mock.timers.tick(delay / 2);
+  assert.deepEqual(pickups, [63]);
+  pointer.release();
+
+  pointer.start(event, 8);
+  pointer.keepSource(63);
+  pointer.move({ ...event, button: 2, buttons: 3 });
+  context.mock.timers.tick(delay);
+  assert.deepEqual(pickups, [63]);
+  assert.equal(cancellations[0].previousSelection, null);
+  assert.equal(captures.size, 0);
+  assert.equal(pointer.active(), false);
+});
+
 test("a reply keeps the source drag and discards any earlier selection or destination press", () => {
   const { pointer, event, captures } = flippedPointer();
   pointer.start(event, 8);

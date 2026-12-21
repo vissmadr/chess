@@ -60,7 +60,6 @@ export function accuracy(solved: number, attempts: number) {
 export type Stats = {
   chart: TrainingBar[];
   activity: Activity[];
-  topics: (PuzzleScore & { topic: string })[];
   puzzles: PuzzleScore & { repeats: number };
   drills: number;
   repertoire: number;

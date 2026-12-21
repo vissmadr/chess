@@ -30,10 +30,9 @@ export function Board(props: {
   config: BoardConfig;
   game: Game;
   played: boolean;
-  waiting: boolean;
+  input: "enabled" | "select" | "disabled";
   flipped: boolean;
   coordinates: CoordinateMode;
-  disabled: boolean;
   preview: Move | undefined;
   openingHint: OpeningHint | undefined;
   feedback: "success" | "failure" | undefined;
@@ -57,11 +56,18 @@ export function Board(props: {
   const training = createMemo(() => !!props.training);
   const hidePieces = createMemo(() => props.training?.showPieces === false);
   const inPlayMode = () => !props.editor && !training();
+  const disabled = () => props.input === "disabled";
   const transitions = createPieceTransitions(center, () => props.config.animation);
   const pending = props.promotion.pending;
   const [selection, setSelection] = createSignal<number | null>(null);
   const [focusIndex, setFocusIndex] = createSignal(0);
-  const moveSources = createMemo(() => new Set(props.waiting ? [] : props.game.moves.map(move => move.from)));
+  const moveSources = createMemo(() => {
+    const sources = new Set<number>();
+    if (inPlayMode() && props.input === "enabled") {
+      for (const move of props.game.moves) sources.add(move.from);
+    }
+    return sources;
+  });
   const moveHints = createMemo(() => {
     const index = selection();
     if (index === null || !moveSources().has(index)) return null;
@@ -78,13 +84,13 @@ export function Board(props: {
   let reducedMotion: MediaQueryList | undefined;
   let drop: Drop | null = null;
 
-  function canPickUp(index: number) {
-    if (props.disabled || training() || pending()) return false;
-    if (props.editor) return !props.editor.tool && !!pieceAt(props.editor.squares, index);
-    if (moveSources().has(index)) return true;
+  function pickupPiece(index: number) {
+    if (disabled() || training() || pending() || props.editor?.tool) return null;
     const piece = pieceAt(squares(), index);
+    if (!piece || props.editor) return piece;
+    if (colorOf(piece) === props.game.position.turn) return moveSources().has(index) ? piece : null;
     // A click on a legal capture must still play the selected piece.
-    return !!piece && colorOf(piece) !== props.game.position.turn && !moveHints()?.destinations.has(index);
+    return moveHints()?.destinations.has(index) ? null : piece;
   }
 
   function center(index: number) {
@@ -152,9 +158,9 @@ export function Board(props: {
     canvas: () => canvas,
     flipped: () => props.flipped,
     reducedMotion: () => !!reducedMotion?.matches,
-    piece: index => canPickUp(index) ? pieceAt(squares(), index) : null,
+    piece: pickupPiece,
     pickup: transitions.pickup,
-    cancel: finishPointer,
+    cancel: cancelDrag,
     requestDraw,
   });
 
@@ -193,16 +199,14 @@ export function Board(props: {
     game: props.game,
     flipped: props.flipped,
     squares: squares(),
-    disabled: props.disabled,
-    waiting: props.waiting,
+    input: props.input,
     training: training(),
     tool: props.editor?.tool,
   });
-  createEffect(on(boardState, ({ game, flipped, squares: next, tool, disabled }, before) => {
+  createEffect(on(boardState, ({ game, flipped, squares: next, tool }, before) => {
     const forward = before && inPlayMode() && game.previous === before.game && flipped === before.flipped;
     const selected = selection();
-    const piece = selected === null ? null : pieceAt(next, selected);
-    if (forward && props.played && !disabled && selected !== null && piece && colorOf(piece) === game.position.turn) {
+    if (forward && props.played && selected !== null && moveSources().has(selected)) {
       pointer.keepSource(selected);
     } else {
       pointer.clear();
@@ -235,6 +239,7 @@ export function Board(props: {
     requestDraw();
   }));
   onCleanup(() => {
+    clearCancelMenu();
     pointer.clear();
     cancelDraw();
   });
@@ -256,11 +261,11 @@ export function Board(props: {
   }
 
   function activateSquare(index: number, active = selection()) {
-    if (props.disabled || pending()) return;
+    if (disabled() || pending()) return;
     if (props.training) return props.training.answer(index);
     if (props.editor) return props.editor.place(index);
     if (active === index) setSelection(null);
-    else if (canPickUp(index)) setSelection(index);
+    else if (pickupPiece(index)) setSelection(index);
     else if (active !== null) {
       const move = moveHints()?.destinations.get(index);
       if (move) placePiece(move);
@@ -269,13 +274,30 @@ export function Board(props: {
   }
 
   function startPointer(event: PointerEvent & { currentTarget: HTMLElement }) {
-    if (props.disabled || pending()) return;
+    if (disabled() || pending()) return;
     const source = pointer.start(event, selection());
     if (source !== undefined && !props.editor) setSelection(source);
   }
 
   function updateHover(event: PointerEvent) {
     if (props.editor?.tool) pointer.updateHover(event);
+  }
+
+  function cancelDrag() {
+    finishPointer();
+    // Outside the board, the menu targets the element under the mouse even with pointer capture.
+    document.addEventListener("contextmenu", preventCancelMenu, true);
+    document.addEventListener("pointerdown", clearCancelMenu, true);
+  }
+
+  function preventCancelMenu(event: MouseEvent) {
+    if (event.button === 2) event.preventDefault();
+    clearCancelMenu();
+  }
+
+  function clearCancelMenu() {
+    document.removeEventListener("contextmenu", preventCancelMenu, true);
+    document.removeEventListener("pointerdown", clearCancelMenu, true);
   }
 
   function finishPointer(event?: PointerEvent) {
@@ -324,7 +346,7 @@ export function Board(props: {
         role="grid"
         inert={!!pending()}
         aria-label="Chessboard"
-        aria-disabled={props.disabled}
+        aria-disabled={disabled()}
         style={{ "--board-size": boardSize }}
         onPointerEnter={updateHover}
         onPointerLeave={pointer.clearHover}
@@ -360,8 +382,8 @@ export function Board(props: {
                         type="button"
                         aria-label={label()}
                         aria-pressed={selection() === index()}
-                        data-destination={training() ? !props.disabled : !!props.editor || hint() !== undefined}
-                        data-drag-source={canPickUp(index())}
+                        data-destination={training() ? !disabled() : !!props.editor || hint() !== undefined}
+                        data-drag-source={!!pickupPiece(index())}
                         tabIndex={focusIndex() === screen ? 0 : -1}
                         onFocus={() => setFocusIndex(screen)}
                         onKeyDown={(event) => navigate(event, screen)}

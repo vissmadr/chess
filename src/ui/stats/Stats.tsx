@@ -5,7 +5,6 @@ import { Calendar, sameMonth } from "./Calendar";
 import { fetchStats, ProfileChanged, selectProfile } from "../local-progress";
 import type { Progress } from "../progress";
 import { Icon } from "../Icon";
-import { PuzzleScores } from "./PuzzleScores";
 import { PanelSpinner, ToolPanel } from "../ToolPanel";
 import { TrainingChart } from "./TrainingChart";
 import { ErrorNotice } from "../ErrorNotice";
@@ -25,10 +24,6 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
       <div>Average time <span>{puzzles().solved ? (puzzles().averageMs / 1000).toFixed(1) + " s" : "—"}</span></div>
       <Show when={props.stats.chart.length}>
         <TrainingChart bars={props.stats.chart} period={props.period} kind="puzzles" />
-      </Show>
-      <Show when={props.stats.topics.length}>
-        <strong>Programs</strong>
-        <PuzzleScores rows={props.stats.topics} group="Topic" />
       </Show>
       <strong>Drills <span>{props.stats.drills}</span></strong>
       <Show when={props.stats.chart.length}>
@@ -67,7 +62,7 @@ function emptyStats(today: Date): Stats {
   });
   return {
     puzzles: { attempts: 0, solved: 0, repeats: 0, averageMs: 0 },
-    drills: 0, repertoire: 0, coordinates: [], chart, topics: [], activity: [],
+    drills: 0, repertoire: 0, coordinates: [], chart, activity: [],
   };
 }
 

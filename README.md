@@ -25,9 +25,9 @@ All six levels use **Lozza 12**, loaded when you request a move or an evaluation
 
 The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt). The 679 KB worker embeds the 256-wide network and uses WebAssembly SIMD.
 
-Click or tap a piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Click the selected piece again or an empty square without a legal move to clear the selection. To cancel a drag, press the right mouse button while holding the left button or drop outside the legal destinations. Right-clicking the board never opens the browser menu.
+Click or tap a piece, then a legal destination. You can also hold briefly to pick it up or drag immediately. Dots show quiet moves and rings show captures, including en passant. Click the selected piece again or an empty square without a legal move to clear the selection. Right-clicking the board suppresses the browser menu. To cancel a drag, press the right mouse button while holding the left button, even outside the board. Dropping on an illegal square also cancels the drag.
 
-You can select or hold a piece during your opponent’s turn. When they move, the board shows your legal destinations. Click one or release the held piece there to play. Dropping early returns the piece without queuing a move. If your opponent captures the piece, the board clears the selection.
+You can select or hold a piece during your opponent’s turn. When they move, the board shows your legal destinations. Click one or release the held piece there to play. Dropping early returns the piece without queuing a move. If the reply captures your piece or leaves it with no legal moves, the board clears the selection.
 
 With the keyboard, Tab into the board, navigate with the arrow keys, and press Enter or Space to select a piece or make a move. Escape clears the selection. To castle, move the king two squares.
 
@@ -196,7 +196,7 @@ Only one program runs at a time. After four passes, **New program** reuses the p
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
+Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board and can extend below it to show the full summary. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
 
 **Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 
@@ -218,12 +218,12 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. The clock pauses while the panel or tab is hidden.
-- **Programs** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
+- **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
 - **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
-**Today**, **7 days** and **All time** show separate graphs for puzzles, drills and repertoire lines. All three use the same time intervals, each with its own vertical scale.
+**Today**, **7 days** and **All time** share one layout with separate graphs for puzzles, drills and repertoire lines. All three use the same time intervals, each with its own vertical scale.
 
 - **Today** and **7 days** share the same seven daily bars, ending today. The totals beside the headings cover the selected period.
 - **All time** starts with the first puzzle attempt, completed drill or completed repertoire line and groups longer histories into at most ten bars.

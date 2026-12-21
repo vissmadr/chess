@@ -81,7 +81,7 @@ function Report(props: { program: Program }) {
         <strong role="status">Program complete</strong>
       </Show>
       <Show when={program().rounds.length}>
-        <PuzzleScores rows={program().rounds} group="Pass" />
+        <PuzzleScores rows={program().rounds} />
       </Show>
     </section>
   );

@@ -79,13 +79,6 @@ export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs
     FROM puzzle_attempts WHERE at >= ? AND at < ?
   `).get(from, to);
-  const topics = db.prepare(`
-    SELECT q.topic, count(*) AS attempts, count(*) FILTER (WHERE a.clean) AS solved,
-      coalesce(round(avg(a.elapsed_ms) FILTER (WHERE a.clean)), 0) AS averageMs
-    FROM puzzle_attempts a JOIN programs p ON p.id = a.program
-    JOIN program_puzzles q ON q.program = a.program AND q.slot = a.step % p.size
-    WHERE a.at >= ? AND a.at < ? GROUP BY q.topic ORDER BY attempts DESC, q.topic
-  `).all(from, to);
   const completions = db.prepare(`
     SELECT (SELECT count(*) FROM completed_drills WHERE at >= :start AND at < :end) AS drills,
       (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire
@@ -95,5 +88,5 @@ export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
       coalesce(max(60000.0 * correct / elapsed_ms) FILTER (WHERE elapsed_ms >= 30000), 0) AS best
     FROM coordinates WHERE at >= ? AND at < ? GROUP BY side
   `).all(from, to);
-  return { puzzles, topics, ...completions, coordinates, activity, chart };
+  return { puzzles, ...completions, coordinates, activity, chart };
 }
