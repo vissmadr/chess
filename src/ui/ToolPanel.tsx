@@ -1,4 +1,4 @@
-import { createContext, createSignal, onCleanup, Show, useContext } from "solid-js";
+import { createContext, createSignal, onCleanup, onMount, Show, useContext } from "solid-js";
 import type { JSX } from "solid-js";
 import { ErrorStack } from "./ErrorNotice";
 import { Icon } from "./Icon";
@@ -17,6 +17,7 @@ const panels = {
   Coordinates: { icon: "coordinates", letter: 1 },
   Stats: { icon: "trophy", letter: 1 },
   Moves: { icon: "moves", letter: 0 },
+  Settings: { icon: "settings", letter: 5 },
 } as const;
 
 const PanelShortcuts = createContext<{
@@ -44,13 +45,16 @@ export function createPanelShortcuts() {
   }
 
   function Panels(props: { inert: boolean; progress: JSX.Element; children: JSX.Element }) {
+    let tools!: HTMLDivElement;
+    onMount(() => tools.style.setProperty("--tool-count", String(tools.childElementCount)));
+
     return (
       <PanelShortcuts.Provider value={{ active, buttons }}>
         <div class={styles.panels} inert={props.inert} aria-keyshortcuts="W">
           <span class={styles.spoken} role="status">{active() ? "Panel shortcuts on" : "Panel shortcuts off"}</span>
           <ErrorStack>
             {props.progress}
-            <div class={styles.tools}>{props.children}</div>
+            <div ref={tools} class={styles.tools}>{props.children}</div>
           </ErrorStack>
         </div>
       </PanelShortcuts.Provider>

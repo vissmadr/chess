@@ -12,7 +12,7 @@
   align-items: center;
   background: #202427;
   border: 1px solid var(--edge);
-  border-radius: .55rem;
+  border-radius: var(--control-radius);
   flex-shrink: 0;
   padding-left: .55rem;
 }

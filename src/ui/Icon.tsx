@@ -24,6 +24,7 @@ const paths = {
   analysis: "M3 4v16h18M6 14l5-6 4 4 6-8",
   ai: "M4 7h16v13H4zM12 3v4M9 12v2M15 12v2M1 12v3M23 12v3",
   moves: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
+  settings: "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
 };
 
 export function Icon(props: { name: keyof typeof paths }) {

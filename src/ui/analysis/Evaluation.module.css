@@ -1,6 +1,6 @@
 .bar, .evaluationStatus {
   height: 1.75rem;
-  border-radius: .55rem;
+  border-radius: var(--control-radius);
 }
 
 :where(.evaluationStatus) {

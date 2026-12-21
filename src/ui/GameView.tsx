@@ -31,6 +31,7 @@ import { PlayerStrip } from "./PlayerStrip";
 import type { Solution } from "./puzzles/Practice";
 import { createPractice } from "./puzzles/Practice";
 import { createProgress } from "./progress";
+import { createSettings } from "./Settings";
 import { StatsPanel } from "./stats/Stats";
 import { createPanelShortcuts, PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
@@ -58,6 +59,7 @@ type HistoryState = Readonly<{
 export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; computerOptions: ComputerOptions }) {
   let main!: HTMLElement;
   const shortcuts = createPanelShortcuts();
+  const settings = createSettings(props.config);
   const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
     line: [createGame()], cursor: 0, played: false,
   });
@@ -368,7 +370,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       <div class={styles.table}>
         <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
-        <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
+        <Board config={settings.config()} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           played={history().played} input={boardInput()} editor={editor.board()} training={trainer.board()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
@@ -444,6 +446,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             </div>
           </section>
         </ToolPanel>
+        <settings.Panel />
       </shortcuts.Panels>
     </main>
   );

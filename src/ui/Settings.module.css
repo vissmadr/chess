@@ -1,0 +1,28 @@
+.heading {
+  display: flex;
+  justify-content: space-between;
+}
+
+.heading strong {
+  color: var(--gold);
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .4rem;
+  scroll-margin-bottom: 2rem;
+}
+
+.presets button {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: .2rem;
+}
+
+.presets span {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: .2rem;
+  background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0);
+}

@@ -2,10 +2,12 @@
   --gold: #f0bf78;
   --muted: #aab2b8;
   --edge: #343a3e;
+  --panel-radius: .75rem;
   --error-border: #ffad95;
   --inset: .75rem;
   --strip-height: 3.25rem;
   --player-icon-size: 2rem;
+  --panel-offset: calc((var(--strip-height) - var(--player-icon-size)) / 2);
   --size: min(48rem, 100svh - 2 * (var(--strip-height) + var(--inset)));
   margin: 0 auto;
   width: min(calc(var(--size) + 24rem), 100% - 2rem);
@@ -46,7 +48,7 @@
   }
 
   .panels {
-    margin-block-start: var(--strip-height);
+    margin-block-start: var(--panel-offset);
   }
 }
 
@@ -76,12 +78,21 @@
   container-type: inline-size;
 }
 
+.progress > .panel:has(.toggle[aria-expanded="true"]) {
+  container-type: size;
+  height: var(--panel-height, 48rem);
+}
+
 @media (min-width: 62rem) {
+  .game {
+    --board-width: min(var(--size), 100vw - 26rem);
+    --panel-height: max(38rem, var(--board-width) + var(--strip-height) + var(--player-icon-size));
+  }
+
   .game:has(.progress) {
     --side: clamp(19rem, 24vw, 22rem);
     --gap: clamp(1rem, 6vw - 4rem, 2rem);
     --board-width: min(var(--size), 100vw - 2rem - 2 * (var(--side) + var(--gap)));
-    --panel-height: calc(var(--board-width) + (var(--strip-height) + var(--player-icon-size)) / 2);
     width: calc(var(--board-width) + 2 * (var(--side) + var(--gap)));
     grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
     gap: var(--gap);
@@ -92,36 +103,32 @@
   }
 
   .progress, .tools {
-    margin-block-start: var(--strip-height);
+    margin-block-start: var(--panel-offset);
   }
 
   .progress {
     order: -1;
   }
 
-  .progress > .panel:has(.toggle[aria-expanded="true"]) {
-    min-height: var(--panel-height);
+  .tools {
+    --title-height: 1.625rem;
+    --header-height: clamp(2.75rem, var(--panel-height) / var(--tool-count) - .6rem, 3.75rem);
+    gap: calc((var(--panel-height) - var(--tool-count) * var(--header-height)) / (var(--tool-count) - 1));
   }
 
-  .game:has(.progress) .tools:not(:has(.toggle[aria-expanded="true"])) {
-    min-height: var(--panel-height);
-    justify-content: space-between;
-    gap: .5rem;
+  .tools > .panel {
+    --panel-padding: calc((var(--header-height) - var(--title-height) - 2px) / 2);
   }
 
-  .game:has(.progress) .tools > .panel {
-    --panel-padding: clamp(.7rem, var(--board-width) / 16 - 2rem, 1rem);
+  .tools .panel h2 {
+    line-height: var(--title-height);
   }
 }
 
 @media (min-width: 62rem) and (min-height: 45rem) {
   .progress {
     position: sticky;
-    top: calc(var(--inset) + var(--strip-height));
-  }
-
-  .progress > .panel {
-    max-height: calc(100svh - var(--strip-height) - 2 * var(--inset));
+    top: calc(var(--inset) + var(--panel-offset));
   }
 }
 
@@ -129,7 +136,7 @@
   --panel-padding: 1rem;
   background: #202427;
   border: 1px solid var(--edge);
-  border-radius: 1rem;
+  border-radius: var(--panel-radius);
   padding: var(--panel-padding);
   display: flex;
   flex-direction: column;
@@ -148,7 +155,7 @@
   margin: calc(-1 * var(--panel-padding));
   padding: var(--panel-padding);
   border: none;
-  border-radius: 1rem;
+  border-radius: var(--panel-radius);
   background: transparent;
   font: inherit;
   letter-spacing: inherit;
@@ -165,9 +172,13 @@
   padding-right: 0;
 }
 
-.toggle[aria-expanded="true"] {
+.progress .toggle[aria-expanded="true"] {
   margin-bottom: -.5rem;
   padding-bottom: .5rem;
+}
+
+.tools .panel {
+  gap: max(.875rem, var(--panel-padding));
 }
 
 .toggle[aria-keyshortcuts] .shortcut {
@@ -327,7 +338,7 @@
   align-content: start;
   gap: .25rem;
   min-height: 5rem;
-  border-radius: .6rem;
+  border-radius: .5rem;
   background: #181c1e;
   padding: .5rem;
   font-variant-numeric: tabular-nums;
@@ -484,7 +495,7 @@
   height: 2.6rem;
   background: #15191b;
   border: 1px solid #3b4246;
-  border-radius: .55rem;
+  border-radius: var(--control-radius);
   color: inherit;
   font: inherit;
   font-size: .875rem;

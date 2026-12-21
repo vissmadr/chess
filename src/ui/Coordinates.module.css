@@ -4,7 +4,7 @@
   text-align: center;
   padding: .5rem 0;
   background: #181c1e;
-  border-radius: .6rem;
+  border-radius: .5rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -33,7 +33,7 @@
 .options button {
   min-height: 2.15rem;
   padding: 0;
-  border-radius: .4rem;
+  border-radius: .325rem;
 }
 
 .options button:enabled {

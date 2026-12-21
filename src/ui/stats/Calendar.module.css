@@ -1,4 +1,5 @@
 .calendar {
+  align-self: start;
   display: grid;
   gap: .6rem;
   font-variant-numeric: tabular-nums;
@@ -35,7 +36,7 @@
   font-weight: 400;
   min-height: 2.15rem;
   padding: .25rem 0;
-  border-radius: .4rem;
+  border-radius: .325rem;
   font-size: .85rem;
   background: color-mix(in srgb, var(--heat) var(--intensity), var(--ink));
   border: 1px solid transparent;

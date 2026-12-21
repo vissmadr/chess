@@ -6,6 +6,8 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
+Open **Settings** below **Moves** to choose board colors. The change applies immediately and stays in this browser. **Default** restores the colors from the [board config](public/config/board.json).
+
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
 Press **W** to highlight the panel shortcuts. Press a highlighted letter to open or close its panel. You can toggle several panels before pressing **W** again to leave this mode. Entering panel mode clears the move field and disables move entry until you leave. Then press **I** to type a move.
@@ -16,6 +18,7 @@ Press **W** to highlight the panel shortcuts. Press a highlighted letter to open
 | D | Drills | R | Repertoire | O | Coordinates |
 | V | Evaluation | X | Explore | A | Analysis |
 | M | Moves | T | Stats (local) | G | Programs (local profile) |
+| N | Settings | | | | |
 
 Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Closing Computer stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 

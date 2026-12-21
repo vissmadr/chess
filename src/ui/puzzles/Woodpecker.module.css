@@ -7,7 +7,7 @@
 
 .mix {
   padding: .65rem .8rem;
-  border-radius: .55rem;
+  border-radius: var(--control-radius);
   background: #181c1e;
 }
 

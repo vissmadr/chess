@@ -25,12 +25,8 @@
 }
 
 .results {
+  flex: 1;
   display: grid;
-  gap: .875rem;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  margin-inline: -.75rem;
-  padding-inline: .75rem;
 }
 
 .results[inert] {
@@ -38,14 +34,10 @@
   filter: grayscale(1);
 }
 
-.results:has(> .summary:only-child) {
-  flex-grow: 1;
-}
-
 .summary {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  align-content: space-between;
+  grid-template-rows: repeat(7, auto) 1.25fr repeat(3, auto 1fr);
   gap: .15rem;
   font-variant-numeric: tabular-nums;
   font-size: .9rem;
@@ -104,14 +96,14 @@
   }
 }
 
-@media (width > 52rem) and (height < 56rem), (62rem <= width < 96rem) {
+@container (height < 47rem) {
   .summary {
     font-size: .85rem;
     line-height: 1.35;
   }
 }
 
-@media (width > 52rem) and (height < 49rem) {
+@container (height < 42rem) {
   .summary {
     gap: .05rem;
     line-height: 1.25;

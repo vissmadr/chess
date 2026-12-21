@@ -93,7 +93,7 @@
   position: relative;
   height: 6rem;
   background: #15191b;
-  border-radius: .55rem;
+  border-radius: var(--control-radius);
   overflow: hidden;
 }
 

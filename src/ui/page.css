@@ -7,6 +7,7 @@ html {
 }
 
 body {
+  --control-radius: .425rem;
   margin: 0;
   color: #f3f2ea;
   font: .9375rem/1.45 system-ui, sans-serif;
@@ -19,7 +20,7 @@ button, textarea {
   background: #2b3034;
   color: inherit;
   border: 1px solid #3b4246;
-  border-radius: .55rem;
+  border-radius: var(--control-radius);
   font: inherit;
 }
 
