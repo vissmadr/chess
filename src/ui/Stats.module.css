@@ -28,6 +28,11 @@
   padding-inline: .75rem;
 }
 
+.results[inert] {
+  opacity: .42;
+  filter: grayscale(1);
+}
+
 .results:has(> .summary:only-child) {
   flex-grow: 1;
 }

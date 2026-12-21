@@ -1,15 +1,12 @@
-import { mkdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { isBookmark } from "../src/practice-bookmark.ts";
 import { isProgramSetup } from "../src/program.ts";
 import { periods } from "../src/progress.ts";
-import { parseProfile, profileStore } from "./profile.ts";
+import { SelectionError, type profileSelection } from "./profile-selection.ts";
 import { isResult, readStats, saveResult } from "./progress.ts";
 import { endProgram, ProgramError, readProgram, startProgram } from "./program.ts";
 import { readQuery, searchMixedPuzzles } from "./puzzles.ts";
-
-const profiles = profileStore("data/progress.json");
 
 function local(request: IncomingMessage) {
   const { host, origin } = request.headers;
@@ -57,7 +54,12 @@ function calendarDate(day: string | null) {
   return date.getDate() === Number(day.slice(-2)) ? date : null;
 }
 
-export async function serveProgress(request: IncomingMessage, response: ServerResponse, next: () => void) {
+export async function serveProgress(
+  selection: ReturnType<typeof profileSelection>,
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: () => void,
+) {
   const [path, search] = (request.url ?? "").split("?");
   const program = path === "/api/progress/program";
   const profile = path === "/api/progress/profile";
@@ -72,39 +74,32 @@ export async function serveProgress(request: IncomingMessage, response: ServerRe
 
   const params = new URLSearchParams(search);
   try {
-    mkdirSync("data", { recursive: true });
-    const limit = profile ? 128 * 1024 * 1024 : bookmark ? 1024 * 1024 : 2048;
-    const input = post ? await body(request, limit) : null;
+    const input = post ? await body(request, bookmark ? 1024 * 1024 : 2048) : null;
     if (profile && post) {
-      let imported;
-      try {
-        imported = parseProfile(input);
-      } catch {
-        return response.writeHead(400).end();
-      }
-      // Invalidate pending writes from tabs still playing the previous profile.
-      imported.id = crypto.randomUUID();
-      profiles.save(imported);
-      return response.writeHead(204).end();
+      if (input !== "open" && input !== "new") return response.writeHead(400).end();
+      const changed = await selection.select(input);
+      return response.writeHead(changed ? 204 : 200).end();
     }
 
-    const user = profiles.load();
-    if (!profile && request.headers["x-chess-profile"] !== user.id) return response.writeHead(412).end();
+    const store = selection.current();
+    if (!store) return response.writeHead(profile ? 204 : 412).end();
+    if (!profile && request.headers["x-chess-profile"] !== store.token) return response.writeHead(412).end();
+    const user = store.load();
     const db = user.db;
     let data;
     if (profile) {
-      data = { id: user.id, name: user.name, bookmark: user.bookmark };
+      data = { token: store.token, name: user.name, bookmark: user.bookmark };
     } else if (bookmark) {
       if (!isBookmark(input)) return response.writeHead(400).end();
       const solved = db.prepare("SELECT 1 FROM puzzle_attempts WHERE id = ? AND finished_at IS NOT NULL");
       if (solved.get(input.attempt.id)) return response.writeHead(204).end();
       user.bookmark = input;
-      profiles.save(user);
+      store.save(user);
       return response.writeHead(204).end();
     } else if (program) {
       if (post) {
         if (!updateProgram(db, input)) return response.writeHead(400).end();
-        profiles.save(user);
+        store.save(user);
       }
       data = readProgram(db);
     } else if (puzzles) {
@@ -120,7 +115,7 @@ export async function serveProgress(request: IncomingMessage, response: ServerRe
       if (!isResult(input)) return response.writeHead(400).end();
       saveResult(db, input);
       if (input.kind === "puzzle" && input.solved && user.bookmark?.attempt.id === input.id) user.bookmark = null;
-      profiles.save(user);
+      store.save(user);
       return response.writeHead(204).end();
     } else {
       const period = periods.find(item => item === params.get("period"));
@@ -131,7 +126,7 @@ export async function serveProgress(request: IncomingMessage, response: ServerRe
     }
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data));
   } catch (error) {
-    if (error instanceof ProgramError) return response.writeHead(409).end(error.message);
+    if (error instanceof ProgramError || error instanceof SelectionError) return response.writeHead(409).end(error.message);
     console.error("Local progress unavailable.", error);
     response.writeHead(503).end();
   }

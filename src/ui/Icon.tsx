@@ -12,6 +12,7 @@ const paths = {
   coordinates: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 3v18M15 3v18M3 9h18M3 15h18",
   enter: "M20 5v8H4m5-5-5 5 5 5",
   cancel: "M5 5l14 14M19 5 5 19",
+  plus: "M5 12h14M12 5v14",
   folder: "M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8Z",
   trophy: "M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v1q0 5 5 5M18 5h4v1q0 5-5 5M12 14v4M8 21l1-3h6l1 3Z",
   first: "M6 5v14M18 5l-7 7 7 7",

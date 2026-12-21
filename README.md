@@ -12,9 +12,9 @@ Press **W** to highlight the panel shortcuts. Press a highlighted letter to open
 
 | Key | Panel | Key | Panel | Key | Panel |
 | --- | --- | --- | --- | --- | --- |
-| E | Editor | V | Evaluation | A | Analysis |
-| X | Explore | R | Repertoire | C | Computer |
-| P | Puzzles | D | Drills | O | Coordinates |
+| E | Editor | C | Computer | P | Puzzles |
+| D | Drills | R | Repertoire | O | Coordinates |
+| V | Evaluation | X | Explore | A | Analysis |
 | M | Moves | T | Stats (local) | | |
 
 Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Closing Computer stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
@@ -163,7 +163,7 @@ Open **Puzzles**. In **Free practice**, choose **Load** for a built-in puzzle or
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
-For spaced repetition, enable **Mix in reviews** in Filters when playing locally. Apply keeps your other filters and shuffles due puzzles among new ones. A full mix starts with 100 unseen puzzles, up to 60 previous solves and up to 40 misses. When few reviews are due, you get more new puzzles as a share of the set. Later pages continue with unseen puzzles. Apply again to start another mix. If a narrow filter has no unseen or due puzzles left, turn off reviews to practice any matching position.
+For spaced repetition, open a [profile](#profile-file) and enable **Mix in reviews** in Filters. Apply keeps your other filters and shuffles due puzzles among new ones. A full mix starts with 100 unseen puzzles, up to 60 previous solves and up to 40 misses. When few reviews are due, you get more new puzzles as a share of the set. Later pages continue with unseen puzzles. Apply again to start another mix. If a narrow filter has no unseen or due puzzles left, turn off reviews to practice any matching position.
 
 A hint or wrong move brings a puzzle back as early as tomorrow. Clean solves on separate days move the next review out by 3, 7, 14, 30 and finally 90 days. Solving again on the same day keeps the existing schedule. There is no daily quota.
 
@@ -177,7 +177,7 @@ You can keep playing from any puzzle position. **Move** and the AI side toggles 
 
 ### Woodpecker
 
-With the [local puzzle catalog](#development) installed, open **Puzzles → Woodpecker** and choose **Start program**. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
+With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Puzzles → Woodpecker** and choose **Start program**. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
 The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass includes 420 **Personal Opening**, 140 **Rook endgame** and 140 **Pawn endgame** positions. The app alternates between topics throughout the set. Popularity starts off here because it removes many Personal Opening positions.
 
@@ -198,11 +198,16 @@ Run `npm run dev` as usual and open the localhost address. On wide screens, **St
 
 ### Profile file
 
-The first local launch creates `data/progress.json` with the name **Player**. To rename the player, edit the `"name"` field in a text editor, save the file and refresh the page.
+You can play without a profile. Stats stays dimmed and practice results are unsaved until you choose a file in the Stats header.
 
-Copy this file to back up your training history, review schedule, Woodpecker programs and unfinished free practice puzzle. Git ignores the file. The puzzle catalog stays in `data/puzzles.sqlite` and can be replaced independently.
+- **+** creates a profile. Choose a folder and file name. The app adds `.json` if needed and keeps existing files intact.
+- **Folder** opens an existing JSON profile. Progress saves directly to that file. To edit the player name, change the `"name"` field in a text editor and refresh the page.
 
-To restore a backup, click the folder icon beside the name, choose a JSON profile and confirm. This replaces the local profile and reloads the board. Future saves go to `data/progress.json`. Refresh any other open tabs before continuing.
+Both buttons open a desktop dialog on the computer running Vite. Linux uses Zenity, macOS uses the system file picker and Windows uses Windows PowerShell. Choosing a profile reloads the board. Refresh other open tabs before playing there.
+
+The app remembers the last file in `CHESS_PROFILE_PATH` in the project’s Git-ignored `.env.local`. Clear that setting and refresh to play without saving. If you move a profile, open it again with the folder button.
+
+Keep personal profiles outside the public repository. Copy the JSON file to back up your training history, review schedule, Woodpecker programs and unfinished free practice puzzle. The puzzle catalog stays in `data/puzzles.sqlite` and can be replaced independently.
 
 ### Reading Stats
 

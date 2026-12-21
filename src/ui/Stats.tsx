@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 import { accuracy, periods } from "../progress.ts";
 import type { Activity, Period, Result, Stats } from "../progress.ts";
 import type { Bookmark } from "../practice-bookmark.ts";
-import { fetchStats, importProfile, localPlay, postProgress, ProfileChanged } from "./local-progress";
+import { fetchStats, localPlay, postProgress, ProfileChanged, selectProfile } from "./local-progress";
 import type { Profile } from "./local-progress";
 import { Icon } from "./Icon";
 import { PuzzleScores } from "./PuzzleScores";
@@ -128,7 +128,12 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
   );
 }
 
-export function createProgress(profile: Profile | undefined) {
+const emptyStats: Stats = {
+  puzzles: { attempts: 0, solved: 0, repeats: 0, averageMs: 0 },
+  drills: 0, repertoire: 0, coordinates: [], chart: [], topics: [], activity: [],
+};
+
+export function createProgress(profile: Profile | null | undefined) {
   const [open, setOpen] = createSignal(localPlay() && window.matchMedia("(min-width: 62rem)").matches);
   const [period, setPeriod] = createSignal<Period>("Today");
   const [today, setToday] = createSignal(new Date());
@@ -147,13 +152,14 @@ export function createProgress(profile: Profile | undefined) {
   const [unsaved, setUnsaved] = createSignal(false);
   const [synced, setSynced] = createSignal(true);
   const [stale, setStale] = createSignal(false);
-  const [importing, setImporting] = createSignal(false);
-  const [importError, setImportError] = createSignal("");
+  const [selecting, setSelecting] = createSignal(false);
+  const [fileError, setFileError] = createSignal(profile === undefined && localPlay() ? "Could not open the saved stats file." : "");
+  const canSelect = () => !stale() && synced() && !selecting();
   const pending: (Result | Bookmark)[] = [];
   let saving = false;
 
   createEffect(() => {
-    if (!localPlay()) return;
+    if (!profile) return;
     const now = today();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const timer = window.setTimeout(() => setToday(new Date()), midnight.getTime() - Date.now());
@@ -187,7 +193,7 @@ export function createProgress(profile: Profile | undefined) {
   }
 
   createEffect(() => {
-    if (!open()) return;
+    if (!profile || !open()) return;
     revision();
     const controller = new AbortController();
     const { signal } = controller;
@@ -209,25 +215,21 @@ export function createProgress(profile: Profile | undefined) {
     onCleanup(() => controller.abort());
   });
 
-  async function load(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file || !synced() || importing()) return;
-    if (!window.confirm("Replace the current profile with " + file.name + " and reload the board?")) return;
-    setImporting(true);
-    setImportError("");
+  async function choose(action: "open" | "new") {
+    if (!canSelect()) return;
+    setSelecting(true);
+    setFileError("");
     try {
-      await importProfile(file);
-      location.reload();
+      if (await selectProfile(action)) location.reload();
     } catch (error) {
       setOpen(true);
-      setImportError(error instanceof Error ? error.message : "Could not load stats file.");
-      setImporting(false);
+      setFileError(error instanceof Error ? error.message : "Could not select the stats file.");
+    } finally {
+      setSelecting(false);
     }
   }
 
   function Panel() {
-    let picker!: HTMLInputElement;
     return (
       <ToolPanel title="Stats" enabled={open()} onToggle={() => setOpen(!open())}
         detail={<>
@@ -235,16 +237,19 @@ export function createProgress(profile: Profile | undefined) {
           <small class={styles.name} title={profile?.name}>{profile?.name}</small>
         </>}
         action={<>
-          <input ref={picker} type="file" accept=".json,application/json" hidden onChange={event => load(event.currentTarget)} />
           <button class={styles.load} aria-label="Load stats file" title="Load stats file"
-            disabled={stale() || !synced() || importing()} onClick={() => picker.click()}>
+            disabled={!canSelect()} onClick={() => choose("open")}>
             <Icon name="folder" />
           </button>
+          <button class={styles.load} aria-label="New stats file" title="New stats file"
+            disabled={!canSelect()} onClick={() => choose("new")}>
+            <Icon name="plus" />
+          </button>
         </>}>
-        <Show when={importError()}><small role="alert">{importError()}</small></Show>
-        <div class={styles.periods} aria-busy={loading()}>
+        <Show when={fileError()}><small role="alert">{fileError()}</small></Show>
+        <div class={styles.periods} aria-busy={loading() || selecting()}>
           <For each={periods}>{item => (
-            <button aria-pressed={displayedPeriod() === item} onClick={() => {
+            <button disabled={!profile} aria-pressed={displayedPeriod() === item} onClick={() => {
               if (item === "Calendar" && displayedPeriod() !== item) setSelected(undefined);
               setPeriod(item);
             }}>{item}</button>
@@ -254,7 +259,10 @@ export function createProgress(profile: Profile | undefined) {
           <button class={game.errorBorder} onClick={() => location.reload()}>Profile changed · Reload</button>
         </Show>
         <Show when={!stale() && unsaved()}><button class={game.errorBorder} onClick={flush}>Retry save</button></Show>
-        <div class={styles.results}>
+        <div class={styles.results} inert={!profile} aria-disabled={!profile}>
+          <Show when={!profile}>
+            <Summary stats={emptyStats} period="Today" pending={false} />
+          </Show>
           <Show when={displayedPeriod() === "Calendar"}>
             <Calendar date={date()} today={today()} activity={activity()} select={select} />
           </Show>
@@ -270,5 +278,5 @@ export function createProgress(profile: Profile | undefined) {
     );
   }
 
-  return { bookmark: profile?.bookmark, save: localPlay() ? save : undefined, synced, unsaved, today, Panel };
+  return { local: localPlay(), bookmark: profile?.bookmark, save: profile ? save : undefined, synced, unsaved, today, Panel };
 }

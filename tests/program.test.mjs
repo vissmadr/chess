@@ -222,7 +222,7 @@ test("JSON profiles preserve the program set and the current unfinished step", t
   t.after(() => rmSync(folder, { recursive: true }));
   const path = join(folder, "profile.json");
   const store = profileStore(path);
-  const user = store.load();
+  const user = store.create();
   t.after(() => user.db.close());
   startProgram(user.db, catalog, setup);
   saveResult(user.db, answer(readProgram(user.db)));

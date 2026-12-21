@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { isResult, openProgress, readStats, saveResult } from "../server/progress.ts";
+import { profileSelection } from "../server/profile-selection.ts";
 import { serveProgress } from "../server/local.ts";
 import { coordinateRun, drillAttempt, puzzleAttempt, repertoireAttempt } from "../src/ui/attempts.ts";
 import { accuracy } from "../src/progress.ts";
@@ -33,9 +34,9 @@ function day(number) {
 test("one JSON profile reopens with its history, bookmark and editable name", t => {
   const folder = mkdtempSync(join(tmpdir(), "chess-save-"));
   t.after(() => rmSync(folder, { recursive: true }));
-  const path = join(folder, "progress.json");
+  const path = join(folder, "my vault", "chess", "progress.json");
   const store = profileStore(path);
-  const user = store.load();
+  const user = store.create();
   t.after(() => user.db.close());
   const result = clean();
   saveResult(user.db, result);
@@ -293,7 +294,7 @@ test("invalid results and nonlocal requests are refused", async () => {
     ["127.0.0.1", { host: "example.com" }], ["::1", { "x-chess-local": "" }]]) {
     const response = { setHeader() {}, writeHead(code) { return { end: () => code }; } };
     const request = { url: "/api/progress", socket: { remoteAddress }, headers: { ...headers, ...extra } };
-    assert.equal(await serveProgress(request, response), 403);
+    assert.equal(await serveProgress(profileSelection(), request, response), 403);
   }
 });
 

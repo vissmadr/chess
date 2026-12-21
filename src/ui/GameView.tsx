@@ -52,7 +52,7 @@ type HistoryState = Readonly<{
     | { kind: "explore" };
 }>;
 
-export function GameView(props: { config: BoardConfig; profile: Profile | undefined; computerOptions: ComputerOptions }) {
+export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; computerOptions: ComputerOptions }) {
   let main!: HTMLElement;
   const shortcuts = createPanelShortcuts();
   const [history, setHistory] = createSignal<HistoryState>({ line: [createGame()], cursor: 0 });
@@ -404,7 +404,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | undefi
         </div>
       </div>
       <shortcuts.Panels inert={promoting()} progress={
-        <Show when={progress.save}>
+        <Show when={progress.local}>
           <aside class={styles.progress} aria-label="Training progress">
             <practice.ProgramReport />
             <progress.Panel />
@@ -413,22 +413,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | undefi
       }>
         <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
           <editor.Controls />
-        </ToolPanel>
-        <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
-          play={play} canPlay={canPlay()} preview={setPreviewMove} />
-        <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
-          canNavigate={inPlayMode()} book={openingBook.book()} onOpen={openingBook.load} />
-        <ToolPanel title="Explore" enabled={exploreOpen()} onToggle={() => setExploreOpen(!exploreOpen())}
-          detail={<PanelSpinner />}>
-          <openingBook.Status />
-          <Show when={openingBook.book()} keyed>{book => (
-            <OpeningExplorer book={book} game={game()} play={play} canPlay={canPlay()} preview={setPreviewMove}
-              cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} canNavigate={inPlayMode()} />
-          )}</Show>
-        </ToolPanel>
-        <ToolPanel title="Repertoire" enabled={openingsVisible()} onToggle={() => togglePractice("opening")} detail={<PanelSpinner />}>
-          <openingBook.Status />
-          <openings.Controls play={play} />
         </ToolPanel>
         <computer.Panel />
         <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}
@@ -448,9 +432,25 @@ export function GameView(props: { config: BoardConfig; profile: Profile | undefi
             <computer.Difficulty />
           </div>
         </ToolPanel>
+        <ToolPanel title="Repertoire" enabled={openingsVisible()} onToggle={() => togglePractice("opening")} detail={<PanelSpinner />}>
+          <openingBook.Status />
+          <openings.Controls play={play} />
+        </ToolPanel>
         <ToolPanel title="Coordinates" enabled={trainer.enabled()} onToggle={toggleCoordinates}>
           <trainer.Controls />
         </ToolPanel>
+        <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
+          play={play} canPlay={canPlay()} preview={setPreviewMove} />
+        <ToolPanel title="Explore" enabled={exploreOpen()} onToggle={() => setExploreOpen(!exploreOpen())}
+          detail={<PanelSpinner />}>
+          <openingBook.Status />
+          <Show when={openingBook.book()} keyed>{book => (
+            <OpeningExplorer book={book} game={game()} play={play} canPlay={canPlay()} preview={setPreviewMove}
+              cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} canNavigate={inPlayMode()} />
+          )}</Show>
+        </ToolPanel>
+        <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
+          canNavigate={inPlayMode()} book={openingBook.book()} onOpen={openingBook.load} />
         <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}>
           <section class={styles.stack} aria-label="Game controls" inert={!inPlayMode()}>
             <Show when={!activeDrill()}><ClaimDraw /></Show>

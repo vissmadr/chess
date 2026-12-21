@@ -13,28 +13,30 @@ export function localPlay() {
 export const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
 export type Profile = { name: string; bookmark: Bookmark | null };
 
-export async function loadProfile(): Promise<Profile | undefined> {
+export async function loadProfile(): Promise<Profile | null | undefined> {
   if (!localPlay()) return;
   const response = await fetch("/api/progress/profile", { headers: localHeaders });
+  if (response.status === 204) return null;
   if (!response.ok) throw new Error("Could not open the local profile.");
   const data: unknown = await response.json();
-  if (!data || typeof data !== "object" || !("id" in data) || !isResultId(data.id)
+  if (!data || typeof data !== "object" || !("token" in data) || !isResultId(data.token)
     || !("name" in data) || typeof data.name !== "string"
     || !("bookmark" in data) || (data.bookmark !== null && !isBookmark(data.bookmark))) {
     throw new Error("Invalid profile.");
   }
-  localHeaders["X-Chess-Profile"] = data.id;
+  localHeaders["X-Chess-Profile"] = data.token;
   return { name: data.name, bookmark: data.bookmark };
 }
 
-export async function importProfile(file: File) {
+export async function selectProfile(action: "open" | "new") {
   const response = await fetch("/api/progress/profile", {
     method: "POST",
     headers: { ...localHeaders, "Content-Type": "application/json" },
-    body: file,
+    body: JSON.stringify(action),
   });
-  if (response.status === 400) throw new Error("Invalid or unsupported stats file.");
-  if (!response.ok) throw new Error("Could not load stats file.");
+  if (response.status === 409) throw new Error(await response.text());
+  if (!response.ok) throw new Error("Could not select the stats file.");
+  return response.status === 204;
 }
 
 function counts(value: unknown, keys: string[]) {

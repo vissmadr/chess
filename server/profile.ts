@@ -1,4 +1,5 @@
-import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { isBookmark } from "../src/practice-bookmark.ts";
 import type { Bookmark } from "../src/practice-bookmark.ts";
@@ -128,14 +129,23 @@ export function profileStore(path: string) {
     }
   }
 
-  function load() {
-    const file = statSync(path, { throwIfNoEntry: false, bigint: true });
-    if (current && file && modified === file.mtimeNs) return current;
-    if (!file) {
-      const profile = { id: crypto.randomUUID(), name: "Player", createdAt: new Date().toISOString(), bookmark: null, db: openProgress() };
-      save(profile);
+  function create() {
+    const profile = { id: crypto.randomUUID(), name: "Player", createdAt: new Date().toISOString(), bookmark: null, db: openProgress() };
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, serialize(profile), { flag: "wx", mode: 0o600, flush: true });
+      modified = statSync(path, { bigint: true }).mtimeNs;
+      current = profile;
       return profile;
+    } catch (error) {
+      profile.db.close();
+      throw error;
     }
+  }
+
+  function load() {
+    const file = statSync(path, { bigint: true });
+    if (current && modified === file.mtimeNs) return current;
     const profile = parseProfile(JSON.parse(readFileSync(path, "utf8")));
     current?.db.close();
     current = profile;
@@ -143,5 +153,5 @@ export function profileStore(path: string) {
     return profile;
   }
 
-  return { load, save };
+  return { path, token: crypto.randomUUID(), create, load, save, close: () => current?.db.close() };
 }

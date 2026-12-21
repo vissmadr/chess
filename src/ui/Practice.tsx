@@ -239,7 +239,7 @@ export function createPractice(
         <Show when={!programMode()}>
           <span class={styles.spoken} role="alert">{skipped() ? "Invalid puzzle skipped" : ""}</span>
           <Show when={!filtering()} fallback={
-            <PuzzleFilters filters={filters()} apply={apply} cancel={() => setFiltering(false)} />
+            <PuzzleFilters reviews={!!progress.save} filters={filters()} apply={apply} cancel={() => setFiltering(false)} />
           }>
             <div class={styles.row}>
               <button onClick={() => setFiltering(true)}>Filters</button>
