@@ -249,6 +249,11 @@ export function GameView(props: { config: BoardConfig; profile: Profile | undefi
     if (event.target instanceof HTMLTextAreaElement) return;
 
     const key = event.key.toLowerCase();
+    if (key === "r" && event.shiftKey && !promoting()) {
+      event.preventDefault();
+      if (!event.repeat) location.reload();
+      return;
+    }
     shortcuts.handleShortcut(event, key, promoting());
     if (event.defaultPrevented || editor.unlocked()) return;
     if (key === "s" && !promoting()) {

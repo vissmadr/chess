@@ -7,7 +7,7 @@
   column-gap: .3rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
-  font-size: .75rem;
+  font-size: .7rem;
   padding-block: .55rem 1.25rem;
 }
 
@@ -58,7 +58,7 @@
   align-self: end;
   position: relative;
   transform: translateY(50%);
-  font-size: .7rem;
+  font-size: .65rem;
   line-height: 1;
   text-align: right;
 }
@@ -106,6 +106,7 @@
 }
 
 .popup {
+  font-size: .75rem;
   position: absolute;
   top: 50%;
   left: calc(50% + 1rem);

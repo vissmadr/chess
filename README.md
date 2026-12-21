@@ -6,6 +6,8 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
+Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
+
 Press **W** to highlight the panel shortcuts. Press a highlighted letter to open or close its panel. You can toggle several panels before pressing **W** again to leave this mode. Entering panel mode clears the move field and disables move entry until you leave. Then press **I** to type a move.
 
 | Key | Panel | Key | Panel | Key | Panel |
@@ -41,7 +43,7 @@ The move field below the board shows six characters at a time and scrolls as you
 
 As you type, the first character that rules out every legal move turns red, along with any characters after it. In the starting position, `8` turns red immediately. In `aa`, only the second `a` turns red because the first could still lead to `a3` or `a4`.
 
-The field accepts files `a`–`h`, ranks `1`–`8`, piece letters `KQRBN`, `O` or `0` for castling, `-`, `x`, `=`, `+` and `#`. Both uppercase and lowercase work. Other characters are ignored. The field disables text selection, copying, cutting and pasting.
+The field accepts files `a`–`h`, ranks `1`–`8`, piece letters `KQRBN`, `O` or `0` for castling, `-`, `x`, `=`, `+` and `#`. Both uppercase and lowercase work. Use lowercase `r` for rook moves because **Shift+R** reloads the page. Other characters are ignored. The field disables text selection, copying, cutting and pasting.
 
 Press **I** or click outside the field to leave it and clear your entry. Press **I** twice to start over. **Escape** clears the field and releases focus. During promotion, **Escape** only clears the entry and leaves the picker open. History shortcuts pause until you choose a promotion or cancel. The field is disabled during editing and coordinate training. The **S** shortcut for the active practice panel works immediately with or without focus, even after checkmate.
 
@@ -205,11 +207,11 @@ To restore a backup, click the folder icon beside the name, choose a JSON profil
 ### Reading Stats
 
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
-- **Accuracy** is solves divided by solves plus misses. **Average solve time** uses solves only. The clock pauses while the panel or tab is hidden.
+- **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. The clock pauses while the panel or tab is hidden.
 - **Woodpecker** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
 - **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit. Tracking starts with this update.
-- **Coordinates** records Squares with all files and ranks selected. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
+- **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
 **Today**, **7 days** and **All time** show separate graphs for puzzles, drills and repertoire lines. All three use the same time intervals, each with its own vertical scale.
 

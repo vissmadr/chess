@@ -62,7 +62,6 @@
 .summary > strong:not(:first-child) {
   margin-top: .25rem;
   padding-top: .45rem;
-  border-top: 1px solid var(--edge);
 }
 
 .scores {

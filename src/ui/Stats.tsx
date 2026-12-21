@@ -84,6 +84,7 @@ function Calendar(props: { date: Date; today: Date; activity: Activity[] | undef
 
 function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
   const puzzles = () => props.stats.puzzles;
+  const coordinateTotal = () => props.stats.coordinates.reduce((total, row) => total + row.correct + row.missed, 0);
   return (
     <div class={styles.summary} aria-busy={props.pending}>
       <strong>Puzzles <span>{puzzles().attempts}</span></strong>
@@ -92,7 +93,7 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
       <div>Solves <span>{puzzles().solved}</span></div>
       <div>Misses <span>{puzzles().attempts - puzzles().solved}</span></div>
       <div>Accuracy <span>{accuracy(puzzles().solved, puzzles().attempts)}</span></div>
-      <div>Average solve time <span>{puzzles().solved ? (puzzles().averageMs / 1000).toFixed(1) + " s" : "—"}</span></div>
+      <div>Average time <span>{puzzles().solved ? (puzzles().averageMs / 1000).toFixed(1) + " s" : "—"}</span></div>
       <Show when={props.stats.chart.length}>
         <TrainingChart bars={props.stats.chart} period={props.period} kind="puzzles" />
       </Show>
@@ -108,7 +109,7 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
       <Show when={props.stats.chart.length}>
         <TrainingChart bars={props.stats.chart} period={props.period} kind="repertoire" />
       </Show>
-      <strong>Coordinates</strong>
+      <strong>Coordinates <span>{coordinateTotal()}</span></strong>
       <table class={styles.scores}>
         <thead><tr><th>Side</th><th>Correct</th><th>Missed</th><th>Best/min</th></tr></thead>
         <tbody>
