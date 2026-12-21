@@ -74,6 +74,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
   const [exploreOpen, setExploreOpen] = createSignal(false);
   const [practicePanel, setPracticePanel] = createSignal<PracticePanel>();
+  const [feedback, setFeedback] = createSignal<"success" | "failure">();
   const trainer = createCoordinates();
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const practice = createPractice(puzzle, line, cursor, puzzle => {
@@ -145,8 +146,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (!next.session || next.session.kind !== session()?.kind) {
       setPrevious({ history: history(), flipped: flipped() });
     }
-    computer.stop();
-    setHistory(next);
+    navigate(next);
     const tool = next.session?.kind;
     setPracticePanel(tool === "explore" ? undefined : tool);
   }
@@ -198,16 +198,32 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     trainer.open();
   }
 
+  function practiceResult() {
+    if (puzzlesVisible()) {
+      if (practice.solved()) return "success";
+      if (practice.offSolution()) return "failure";
+    }
+    if (drills.result() === "Complete") return "success";
+    if (drills.result() === "Try again") return "failure";
+  }
+
   function record(next: Game) {
+    const previousResult = practiceResult();
     const index = cursor() + (next.beforeClaim ? 0 : 1);
     const current = session();
     if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
     setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index });
+    setFeedback(previousResult ? undefined : practiceResult());
+  }
+
+  function navigate(next: HistoryState) {
+    computer.stop();
+    setFeedback(undefined);
+    setHistory(next);
   }
 
   function setCursor(index: number) {
-    computer.stop();
-    setHistory({ ...history(), cursor: index });
+    navigate({ ...history(), cursor: index });
   }
 
   function handleShortcut(event: KeyboardEvent) {
@@ -251,8 +267,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   function undo() {
     const before = game().beforeClaim;
     if (before) {
-      computer.stop();
-      setHistory({ ...history(), line: [...line().slice(0, cursor()), before] });
+      navigate({ ...history(), line: [...line().slice(0, cursor()), before] });
       return;
     }
     // Undo returns to the player's turn. Previous move always steps one ply.
@@ -360,7 +375,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
         <Board config={props.config} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           editor={editor.board()} training={trainer.board()} disabled={boardDisabled()}
           promotion={keyboard.promotion} preview={boardPreview()}
-          openingHint={openings.hint()} />
+          openingHint={openings.hint()} feedback={feedback()} />
         <div class={styles.lower}>
           {playerStrip(bottom())}
           <keyboard.Controls />

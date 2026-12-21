@@ -115,6 +115,8 @@ Open **Drills** and choose a technique, your color and one of five positions. **
 
 **Hint** reveals the technique. Play any legal continuation against the local engine. For example, in **Lucena** try to shelter your king from checks and promote. Play on through checkmate to complete a winning drill. In **Philidor**, defend the pawn’s promotion square and aim for a draw. A win also counts. **Claim draw** appears in Drills when you can claim a repetition or a fifty-move draw.
 
+The board border flashes green when you meet the goal and red when you miss it.
+
 **Retry** or **Shift+S** restores the exact starting position. **Next position** cycles through the five variations of the same technique. Once play starts, changing the technique, color or number loads that choice immediately. **S** advances after success or retries after a missed goal. During play it leaves your attempt alone.
 
 **Undo** returns to your turn. Use the history keys to review the recorded replies and play a different move on your turn. Closing Drills pauses the opponent. Reopen it to resume or choose **Moves → Previous board** to recover your earlier game.
@@ -161,7 +163,7 @@ Open the **Puzzles** panel and choose **Load** for a built-in puzzle or **Filter
 
 With **Filters** closed, press **S** to load the first puzzle or advance after **Solved** appears. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
-Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
+Find the stored continuation after the highlighted setup move. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 
 You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 

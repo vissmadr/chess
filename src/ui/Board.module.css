@@ -5,6 +5,24 @@
   overflow: hidden;
 }
 
+.frame[data-feedback="success"] {
+  --flash: #28c566;
+}
+
+.frame[data-feedback="failure"] {
+  --flash: #f53e42;
+}
+
+.frame[data-feedback] {
+  outline: 3px solid transparent;
+  animation: flashBorder 800ms ease-out;
+}
+
+@keyframes flashBorder {
+  0%, 35% { outline-color: var(--flash); }
+  100% { outline-color: transparent; }
+}
+
 .frame > canvas {
   position: absolute;
   inset: 0;
@@ -83,6 +101,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .frame[data-feedback],
   .prompt span {
     animation-timing-function: step-end;
   }

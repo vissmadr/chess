@@ -47,6 +47,7 @@ export function Board(props: {
   disabled: boolean;
   preview: Move | undefined;
   openingHint: OpeningHint | undefined;
+  feedback: "success" | "failure" | undefined;
   promotion: PromotionInput;
   onMove: (move: Move) => boolean;
   training: {
@@ -448,7 +449,7 @@ export function Board(props: {
   }
 
   return (
-    <div ref={frame} class={styles.frame}>
+    <div ref={frame} class={styles.frame} data-feedback={props.feedback}>
       <canvas ref={canvas} aria-hidden="true" />
       <div
         ref={inputLayer}

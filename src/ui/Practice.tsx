@@ -166,5 +166,5 @@ export function createPractice(
     );
   }
 
-  return { reply, setGuided, startOrAdvance, retry, Controls };
+  return { reply, setGuided, solved, offSolution, startOrAdvance, retry, Controls };
 }

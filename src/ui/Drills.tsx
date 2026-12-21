@@ -97,5 +97,5 @@ export function createDrills(
     );
   }
 
-  return { Controls, startOrAdvance, retry };
+  return { Controls, result, startOrAdvance, retry };
 }

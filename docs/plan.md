@@ -33,6 +33,7 @@ The view owns one line of game snapshots, a cursor and an optional puzzle, drill
 
 - Board moves, typed moves and suggestions use the same play function. It rejects moves outside the active repertoire before committing them.
 - Player moves, computer moves and timed replies all pass through `record`. A new move replaces the continuation. A draw claim replaces the current snapshot without adding a move.
+- `record` compares the active puzzle or drill result before and after the move or claim. A new success or failure flashes the board outline green or red for 800 ms. Reduced motion keeps the color steady until it clears. Navigation clears the flash so reviewing a result never replays it.
 - `History.tsx` displays moves after the initial snapshot. Navigating stops computer play. Undo returns to the player’s previous turn during drills and opening practice and pairs a computer reply with the move that requested it while the computer is active. Previous move always steps back one ply.
 - Previous board swaps back to the last line and orientation before starting a session or committing a changed position. Consecutive exercises in the same tool keep the original return point.
 
