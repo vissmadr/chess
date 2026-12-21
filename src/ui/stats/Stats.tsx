@@ -27,7 +27,7 @@ function Summary(props: { stats: Stats; pending: boolean; period: Period }) {
         <TrainingChart bars={props.stats.chart} period={props.period} kind="puzzles" />
       </Show>
       <Show when={props.stats.topics.length}>
-        <strong>Woodpecker</strong>
+        <strong>Programs</strong>
         <PuzzleScores rows={props.stats.topics} group="Topic" />
       </Show>
       <strong>Drills <span>{props.stats.drills}</span></strong>

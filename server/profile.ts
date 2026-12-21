@@ -32,9 +32,9 @@ function isTimestamp(value: unknown) {
 function validRow(table: string, row: Record<string, unknown>) {
   if (table === "reviews") return isPuzzleId(row.puzzle);
   if (table === "programs") {
-    const setup = { ...row, popular: !!row.popular };
-    return isProgramSetup(setup) && isTimestamp(row.started) && (row.ended === null || isTimestamp(row.ended))
-      && isCount(row.done) && row.done <= setup.size * passes && (row.done < setup.size * passes || row.ended !== null);
+    const { started, ended, done } = row;
+    return isProgramSetup(row) && isTimestamp(started) && (ended === null || isTimestamp(ended))
+      && isCount(done) && done <= row.size * passes && (done < row.size * passes || ended !== null);
   }
   if (table === "program_puzzles") {
     puzzleLine(readPuzzle({ ...row, id: row.puzzle }));
@@ -52,25 +52,13 @@ function validRow(table: string, row: Record<string, unknown>) {
   });
 }
 
-// Older programs stored the opening share and an endgame preset. Their puzzles keep the original topics.
-function restoreProgram(row: Record<string, unknown>) {
-  if ("repertoire" in row) return row;
-  const { opening, ending, ...rest } = row;
-  if (ending !== "Rooks & pawns" && ending !== "Rooks" && ending !== "Pawns" && ending !== "All endgames") {
-    throw new Error("Invalid program ending.");
-  }
-  return { ...rest, repertoire: opening };
-}
-
 // Only the app's schema supplies SQL identifiers. table_info omits generated columns.
 function restoreTable(db: DatabaseSync, table: string, rows: unknown) {
   if (!Array.isArray(rows)) throw new Error("Missing " + table);
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   const insert = db.prepare(`INSERT INTO ${table} VALUES (${columns.map(() => "?")})`);
-  for (const item of rows) {
-    if (!isObject(item)) throw new Error("Invalid " + table);
-    const row = table === "programs" ? restoreProgram(item) : item;
-    if (Object.keys(row).length !== columns.length) throw new Error("Invalid " + table);
+  for (const row of rows) {
+    if (!isObject(row) || Object.keys(row).length !== columns.length) throw new Error("Invalid " + table);
     const values = columns.map(column => {
       const field = row[String(column.name)];
       if (field === null && !column.notnull && !column.pk) return null;

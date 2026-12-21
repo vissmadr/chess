@@ -5,29 +5,21 @@
   gap: .75rem;
 }
 
-.filters label {
+.body label {
   display: flex;
   align-items: center;
   gap: .4rem;
-  margin-bottom: .75rem;
+  margin-top: .75rem;
 }
 
-.filters input[type="checkbox"] {
+.body input[type="checkbox"] {
   width: 1.1rem;
   height: 1.1rem;
   margin: 0;
 }
 
-.body span {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-}
-
-.body strong, .body summary {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
+.body label + details {
+  margin-top: .75rem;
 }
 
 .body details {
@@ -35,6 +27,9 @@
 }
 
 .body summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
   cursor: pointer;
   min-height: 2.4rem;
   white-space: nowrap;
@@ -42,6 +37,9 @@
 }
 
 .body summary span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: .8rem;
@@ -77,23 +75,26 @@
 }
 
 .range {
+  --thumb: 1rem;
+  grid-column: 1 / -1;
   position: relative;
-  height: 2.25rem;
-  margin-bottom: .35rem;
+  height: 100%;
 }
 
 .range::before {
   content: "";
   position: absolute;
-  inset: calc(50% - 2px) 20px;
-  background: linear-gradient(to right, #61696e var(--low), var(--gold) var(--low) var(--high), #61696e var(--high));
+  inset: calc(50% - .15rem) 0;
+  border-radius: 1rem;
+  background: linear-gradient(to right, transparent var(--low), var(--gold) var(--low) var(--high), transparent var(--high))
+    center / calc(100% - 2 * var(--thumb)) 100% no-repeat #50585d;
 }
 
 /* Offset the handles by one diameter so both remain draggable at equal ratings. */
 .range input {
   position: absolute;
   margin: 0;
-  width: calc(100% - 20px);
+  width: calc(100% - var(--thumb));
   height: 100%;
   appearance: none;
   background: transparent;
@@ -106,8 +107,8 @@
 
 .range input::-webkit-slider-thumb {
   appearance: none;
-  width: 20px;
-  height: 20px;
+  width: var(--thumb);
+  height: var(--thumb);
   border-radius: 50%;
   background: var(--gold);
   pointer-events: auto;
@@ -115,8 +116,8 @@
 }
 
 .range input::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: var(--thumb);
+  height: var(--thumb);
   border: none;
   border-radius: 50%;
   background: var(--gold);

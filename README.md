@@ -157,7 +157,7 @@ Turn off **Editor** to apply a valid position. If the FEN is invalid, turning of
 
 ## Puzzles
 
-Open **Puzzles** and choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. The popularity filter starts on. Uncheck it to search the entire [Lichess CC0 collection](https://database.lichess.org/#puzzles).
+Open **Puzzles** and choose **Load** for a built-in puzzle or **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. **Popular puzzles only** starts on. It requires at least 1,000 plays and a [Lichess popularity score](https://database.lichess.org/#puzzles) of 95 or higher. The score reflects player votes and ranges from −100 to 100. Uncheck it to search the entire collection.
 
 **Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Position** unset to include every game phase.
 
@@ -173,18 +173,16 @@ With **Filters** closed, press **S** to load, resume or advance after finishing 
 
 Find the stored continuation after the highlighted setup move. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 
-You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
+You can keep playing from any puzzle position. Automatic puzzle replies pause while the computer handles a **Move** request or either AI side is enabled. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
 ## Programs
 
-### Woodpecker
-
-With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Programs**, adjust the Woodpecker settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
+With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Programs**, adjust the settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
 The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass mixes 420 **Repertoire** middlegames (60%) with 280 **Endgames** (40%).
 
-- Move the slider to change the repertoire share in 10% steps. Both puzzle counts update as you change the split or the set size. At 0% you get only endgames. At 100% you get only repertoire middlegames.
-- **Repertoire** draws from middlegames with your [Personal Opening setup](#puzzles). The exact move order can vary. Popularity starts off because it removes many matching positions.
+- **Repertoire / Endgames** shows the two percentages in that order. Move left for more repertoire or right for more endgames. Each step shifts the mix by 10 percentage points.
+- **Repertoire** draws from middlegames with your [Personal Opening setup](#puzzles). The exact move order can vary.
 - **Endgames** draws from all endgame types. For a specific type, use **Puzzles → Filters → Endgame type**.
 - Choose 50–1,050 puzzles per pass and a daily goal of 25–150 completions. The default 100 completions a day gives you a four-week program. You can stop early each day or keep playing past the goal. Missed days never expire a set.
 - Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
@@ -192,11 +190,11 @@ The default set has 700 positions rated 500–1500, split evenly between White a
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
 - Switch to **Puzzles** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
-Only one program runs at a time. Older programs keep their saved puzzles, order and topic breakdown. After four passes, **New program** reuses the previous split, set size, daily goal and filters for a fresh set of repertoire middlegames and endgames. To stop early, choose **Program details → End program → End now**. Results stay in Stats. Starting another program replaces the pass comparison.
+Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set of repertoire middlegames and endgames. To stop early, choose **Details → End program → Confirm**. Results stay in Stats. Starting another program replaces the pass comparison.
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board. The active Woodpecker report appears above it. The timer and session scores stay inside **Coordinates**. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
+Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
 
 **Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 
@@ -216,7 +214,7 @@ Keep personal profiles outside the public repository. Copy the JSON file to back
 
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. The clock pauses while the panel or tab is hidden.
-- **Woodpecker** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
+- **Programs** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
 - **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.

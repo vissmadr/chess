@@ -14,7 +14,7 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
   const set: { puzzle: Puzzle; topic: string; order: number }[] = [];
 
   function select(tags: readonly string[], side: string, count: number) {
-    const query = puzzleQuery(setup, [...tags, side]);
+    const query = puzzleQuery({ min: setup.min, max: setup.max, popular: false }, [...tags, side]);
 
     const fresh: Puzzle[] = [];
     const repeated: Puzzle[] = [];
@@ -67,11 +67,11 @@ export function startProgram(db: DatabaseSync, catalog: DatabaseSync, setup: Pro
   const puzzles = selectSet(db, catalog, setup);
   db.exec("BEGIN IMMEDIATE");
   try {
-    const { size, daily, repertoire, min, max, popular } = setup;
+    const { size, daily, repertoire, min, max } = setup;
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO programs(started, size, daily, repertoire, min, max, popular)
-      VALUES (unixepoch(), ?, ?, ?, ?, ?, ?)
-    `).run(size, daily, repertoire, min, max, Number(popular));
+      INSERT INTO programs(started, size, daily, repertoire, min, max)
+      VALUES (unixepoch(), ?, ?, ?, ?, ?)
+    `).run(size, daily, repertoire, min, max);
     const insert = db.prepare("INSERT INTO program_puzzles VALUES (?, ?, ?, ?, ?, ?, ?)");
     for (const [slot, { puzzle, topic }] of puzzles.entries()) {
       insert.run(lastInsertRowid, slot, puzzle.id, puzzle.rating, puzzle.fen, puzzle.moves, topic);
@@ -119,5 +119,5 @@ export function readProgram(db: DatabaseSync, now = new Date()) {
     if (!item) throw new Error("Missing program puzzle.");
     next = { puzzle: readPuzzle(item), elapsedMs: item.elapsed_ms ?? 0, hinted: !!item.hinted, mistaken: !!item.mistaken };
   }
-  return { ...row, popular: !!row.popular, today, topics, rounds, next };
+  return { ...row, today, topics, rounds, next };
 }

@@ -5,7 +5,7 @@ import styles from "./Stats.module.css";
 
 export function PuzzleScores(props: { rows: (PuzzleScore & { topic?: string })[]; group: "Topic" | "Pass" }) {
   return (
-    <table class={styles.scores} aria-label={props.group === "Pass" ? "Results by pass" : "Woodpecker results by topic"}>
+    <table class={styles.scores} aria-label={props.group === "Pass" ? "Results by pass" : "Program results by topic"}>
       <thead><tr><th>{props.group}</th><th>Solves</th><th>Misses</th><th>Accuracy</th><th aria-label="Average time">Avg.</th></tr></thead>
       <tbody>
         <For each={props.rows}>{(row, index) => (

@@ -149,7 +149,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function prepareComputer() {
     if (!editor.lock()) return false;
     if (activeOpening() || activeDrill()) setPracticePanel(undefined);
-    practice.setGuided(false);
     return true;
   }
 
@@ -315,7 +314,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   createEffect(() => {
-    if (!atEnd() || !inPlayMode() || promoting() || game().result) return;
+    if (!atEnd() || !inPlayMode() || promoting() || game().result || computer.active()) return;
     const move = openings.reply() ?? practice.reply();
     if (!move) return;
     const timer = window.setTimeout(() => {
@@ -375,7 +374,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       <shortcuts.Panels inert={promoting()} progress={
         <Show when={localPlay()}>
           <aside class={styles.progress} aria-label="Training progress">
-            <practice.ProgramReport />
             <StatsPanel progress={progress} />
           </aside>
         </Show>
@@ -386,13 +384,13 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         <computer.Panel />
         <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}
           detail={<Show when={practice.freePuzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
-          <practice.Controls stopAI={computer.stop} />
+          <practice.Controls />
           <practice.PuzzleControls />
         </ToolPanel>
         <Show when={progress.profile}>
           <ToolPanel title="Programs" enabled={programsVisible()} onToggle={() => togglePractice("program")}
             detail={<Show when={practice.programPuzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
-            <practice.Controls stopAI={computer.stop} />
+            <practice.Controls />
             <practice.ProgramControls />
           </ToolPanel>
         </Show>

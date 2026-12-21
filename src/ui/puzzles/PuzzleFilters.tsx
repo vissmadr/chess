@@ -23,9 +23,10 @@ function tagLabel(tag: string) {
   return labels[tag] ?? tag.charAt(0).toUpperCase() + tag.slice(1).replace(/[A-Z0-9]/g, c => " " + c.toLowerCase());
 }
 
-type Rating = Pick<Filters, "min" | "max" | "popular">;
+type Rating = Pick<Filters, "min" | "max">;
+const popularity = "At least 1,000 plays and a Lichess popularity score of 95 or higher based on player votes.";
 
-export function RatingFilters(props: { value: Rating; change: (value: Rating) => void }) {
+export function RatingRange(props: { value: Rating; change: (value: Rating) => void }) {
   const percent = (rating: number) => 100 * (rating - ratingLimits.min) / (ratingLimits.max - ratingLimits.min) + "%";
 
   function changeRating(bound: "min" | "max", input: HTMLInputElement) {
@@ -35,8 +36,8 @@ export function RatingFilters(props: { value: Rating; change: (value: Rating) =>
   }
 
   return (
-    <>
-      <strong>Rating <span>{props.value.min} – {props.value.max}</span></strong>
+    <div class={game.slider}>
+      Rating <strong>{props.value.min} – {props.value.max}</strong>
       <div class={styles.range} style={{ "--low": percent(props.value.min), "--high": percent(props.value.max) }}>
         <For each={["min", "max"] as const}>{bound => (
           <input type="range" step="25" min={ratingLimits.min} max={ratingLimits.max} value={props.value[bound]}
@@ -44,12 +45,7 @@ export function RatingFilters(props: { value: Rating; change: (value: Rating) =>
             onInput={event => changeRating(bound, event.currentTarget)} />
         )}</For>
       </div>
-      <label>
-        <input type="checkbox" checked={props.value.popular}
-          onChange={event => props.change({ ...props.value, popular: event.currentTarget.checked })} />
-        Popularity ≥ 95 · 1,000+ plays
-      </label>
-    </>
+    </div>
   );
 }
 
@@ -95,7 +91,12 @@ export function PuzzleFilters(props: {
   return (
     <section class={styles.filters} aria-label="Puzzle filters">
       <div class={styles.body} inert={loading()}>
-        <RatingFilters value={draft()} change={value => change({ ...draft(), ...value })} />
+        <RatingRange value={draft()} change={value => change({ ...draft(), ...value })} />
+        <label title={popularity}>
+          <input type="checkbox" checked={draft().popular} aria-description={popularity}
+            onChange={event => change({ ...draft(), popular: event.currentTarget.checked })} />
+          Popular puzzles only
+        </label>
         <label>
           <input type="checkbox" checked={draft().tags.includes(personalOpening)}
             onChange={() => toggle(personalOpening)} />

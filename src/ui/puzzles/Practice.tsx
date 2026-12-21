@@ -46,7 +46,6 @@ export function createPractice(
     if (programsVisible()) return programPuzzle();
   };
   const [hintFor, setHintFor] = createSignal<Game>();
-  const [guided, setGuided] = createSignal(true);
   const current = () => played()[positionIndex()];
   const step = createMemo(() => {
     const puzzle = solution();
@@ -55,7 +54,7 @@ export function createPractice(
   });
   const expected = () => step() < 0 ? null : solution()?.line[step() + 1]?.lastMove;
   const offSolution = () => !!solution() && step() < 0;
-  const reply = () => guided() && step() % 2 === 1 ? expected() : null;
+  const reply = () => step() % 2 === 1 ? expected() : null;
 
   createEffect(() => {
     const attempt = solution()?.attempt;
@@ -76,7 +75,6 @@ export function createPractice(
 
   function startPuzzle(puzzle: Solution) {
     setHintFor(undefined);
-    setGuided(true);
     start(puzzle);
   }
 
@@ -114,18 +112,11 @@ export function createPractice(
     return "";
   }
 
-  function Controls(props: { stopAI: () => void }) {
+  function Controls() {
     return (
       <>
         <Show when={solution()}>
           <Show when={message()}>{text => <strong role="status">{text()}</strong>}</Show>
-          <label>
-            <input type="checkbox" checked={guided()} onChange={event => {
-              if (event.currentTarget.checked) props.stopAI();
-              setGuided(event.currentTarget.checked);
-            }} />
-            Automatic puzzle replies
-          </label>
           <div class={styles.row}>
             <Show when={puzzlesVisible()}>
               <button disabled={free.index() < 1} title="Previous puzzle" onClick={free.previous}>Previous</button>
@@ -167,7 +158,7 @@ export function createPractice(
   }
 
   return {
-    freePuzzle, programPuzzle, solution, reply, setGuided, solved, offSolution, startOrAdvance, retry,
-    Controls, PuzzleControls, ProgramControls: woodpecker.Controls, ProgramReport: woodpecker.ProgramReport,
+    freePuzzle, programPuzzle, solution, reply, solved, offSolution, startOrAdvance, retry,
+    Controls, PuzzleControls, ProgramControls: woodpecker.Controls,
   };
 }

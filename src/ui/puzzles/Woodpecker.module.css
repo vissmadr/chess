@@ -1,11 +1,3 @@
-.balance {
-  font-variant-numeric: tabular-nums;
-}
-
-.balance > :nth-child(2), .balance > :last-child {
-  text-align: right;
-}
-
 .mix, .report {
   display: grid;
   gap: .4rem;
@@ -24,7 +16,7 @@
   justify-content: space-between;
 }
 
-.mix strong, .report strong {
+.mix strong {
   color: var(--gold);
 }
 
@@ -64,4 +56,10 @@
 
 .details > button {
   width: 100%;
+}
+
+.confirm {
+  background: var(--error-border);
+  color: #231b13;
+  border-color: transparent;
 }

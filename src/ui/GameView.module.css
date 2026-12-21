@@ -71,7 +71,7 @@
   min-width: 0;
 }
 
-.progress {
+.progress, .tools {
   container-type: inline-size;
 }
 
@@ -102,7 +102,7 @@
     scrollbar-width: none;
   }
 
-  .progress > .panel:only-child:has(.toggle[aria-expanded="true"]) {
+  .progress > .panel:has(.toggle[aria-expanded="true"]) {
     height: var(--board-width);
     flex: none;
     container-type: size;
@@ -200,7 +200,7 @@
   color: var(--gold);
 }
 
-.slider input {
+.slider > input {
   grid-column: 1 / -1;
   width: 100%;
   margin: 0;
@@ -209,19 +209,19 @@
   cursor: pointer;
 }
 
-.slider input::-moz-range-track {
+.slider > input::-moz-range-track {
   height: .3rem;
   background: #50585d;
   border-radius: 1rem;
 }
 
-.slider input::-moz-range-progress {
+.slider > input::-moz-range-progress {
   height: .3rem;
   background: var(--gold);
   border-radius: 1rem;
 }
 
-.slider input::-moz-range-thumb {
+.slider > input::-moz-range-thumb {
   border: none;
   background: var(--gold);
 }
@@ -278,7 +278,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.panel small, .panel label {
+.panel small, .panel label, .panel .slider {
   color: var(--muted);
   font-size: .875rem;
   margin: 0;

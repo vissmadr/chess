@@ -10,12 +10,11 @@ export type ProgramSetup = {
   repertoire: number;
   min: number;
   max: number;
-  popular: boolean;
 };
 
 export const defaultProgram: ProgramSetup = {
   size: 700, daily: 100, repertoire: 60,
-  min: defaults.min, max: defaults.max, popular: false,
+  min: defaults.min, max: defaults.max,
 };
 
 export type ProgramStep = { id: number; step: number };
@@ -39,10 +38,9 @@ export function isProgramSetup(value: unknown): value is ProgramSetup {
     && "size" in value && inRange(value.size, 50, 1050, 50)
     && "daily" in value && inRange(value.daily, 25, 150, 25)
     && "repertoire" in value && inRange(value.repertoire, 0, 100, 10)
-    && !("opening" in value || "ending" in value)
     && "min" in value && inRange(value.min, ratingLimits.min, ratingLimits.max)
     && "max" in value && inRange(value.max, ratingLimits.min, ratingLimits.max)
-    && value.min <= value.max && "popular" in value && typeof value.popular === "boolean";
+    && value.min <= value.max;
 }
 
 export function programMix(setup: ProgramSetup) {
