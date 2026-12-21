@@ -102,7 +102,7 @@ test("the browser rejects inconsistent pass totals and unsavable positions", asy
   assert.equal((await requestProgram(signal)).done, 1);
   const puzzle = { ...program.next.puzzle, id: "invalid id" };
   for (const changes of [{ done: 0 }, { done: 1.5 }, { id: 0 }, { rounds: [] }, { next: null },
-    { rounds: [{ solved: 1, clean: 2, averageMs: 2000 }] }, { next: { ...program.next, puzzle } }]) {
+    { rounds: [{ attempts: 1, solved: 2, averageMs: 2000 }] }, { next: { ...program.next, puzzle } }]) {
     response = { ...program, ...changes };
     await assert.rejects(requestProgram(signal), /Invalid training program/);
   }
@@ -139,6 +139,7 @@ test("an assisted step survives resume, ignores stale results and advances atomi
   saveResult(db, miss);
   const resumed = readProgram(db);
   assert.equal(resumed.done, 0);
+  assert.deepEqual({ ...resumed.rounds[0] }, { attempts: 1, solved: 0, averageMs: 0 });
   assert.equal(resumed.next.mistaken, true);
   assert.equal(resumed.next.elapsedMs, 2000);
   const attempt = puzzleAttempt(resumed.next.puzzle, miss.side, result => saveResult(db, result), miss.program, resumed.next);
@@ -153,13 +154,13 @@ test("an assisted step survives resume, ignores stale results and advances atomi
   assert.equal(readProgram(db).done, 1);
   assert.equal(readProgram(db).today, 1);
   const stats = readStats(db, "Today").puzzles;
-  assert.equal(stats.assisted, 1);
+  assert.equal(stats.solved, 0);
   assert.equal(stats.attempts, 1);
   endProgram(db, original.id);
-  assert.equal(readStats(db, "Today").puzzles.assisted, 1);
+  assert.equal(readStats(db, "Today").puzzles.solved, 0);
 });
 
-test("resuming after midnight moves the assisted solve and its review together", t => {
+test("a miss stays on its original day when the program step is finished after midnight", t => {
   const { db, catalog } = databases(t);
   startProgram(db, catalog, setup);
   const program = readProgram(db);
@@ -172,8 +173,9 @@ test("resuming after midnight moves the assisted solve and its review together",
   // Another tab can finish this step without knowing about the first tab's miss.
   saveResult(db, answer(program), midnight);
   saveResult(db, answer(program), new Date(2026, 2, 30).getTime() / 1000);
-  assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 0);
-  assert.equal(readStats(db, "Calendar", today).puzzles.assisted, 1);
+  assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 1);
+  assert.equal(readStats(db, "Calendar", yesterday).puzzles.solved, 0);
+  assert.equal(readStats(db, "Calendar", today).puzzles.attempts, 0);
   assert.equal(readProgram(db, yesterday).today, 0);
   assert.equal(readProgram(db, today).today, 1);
   assert.deepEqual({ ...db.prepare("SELECT day, streak, due FROM reviews").get() },
@@ -191,10 +193,10 @@ test("every pass repeats the saved positions even if the puzzle catalog changes"
       assert.equal(current.done, pass * setup.size + slot);
       if (pass === 0) order.push(current.next.puzzle);
       else assert.deepEqual(current.next.puzzle, order[slot]);
-      saveResult(db, answer(current, { hinted: slot === 0, elapsedMs: 5000 - pass * 1000 }));
+      saveResult(db, answer(current, { hinted: slot === 0, elapsedMs: 5000 - pass * 1000 + (slot === 0 ? 5000 : 0) }));
     }
     const round = readProgram(db).rounds[pass];
-    assert.deepEqual({ ...round }, { solved: 50, clean: 49, averageMs: 5000 - pass * 1000 });
+    assert.deepEqual({ ...round }, { attempts: 50, solved: 49, averageMs: 5000 - pass * 1000 });
   }
   const complete = readProgram(db);
   assert.equal(complete.done, 200);
@@ -204,7 +206,7 @@ test("every pass repeats the saved positions even if the puzzle catalog changes"
   assert.deepEqual(stats.topics.map(row => [row.topic, row.attempts]), [
     ["Personal Opening", 120], ["Pawn endgame", 40], ["Rook endgame", 40],
   ]);
-  assert.equal(stats.topics.reduce((sum, row) => sum + row.clean, 0), 196);
+  assert.equal(stats.topics.reduce((sum, row) => sum + row.solved, 0), 196);
   startProgram(db, databases(t).catalog, setup);
   assert.equal(readProgram(db).done, 0);
   assert.equal(readStats(db, "All time").puzzles.attempts, 200);

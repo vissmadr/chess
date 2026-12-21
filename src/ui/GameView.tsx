@@ -393,7 +393,17 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           <keyboard.Controls />
         </div>
       </div>
-      <shortcuts.Panels inert={promoting()}>
+      <shortcuts.Panels inert={promoting()} progress={
+        <Show when={progress.save}>
+          <aside class={styles.progress} aria-label="Training progress">
+            <Show when={trainer.enabled()}>
+              <section class={styles.panel} aria-label="Coordinate session"><trainer.Summary /></section>
+            </Show>
+            <practice.ProgramReport />
+            <progress.Panel />
+          </aside>
+        </Show>
+      }>
         <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
           <editor.Controls />
         </ToolPanel>
@@ -432,6 +442,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
           </div>
         </ToolPanel>
         <ToolPanel title="Coordinates" enabled={trainer.enabled()} onToggle={toggleCoordinates}>
+          <Show when={!progress.save}><trainer.Summary /></Show>
           <trainer.Controls />
         </ToolPanel>
         <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}>
@@ -444,7 +455,6 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
             </div>
           </section>
         </ToolPanel>
-        <progress.Panel />
       </shortcuts.Panels>
     </main>
   );

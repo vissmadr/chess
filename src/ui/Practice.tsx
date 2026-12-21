@@ -1,8 +1,10 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
-import type { ProgramPuzzle, ProgramStep } from "../program.ts";
+import { batch, createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
+import type { ProgramStep } from "../program.ts";
 import type { createProgress } from "./Stats";
 import { createWoodpecker } from "./Woodpecker";
 import { puzzleAttempt } from "./attempts";
+import { readBookmark, saveBookmark } from "./practice-bookmark";
+import type { PreviousAttempt } from "./attempts";
 import { notation } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import { fetchPuzzles } from "./puzzle";
@@ -45,13 +47,15 @@ export function createPractice(
     if (programMode()) return woodpecker.active() ? puzzle : undefined;
     return puzzle?.program ? undefined : puzzle;
   };
-  const [filters, setFilters] = createSignal(defaults);
-  const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(starterPuzzles);
+  const saved = progress.save && readBookmark();
+  const [bookmark, setBookmark] = createSignal(saved && { index: 0, attempt: saved.attempt });
+  const [filters, setFilters] = createSignal(saved?.filters ?? defaults);
+  const [puzzles, setPuzzles] = createSignal<readonly Puzzle[]>(saved?.puzzles ?? starterPuzzles);
   const index = () => solution()?.index ?? -1;
   const remaining = () => puzzles().length - index() - 1;
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
-  let cursor: string | null = null;
+  let cursor = saved?.cursor ?? null;
   let controller = new AbortController();
   onCleanup(() => controller.abort());
 
@@ -67,6 +71,14 @@ export function createPractice(
   const expected = () => step() < 0 ? null : solution()?.line[step() + 1]?.lastMove;
   const offSolution = () => !!solution() && step() < 0;
   const reply = () => guided() && step() % 2 === 1 ? expected() : null;
+
+  createEffect(() => {
+    const puzzle = board();
+    if (!puzzle?.attempt || puzzle.program) return;
+    const attempt = puzzle.attempt.state();
+    setBookmark(attempt.solved ? undefined : { index: puzzle.index, attempt });
+    saveBookmark(attempt, filters(), { puzzles: puzzles(), cursor }, puzzle.index);
+  });
 
   createEffect(() => {
     const attempt = solution()?.attempt;
@@ -97,7 +109,7 @@ export function createPractice(
     if (currentPuzzle) startPuzzle(currentPuzzle);
   }
 
-  function choose(puzzle: Puzzle, index: number, program?: ProgramStep, previous?: ProgramPuzzle) {
+  function choose(puzzle: Puzzle, index: number, program?: ProgramStep, previous?: PreviousAttempt) {
     const line = puzzleLine(puzzle);
     const first = line[0];
     if (!first) throw new Error("Missing puzzle position.");
@@ -108,15 +120,17 @@ export function createPractice(
   function apply(filters: Filters, page: PuzzlePage) {
     const first = page.puzzles[0];
     if (!first) throw new Error("Missing first puzzle.");
-    choose(first, 0);
-    controller.abort();
-    controller = new AbortController();
-    cursor = page.cursor;
-    setLoading(false);
-    setFailed(false);
-    setFilters(filters);
-    setPuzzles(page.puzzles);
-    setFiltering(false);
+    batch(() => {
+      choose(first, 0);
+      controller.abort();
+      controller = new AbortController();
+      cursor = page.cursor;
+      setLoading(false);
+      setFailed(false);
+      setFilters(filters);
+      setPuzzles(page.puzzles);
+      setFiltering(false);
+    });
   }
 
   async function loadMore() {
@@ -145,20 +159,26 @@ export function createPractice(
   }
 
   function next() {
-    const target = index() + 1;
+    const resume = solution() ? undefined : bookmark();
+    const target = resume?.index ?? index() + 1;
     const puzzle = puzzles()[target];
     if (!puzzle) return;
     try {
-      choose(puzzle, target);
+      choose(puzzle, target, undefined, resume?.attempt);
     } catch (error) {
       console.error(error);
+      setBookmark(undefined);
       setSkipped(true);
       setPuzzles(items => items.filter((_, i) => i !== target));
     }
-    if (remaining() === 10) void loadMore();
+    if (remaining() <= 10 && !failed()) void loadMore();
   }
 
-  const nextLabel = () => loading() && !remaining() ? "Loading…" : solution() ? "Next puzzle" : "Load";
+  function nextLabel() {
+    if (loading() && !remaining()) return "Loading…";
+    if (solution()) return "Next puzzle";
+    return bookmark() ? "Resume" : "Load";
+  }
 
   const solved = () => !!solution() && !offSolution() && !expected();
   const canStart = () => !filtering() && remaining() > 0 && (!solution() || solved());
@@ -170,7 +190,9 @@ export function createPractice(
 
   function message() {
     if (solved()) {
-      if (woodpecker.onCurrentStep() && !solution()?.attempt?.solved()) return "Retry to record a solve";
+      const state = solution()?.attempt?.state();
+      if (woodpecker.onCurrentStep() && !state?.solved) return "Retry to finish";
+      if (state?.hinted || state?.mistaken) return "Complete";
       return "Solved";
     }
     const move = expected();
@@ -233,5 +255,5 @@ export function createPractice(
     );
   }
 
-  return { solution, reply, setGuided, solved, offSolution, startOrAdvance, retry, Controls };
+  return { solution, reply, setGuided, solved, offSolution, startOrAdvance, retry, Controls, ProgramReport: woodpecker.ProgramReport };
 }

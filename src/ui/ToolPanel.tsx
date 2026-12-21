@@ -41,12 +41,13 @@ export function createPanelShortcuts() {
     button.click();
   }
 
-  function Panels(props: { inert: boolean; children: JSX.Element }) {
+  function Panels(props: { inert: boolean; progress: JSX.Element; children: JSX.Element }) {
     return (
       <PanelShortcuts.Provider value={{ active, buttons }}>
-        <div class={styles.tools} inert={props.inert} aria-keyshortcuts="W">
+        <div class={styles.panels} inert={props.inert} aria-keyshortcuts="W">
           <span class={styles.spoken} role="status">{active() ? "Panel shortcuts on" : "Panel shortcuts off"}</span>
-          {props.children}
+          {props.progress}
+          <div class={styles.tools}>{props.children}</div>
         </div>
       </PanelShortcuts.Provider>
     );

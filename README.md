@@ -161,11 +161,13 @@ Open **Puzzles**. In **Free practice**, choose **Load** for a built-in puzzle or
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
-For spaced repetition, enable **Mix in reviews** in Filters when playing locally. Apply keeps your other filters and shuffles due puzzles among new ones. A full mix starts with 100 unseen puzzles, up to 60 previous clean solves and up to 40 misses or assisted solves. When few reviews are due, you get more new puzzles as a share of the set. Later pages continue with unseen puzzles. Apply again to start another mix. If a narrow filter has no unseen or due puzzles left, turn off reviews to practice any matching position.
+For spaced repetition, enable **Mix in reviews** in Filters when playing locally. Apply keeps your other filters and shuffles due puzzles among new ones. A full mix starts with 100 unseen puzzles, up to 60 previous solves and up to 40 misses. When few reviews are due, you get more new puzzles as a share of the set. Later pages continue with unseen puzzles. Apply again to start another mix. If a narrow filter has no unseen or due puzzles left, turn off reviews to practice any matching position.
 
 A hint or wrong move brings a puzzle back as early as tomorrow. Clean solves on separate days move the next review out by 3, 7, 14, 30 and finally 90 days. Solving again on the same day keeps the existing schedule. There is no daily quota.
 
-With **Filters** closed, press **S** to load the first puzzle or advance after **Solved** appears. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
+In local play, **Resume** reopens your last unfinished free practice puzzle from its setup move. The same browser and localhost address keep the current puzzle, its filters and its score. Opening a puzzle and leaving it untouched has no effect on Stats.
+
+With **Filters** closed, press **S** to load, resume or advance after finishing a puzzle. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
 Find the stored continuation after the highlighted setup move. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 
@@ -173,14 +175,14 @@ You can keep playing from any puzzle position. **Move** and the AI side toggles 
 
 ### Woodpecker
 
-With the [local puzzle catalog](#development) installed, open **Puzzles → Woodpecker** and choose **Start program**. You work through the same positions four times, including clean solves. Compare the clean percentage and average time for clean solves on each pass.
+With the [local puzzle catalog](#development) installed, open **Puzzles → Woodpecker** and choose **Start program**. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
 The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass includes 420 **Personal Opening**, 140 **Rook endgame** and 140 **Pawn endgame** positions. The app alternates between topics throughout the set. Popularity starts off here because it removes many Personal Opening positions.
 
 - Set **Personal Opening** anywhere from 0% for endgames only to 100% for your opening only. Choose an equal mix of rook and pawn endgames, either type alone, or all endgames for the remaining positions.
-- Choose 50–1,050 puzzles per pass and a daily goal of 25–150 solves. The default 100 solves a day gives you a four-week program. You can stop early each day or keep playing past the goal. Missed days never expire a set.
+- Choose 50–1,050 puzzles per pass and a daily goal of 25–150 completions. The default 100 completions a day gives you a four-week program. You can stop early each day or keep playing past the goal. Missed days never expire a set.
 - Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
-- Play the final answer yourself with Woodpecker open. If the computer finishes the line or you finish while practice is paused, use **Retry** to record a solve. Assisted solves count. Once the solve is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
+- Play the final answer yourself with Woodpecker open. If the computer finishes the line or you finish while practice is paused, use **Retry** to finish the step. Finishing after a miss advances the pass and daily goal while preserving the miss. Once the completion is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
 - Switch to **Free practice** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Woodpecker** and choose **Resume program** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
@@ -188,18 +190,29 @@ Only one program runs at a time. After four passes, **New program** offers the p
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. **Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. Opening Stats, using Woodpecker or saving a result creates `data/progress.sqlite` automatically. Every browser using this local project shares the same history. There is no sign-in or separate service.
+Run `npm run dev` as usual and open the localhost address. On wide screens, **Stats** opens to the left of the board. The active Woodpecker report or coordinate timer and scores appear above it. The controls stay on the right. On smaller screens, Stats starts collapsed above the controls.
 
-- **Puzzles** counts a position when you solve it, use Hint or play a legal move outside the solution. A solve after a hint or mistake counts as assisted. If you finish that attempt on a later day, it moves to the solve date and the next review is due the following day. Retry, Undo and reviewing moves keep the same attempt. Skipping an untouched position has no effect. The clock pauses while the panel or tab is hidden.
-- **Woodpecker** breaks down program attempts by topic, with the percentage solved cleanly and average time for clean solves. Program attempts also count in the puzzle totals and update the free practice review schedule.
+**Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. Opening Stats, using Woodpecker or saving a result creates `data/progress.sqlite` automatically. Every browser using this local project shares the same history. There is no sign-in or separate service.
+
+- **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
+- **Accuracy** is solves divided by solves plus misses. **Average solve time** uses solves only. The clock pauses while the panel or tab is hidden.
+- **Woodpecker** breaks down results by topic. Program attempts also count in the puzzle totals and update the free practice review schedule.
 - **Drills** counts one completion per start, grouped by technique. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Coordinates** records Squares with all files and ranks selected. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
 
-In **Calendar**, browse months and select a day to see its results. Gold shading shows puzzle volume up to 150 attempts per day. A dot marks days with completed drills or full-board coordinate practice. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
+**Today**, **7 days** and **All time** show a graph below the puzzle statistics and another below the drill completion counts. Both graphs use the same time intervals, each with its own vertical scale.
+
+- **Today** shows each hour from local midnight through the current hour. The graphs advance automatically at the start of each hour.
+- **7 days** shows one bar per day, including today.
+- **All time** starts with the first puzzle attempt or drill completion and groups longer histories into at most ten bars.
+
+Puzzle bars stack green solves above red misses. Gold bars count completed drills. Hover or focus a bar to see its time range and results, including accuracy for puzzles. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
+
+In **Calendar**, browse months and select a day to see its results. **Volume** shades days up to 150 puzzle attempts and marks completed drills or full-board coordinate practice with a dot. **Accuracy** shows daily percentages, leaving days without puzzle attempts blank. The monthly percentage uses all attempts in that month. The month totals include days with any recorded training. At local midnight the daily goal and today's results refresh automatically. A selected past date stays in view.
 
 If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
 
-To back up or move your progress, stop Vite and copy `data/progress.sqlite`. Restore it at the same path with Vite stopped. The file is ignored by Git. Reimporting `data/puzzles.sqlite` leaves your progress intact. A page refresh clears the board and free practice settings but keeps results and the active program.
+To back up or move your progress, stop Vite and copy `data/progress.sqlite`. Restore it at the same path with Vite stopped. The file is ignored by Git. Reimporting `data/puzzles.sqlite` leaves your progress intact. The file includes results and the active program. The free practice bookmark stays in browser storage.
 
 ## Development
 

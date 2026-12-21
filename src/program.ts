@@ -1,5 +1,6 @@
 import { defaults, personalOpening, ratingLimits } from "./puzzles.ts";
 import type { Puzzle } from "./puzzles.ts";
+import type { PuzzleProgress, PuzzleScore } from "./progress.ts";
 
 export const passes = 4;
 export const endings = ["Rooks & pawns", "Rooks", "Pawns", "All endgames"] as const;
@@ -19,13 +20,13 @@ export const defaultProgram: ProgramSetup = {
 };
 
 export type ProgramStep = { id: number; step: number };
-export type ProgramPuzzle = { puzzle: Puzzle; elapsedMs: number; hinted: boolean; mistaken: boolean };
+export type ProgramPuzzle = PuzzleProgress & { puzzle: Puzzle };
 export type Program = ProgramSetup & {
   id: number;
   started: number;
   done: number;
   today: number;
-  rounds: { solved: number; clean: number; averageMs: number }[];
+  rounds: PuzzleScore[];
   next: ProgramPuzzle | null;
 };
 

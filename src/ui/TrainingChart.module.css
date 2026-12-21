@@ -1,0 +1,153 @@
+.chart {
+  --solves: #8cbe64;
+  --misses: #ed7066;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: .75rem;
+  padding-top: 1.15rem;
+}
+
+.plot {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 6rem;
+  margin-left: 2rem;
+}
+
+.plot:has(.label) {
+  margin-bottom: 2.25rem;
+}
+
+.chart[data-kind="drills"] .plot {
+  height: 4.5rem;
+}
+
+.chart[data-kind="drills"] .plot:has(.label), .chart[data-hourly="true"] .plot {
+  margin-bottom: 1.25rem;
+}
+
+.chart[data-hourly="true"] .bar {
+  width: min(72%, 1.6rem);
+}
+
+.chart[data-kind="drills"] .bar, .chart[data-kind="drills"] .popup span::before {
+  background: var(--gold);
+}
+
+.range {
+  margin: .35rem 0 0 2rem;
+  display: flex;
+  justify-content: space-between;
+}
+
+.range span:only-child {
+  margin-inline: auto;
+}
+
+.tick {
+  position: absolute;
+  width: 100%;
+  border-bottom: 1px solid #41494e;
+}
+
+.tick span {
+  position: absolute;
+  right: calc(100% + .4rem);
+  transform: translateY(-50%);
+}
+
+.chart .plot button {
+  position: relative;
+  align-items: flex-end;
+  min-height: 0;
+  border: none;
+  border-radius: .2rem;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  font-weight: 500;
+}
+
+.chart .plot button[aria-expanded="true"] {
+  z-index: 1;
+  color: var(--gold);
+  background: #f0bf7810;
+  filter: none;
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(52%, 1.6rem);
+  min-height: 2px;
+}
+
+.bar span {
+  position: absolute;
+  bottom: calc(100% + .1rem);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: .68rem;
+  text-shadow: 0 1px 2px #15191b, 0 -1px 2px #15191b;
+}
+
+.bar i {
+  min-height: 1px;
+}
+
+.label {
+  position: absolute;
+  top: calc(100% + .3rem);
+  text-align: center;
+}
+
+.label span {
+  display: block;
+  text-align: center;
+}
+
+.popup {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 1rem);
+  transform: translateY(-50%);
+  pointer-events: none;
+  display: grid;
+  gap: .15rem;
+  width: max-content;
+  max-width: 7.5rem;
+  padding: .4rem .5rem;
+  border: 1px solid #485156;
+  border-radius: .5rem;
+  background: #15191b;
+  box-shadow: 0 .25rem .75rem #0005;
+  text-align: left;
+  color: #f3f2ea;
+}
+
+.popup[data-left="true"] {
+  left: auto;
+  right: calc(50% + 1rem);
+}
+
+.popup strong:first-child {
+  color: var(--gold);
+}
+
+.popup span::before {
+  content: "";
+  display: inline-block;
+  margin-right: .25rem;
+  width: .5rem;
+  height: .5rem;
+  border-radius: .1rem;
+  background: var(--solves);
+}
+
+.popup span + span::before {
+  background: var(--misses);
+}

@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { defaultProgram, endings, passes, programMix } from "../program.ts";
 import type { Program, ProgramPuzzle, ProgramSetup, ProgramStep } from "../program.ts";
 import { requestProgram } from "./local-progress";
+import { PuzzleScores } from "./PuzzleScores";
 import { RatingFilters } from "./PuzzleFilters";
 import type { createProgress } from "./Stats";
 import filters from "./PuzzleFilters.module.css";
@@ -76,29 +77,25 @@ function Report(props: { program: Program }) {
   const solved = () => program().next ? program().done % program().size : program().done;
   const goal = () => program().next ? program().size : program().size * passes;
   return (
-    <section class={styles.report} aria-label="Program progress">
-      <div>
-        <strong role="status">{program().next ? `Pass ${pass()} of ${passes}` : "Program complete"}</strong>
-        <span>{solved()} / {goal()}</span>
+    <section class={game.panel} aria-label="Program progress">
+      <h2>Woodpecker <small>Started {new Date(program().started * 1000).toLocaleDateString()}</small></h2>
+      <div class={styles.report}>
+        <div>
+          <strong role="status">{program().next ? `Pass ${pass()} of ${passes}` : "Program complete"}</strong>
+          <span>{solved()} / {goal()}</span>
+        </div>
+        <progress aria-label={program().next ? "Pass progress" : "Program progress"} value={solved()} max={goal()} />
+        <div>
+          <span>{program().today >= program().daily ? "Daily goal met" : "Today"}</span>
+          <span>{program().today} / {program().daily}</span>
+        </div>
+        <progress aria-label="Daily goal" value={program().today} max={program().daily} />
       </div>
-      <progress aria-label={program().next ? "Pass progress" : "Program progress"} value={solved()} max={goal()} />
-      <div>
-        <span>{program().today >= program().daily ? "Daily goal met" : "Today"}</span>
-        <span>{program().today} / {program().daily}</span>
-      </div>
-      <progress aria-label="Daily goal" value={program().today} max={program().daily} />
+      <Show when={program().next}>
+        <small>{program().done} / {program().size * passes} completed</small>
+      </Show>
       <Show when={program().rounds.length}>
-        <table aria-label="Results by pass">
-          <thead><tr><th>Pass</th><th>Solved</th><th>Clean</th><th>Avg. clean</th></tr></thead>
-          <tbody>
-            <For each={program().rounds}>{(row, index) => (
-              <tr>
-                <th>{index() + 1}</th><td>{row.solved}</td><td>{Math.round(row.clean * 100 / row.solved)}%</td>
-                <td>{row.clean ? (row.averageMs / 1000).toFixed(1) + " s" : "—"}</td>
-              </tr>
-            )}</For>
-          </tbody>
-        </table>
+        <PuzzleScores rows={program().rounds} group="Pass" />
       </Show>
     </section>
   );
@@ -161,6 +158,12 @@ export function createWoodpecker(
     onCleanup(() => controller.abort());
   });
 
+  function ProgramReport() {
+    return (
+      <Show when={visible() && !creating() && program()}>{data => <Report program={data()} />}</Show>
+    );
+  }
+
   function Controls() {
     return (
       <div class={game.stack} aria-busy={loading()}>
@@ -180,7 +183,6 @@ export function createWoodpecker(
         </Show>
         <Show when={!creating() && program()}>{data => (
           <>
-            <Report program={data()} />
             <Show when={data().next} fallback={
               <button disabled={!ready()} class={game.primary} onClick={() => setCreating(true)}>New program</button>
             }>
@@ -195,7 +197,6 @@ export function createWoodpecker(
               <summary>Program details</summary>
               <Mix setup={data()} />
               <small>Rating {data().min} – {data().max} · Both colors{data().popular && " · Popular only"}</small>
-              <small>Started {new Date(data().started * 1000).toLocaleDateString()} · {data().done} / {data().size * passes} solved</small>
               <Show when={data().next}>
                 <Show when={ending()} fallback={
                   <button disabled={!ready()} onClick={() => setEnding(true)}>End program</button>
@@ -214,5 +215,5 @@ export function createWoodpecker(
     );
   }
 
-  return { Controls, advance, active, onCurrentStep };
+  return { Controls, ProgramReport, advance, active, onCurrentStep };
 }

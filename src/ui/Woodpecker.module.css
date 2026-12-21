@@ -43,20 +43,6 @@
   background: var(--gold);
 }
 
-.report table {
-  font-size: .85rem;
-  text-align: right;
-}
-
-.report th {
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.report th:first-child {
-  text-align: left;
-}
-
 .details summary {
   cursor: pointer;
   font-size: .875rem;

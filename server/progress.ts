@@ -1,13 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { passes } from "../src/program.ts";
 import { drills } from "../src/drills.ts";
-import { isCount } from "../src/progress.ts";
+import { isCount, isPuzzleProgress, isResultId, maxChartBars } from "../src/progress.ts";
 import type { Period, Result } from "../src/progress.ts";
 import { isPuzzleId, ratingLimits } from "../src/puzzles.ts";
 
 export function isResult(value: unknown): value is Result {
   if (!value || typeof value !== "object" || !("kind" in value)
-    || !("id" in value) || typeof value.id !== "string" || !/^[0-9a-f-]{36}$/.test(value.id)
+    || !("id" in value) || !isResultId(value.id)
     || !("side" in value) || (value.side !== "white" && value.side !== "black")) return false;
 
   if (value.kind === "drill") {
@@ -15,9 +15,9 @@ export function isResult(value: unknown): value is Result {
     return !!drill && "position" in value && isCount(value.position) && !!drill.positions[value.position]
       && "complete" in value && typeof value.complete === "boolean";
   }
-  if (!("elapsedMs" in value) || !isCount(value.elapsedMs)) return false;
   if (value.kind === "coordinates") {
-    return value.elapsedMs > 0 && "correct" in value && isCount(value.correct)
+    return "elapsedMs" in value && isCount(value.elapsedMs) && value.elapsedMs > 0
+      && "correct" in value && isCount(value.correct)
       && "missed" in value && isCount(value.missed) && value.correct + value.missed > 0;
   }
   return value.kind === "puzzle"
@@ -26,8 +26,7 @@ export function isResult(value: unknown): value is Result {
       && "step" in value.program && isCount(value.program.step)))
     && "puzzleId" in value && isPuzzleId(value.puzzleId)
     && "rating" in value && isCount(value.rating) && value.rating >= ratingLimits.min && value.rating <= ratingLimits.max
-    && "hinted" in value && typeof value.hinted === "boolean"
-    && "mistaken" in value && typeof value.mistaken === "boolean"
+    && isPuzzleProgress(value)
     && "solved" in value && typeof value.solved === "boolean"
     && (value.solved || value.hinted || value.mistaken);
 }
@@ -37,8 +36,8 @@ export function openProgress(path: string) {
   try {
     db.exec("PRAGMA busy_timeout = 1000");
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version === 2) return db;
-    if (version !== 0 && version !== 1) throw new Error("Unsupported progress database version.");
+    if (version === 3) return db;
+    if (version !== 0 && version !== 1 && version !== 2) throw new Error("Unsupported progress database version.");
     db.exec("BEGIN IMMEDIATE");
     if (version === 0) db.exec(`
       CREATE TABLE puzzle_attempts (
@@ -62,7 +61,7 @@ export function openProgress(path: string) {
       ) STRICT;
       CREATE INDEX coordinate_time ON coordinates(at);
     `);
-    db.exec(`
+    if (version < 2) db.exec(`
       CREATE TABLE programs (
         id INTEGER PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER, done INTEGER NOT NULL DEFAULT 0,
         size INTEGER NOT NULL, daily INTEGER NOT NULL, opening INTEGER NOT NULL, ending TEXT NOT NULL,
@@ -77,7 +76,14 @@ export function openProgress(path: string) {
       ALTER TABLE puzzle_attempts ADD COLUMN program INTEGER REFERENCES programs;
       ALTER TABLE puzzle_attempts ADD COLUMN step INTEGER;
       CREATE UNIQUE INDEX program_attempt ON puzzle_attempts(program, step) WHERE program IS NOT NULL;
-      PRAGMA user_version = 2;
+    `);
+    // Older saves only have one timestamp. New misses keep their date even if finished later.
+    db.exec(`
+      ALTER TABLE puzzle_attempts ADD COLUMN finished_at INTEGER;
+      UPDATE puzzle_attempts SET finished_at = at WHERE solved;
+      ALTER TABLE puzzle_attempts DROP COLUMN solved;
+      ALTER TABLE puzzle_attempts ADD COLUMN clean INTEGER AS (finished_at IS NOT NULL AND NOT hinted AND NOT mistaken);
+      PRAGMA user_version = 3;
       COMMIT;
     `);
     return db;
@@ -135,19 +141,19 @@ export function saveResult(db: DatabaseSync, result: Result, at = Math.floor(Dat
       if (typeof current.id === "string") attempt = current.id;
     }
     const insert = db.prepare(`
-      INSERT INTO puzzle_attempts (id, at, puzzle, side, rating, elapsed_ms, hinted, mistaken, solved, repeated, program, step)
+      INSERT INTO puzzle_attempts (id, at, puzzle, side, rating, elapsed_ms, hinted, mistaken, finished_at, repeated, program, step)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, EXISTS(SELECT 1 FROM reviews WHERE puzzle = ?), ?, ?)
       ON CONFLICT(id) DO NOTHING
-    `).run(attempt, at, puzzleId, side, rating, elapsedMs, Number(hinted), Number(mistaken), Number(solved),
+    `).run(attempt, at, puzzleId, side, rating, elapsedMs, Number(hinted), Number(mistaken), solved ? at : null,
       puzzleId, program?.id ?? null, program?.step ?? null);
     if (insert.changes) {
       schedule(db, puzzleId, !hinted && !mistaken, at);
     } else {
       const update = db.prepare(`
         UPDATE puzzle_attempts SET elapsed_ms = max(elapsed_ms, ?), hinted = max(hinted, ?),
-          mistaken = max(mistaken, ?), solved = ?, at = CASE WHEN ? THEN ? ELSE at END
-        WHERE id = ? AND puzzle = ? AND program IS ? AND step IS ? AND solved = 0
-      `).run(elapsedMs, Number(hinted), Number(mistaken), Number(solved), Number(solved), at,
+          mistaken = max(mistaken, ?), finished_at = ?
+        WHERE id = ? AND puzzle = ? AND program IS ? AND step IS ? AND finished_at IS NULL
+      `).run(elapsedMs, Number(hinted), Number(mistaken), solved ? at : null,
         attempt, puzzleId, program?.id ?? null, program?.step ?? null);
       if (program && !update.changes) throw new Error("Conflicting program attempt.");
       // Only a hint or mistake can create a pending attempt, even if a different tab solves it.
@@ -170,13 +176,50 @@ function monthActivity(db: DatabaseSync, now: Date) {
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() / 1000;
   return db.prepare(`
     SELECT CAST(strftime('%d', at, 'unixepoch', 'localtime') AS INTEGER) AS day,
-      sum(puzzles) AS puzzles, sum(drills) AS drills, sum(coordinates) AS coordinates
+      sum(puzzles) AS puzzles, sum(clean) AS solved, sum(drills) AS drills, sum(coordinates) AS coordinates
     FROM (
-      SELECT at, 1 AS puzzles, 0 AS drills, 0 AS coordinates FROM puzzle_attempts WHERE at >= ? AND at < ?
-      UNION ALL SELECT at, 0, 1, 0 FROM drill_attempts WHERE complete = 1 AND at >= ? AND at < ?
-      UNION ALL SELECT at, 0, 0, correct + missed FROM coordinates WHERE at >= ? AND at < ?
+      SELECT at, 1 AS puzzles, clean, 0 AS drills, 0 AS coordinates FROM puzzle_attempts WHERE at >= ? AND at < ?
+      UNION ALL SELECT at, 0, 0, 1, 0 FROM drill_attempts WHERE complete = 1 AND at >= ? AND at < ?
+      UNION ALL SELECT at, 0, 0, 0, correct + missed FROM coordinates WHERE at >= ? AND at < ?
     ) GROUP BY day ORDER BY day
   `).all(from, to, from, to, from, to);
+}
+
+function trainingChart(db: DatabaseSync, period: Period, now: Date, from: number, to: number) {
+  if (period === "Calendar") return [];
+  if (period === "All time") {
+    const bounds = db.prepare(`
+      SELECT min(at) AS first, max(at) AS last FROM (
+        SELECT min(at) AS at FROM puzzle_attempts
+        UNION ALL SELECT max(at) FROM puzzle_attempts
+        UNION ALL SELECT min(at) FROM drill_attempts WHERE complete = 1
+        UNION ALL SELECT max(at) FROM drill_attempts WHERE complete = 1
+      )
+    `).get();
+    const first = bounds?.first;
+    const last = bounds?.last;
+    const today = periodBounds("Today", now);
+    from = typeof first === "number" ? periodBounds("Today", new Date(first * 1000)).from : today.from;
+    to = today.to;
+    if (typeof last === "number" && last >= to) to = periodBounds("Today", new Date(last * 1000)).to;
+  }
+
+  // Round the span for DST, then step by local dates so each boundary stays at midnight.
+  const days = Math.round((to - from) / 86400);
+  const daysPerBar = Math.ceil(days / maxChartBars[period]);
+  const counts = db.prepare(`
+    SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
+      (SELECT count(*) FROM drill_attempts WHERE complete = 1 AND at >= ? AND at < ?) AS drills
+    FROM puzzle_attempts WHERE at >= ? AND at < ?
+  `);
+  const bars = [];
+  const date = new Date(from * 1000);
+  while (from < to) {
+    const next = Math.min(to, period === "Today" ? from + 3600 : date.setDate(date.getDate() + daysPerBar) / 1000);
+    bars.push({ from, to: next, ...counts.get(from, next, from, next) });
+    from = next;
+  }
+  return bars;
 }
 
 export function periodBounds(period: Period, now: Date) {
@@ -192,17 +235,23 @@ export function periodBounds(period: Period, now: Date) {
 }
 
 export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
-  const { from, to } = periodBounds(period, now);
+  let { from, to } = periodBounds(period, now);
+  if (period === "Today") {
+    // Count elapsed hours so the repeated hour on a clock change gets its own bar.
+    const hours = Math.floor((now.getTime() / 1000 - from) / 3600) + 1;
+    to = Math.min(to, from + hours * 3600);
+  }
   const activity = period === "Calendar" ? monthActivity(db, now) : [];
+  const chart = trainingChart(db, period, now, from, to);
   const puzzles = db.prepare(`
-    SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS clean,
-      count(*) FILTER (WHERE solved AND NOT clean) AS assisted, count(*) FILTER (WHERE repeated) AS repeats,
+    SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
+      count(*) FILTER (WHERE repeated) AS repeats,
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs
-    FROM (SELECT *, solved AND NOT hinted AND NOT mistaken AS clean FROM puzzle_attempts WHERE at >= ? AND at < ?)
+    FROM puzzle_attempts WHERE at >= ? AND at < ?
   `).get(from, to);
   const topics = db.prepare(`
-    SELECT q.topic, count(*) AS attempts, count(*) FILTER (WHERE a.solved AND NOT a.hinted AND NOT a.mistaken) AS clean,
-      coalesce(round(avg(a.elapsed_ms) FILTER (WHERE a.solved AND NOT a.hinted AND NOT a.mistaken)), 0) AS averageMs
+    SELECT q.topic, count(*) AS attempts, count(*) FILTER (WHERE a.clean) AS solved,
+      coalesce(round(avg(a.elapsed_ms) FILTER (WHERE a.clean)), 0) AS averageMs
     FROM puzzle_attempts a JOIN programs p ON p.id = a.program
     JOIN program_puzzles q ON q.program = a.program AND q.slot = a.step % p.size
     WHERE a.at >= ? AND a.at < ? GROUP BY q.topic ORDER BY attempts DESC, q.topic
@@ -216,5 +265,5 @@ export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
       coalesce(max(60000.0 * correct / elapsed_ms) FILTER (WHERE elapsed_ms >= 30000), 0) AS best
     FROM coordinates WHERE at >= ? AND at < ? GROUP BY side
   `).all(from, to);
-  return { puzzles, topics, drills, coordinates, activity };
+  return { puzzles, topics, drills, coordinates, activity, chart };
 }

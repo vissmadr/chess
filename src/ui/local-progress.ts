@@ -1,8 +1,8 @@
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
 import { isPuzzle } from "../puzzles.ts";
-import { isCount } from "../progress.ts";
-import type { Period, Result, Stats } from "../progress.ts";
+import { isCount, isPuzzleProgress, maxChartBars } from "../progress.ts";
+import type { Period, PuzzleScore, Result, Stats } from "../progress.ts";
 
 export function localPlay() {
   return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -17,13 +17,25 @@ function counts(value: unknown, keys: string[]) {
   });
 }
 
-function isStats(value: unknown): value is Stats {
+function isScore(value: unknown): value is PuzzleScore {
   return !!value && typeof value === "object"
+    && "attempts" in value && isCount(value.attempts)
+    && "solved" in value && isCount(value.solved) && value.solved <= value.attempts
+    && "averageMs" in value && isCount(value.averageMs);
+}
+
+function isStats(value: unknown, period: Period): value is Stats {
+  return !!value && typeof value === "object"
+    && "chart" in value && Array.isArray(value.chart) && value.chart.length <= maxChartBars[period]
+    && value.chart.every(row => counts(row, ["from", "to", "attempts", "solved", "drills"])
+      && row.from < row.to && Number.isFinite(new Date(row.to * 1000).getTime()) && row.solved <= row.attempts)
     && "activity" in value && Array.isArray(value.activity)
-    && value.activity.every(row => counts(row, ["day", "puzzles", "drills", "coordinates"]))
+    && value.activity.every(row => counts(row, ["day", "puzzles", "solved", "drills", "coordinates"])
+      && row.day >= 1 && row.day <= 31 && row.solved <= row.puzzles)
     && "topics" in value && Array.isArray(value.topics)
-    && value.topics.every(row => counts(row, ["attempts", "clean", "averageMs"]) && typeof row.topic === "string")
-    && "puzzles" in value && counts(value.puzzles, ["attempts", "clean", "assisted", "repeats", "averageMs"])
+    && value.topics.every(row => isScore(row) && "topic" in row && typeof row.topic === "string")
+    && "puzzles" in value && isScore(value.puzzles) && "repeats" in value.puzzles
+    && isCount(value.puzzles.repeats) && value.puzzles.repeats <= value.puzzles.attempts
     && "drills" in value && Array.isArray(value.drills)
     && value.drills.every(row => counts(row, ["complete"]) && typeof row.name === "string")
     && "coordinates" in value && Array.isArray(value.coordinates)
@@ -42,7 +54,7 @@ export async function fetchStats(period: Period, date: Date, signal: AbortSignal
   const response = await fetch("/api/progress?" + params, { headers: localHeaders, signal });
   if (!response.ok) throw new Error(`Stats unavailable (HTTP ${response.status}).`);
   const data: unknown = await response.json();
-  if (!isStats(data)) throw new Error("Invalid training stats.");
+  if (!isStats(data, period)) throw new Error("Invalid training stats.");
   return data;
 }
 
@@ -63,17 +75,16 @@ function isProgram(value: unknown): value is Program {
     || !("today" in value) || !isCount(value.today) || value.today > value.done
     || !("rounds" in value) || !Array.isArray(value.rounds) || !("next" in value)) return false;
   const { next, rounds, done, size } = value;
-  if (rounds.length !== Math.ceil(done / size)) return false;
+  if (done === size * passes) {
+    if (next !== null) return false;
+  } else if (!isPuzzleProgress(next) || !("puzzle" in next) || !isPuzzle(next.puzzle, value)) return false;
+  const attempts = done + (next && (next.hinted || next.mistaken) ? 1 : 0);
+  if (rounds.length !== Math.ceil(attempts / size)) return false;
   for (const [index, round] of rounds.entries()) {
-    const solved = Math.min(size, done - index * size);
-    if (!counts(round, ["clean", "averageMs"]) || round.solved !== solved || round.clean > solved) return false;
+    if (!isScore(round) || round.attempts !== Math.min(size, attempts - index * size)
+      || round.solved > done - index * size) return false;
   }
-  if (done === size * passes) return next === null;
-  if (next === null) return false;
-  return typeof next === "object" && counts(next, ["elapsedMs"])
-    && "hinted" in next && typeof next.hinted === "boolean"
-    && "mistaken" in next && typeof next.mistaken === "boolean"
-    && "puzzle" in next && isPuzzle(next.puzzle, value);
+  return true;
 }
 
 export async function requestProgram(signal: AbortSignal, action?: ProgramSetup | { end: number }) {

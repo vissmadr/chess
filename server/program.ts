@@ -101,16 +101,15 @@ export function readProgram(db: DatabaseSync, now = new Date()) {
   }
   if (row.ended !== null && row.done !== row.size * passes) return null;
   const rounds = db.prepare(`
-    SELECT count(*) AS solved, count(*) FILTER (WHERE clean) AS clean,
+    SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs
-    FROM (SELECT step, elapsed_ms, NOT hinted AND NOT mistaken AS clean
-          FROM puzzle_attempts WHERE program = ? AND solved)
+    FROM puzzle_attempts WHERE program = ?
     GROUP BY CAST(step / ? AS INTEGER) ORDER BY min(step)
   `).all(row.id, row.size);
   const { from, to } = periodBounds("Today", now);
   const today = db.prepare(`
     SELECT count(*) AS count FROM puzzle_attempts
-    WHERE program = ? AND solved AND at >= ? AND at < ?
+    WHERE program = ? AND finished_at >= ? AND finished_at < ?
   `).get(row.id, from, to)?.count;
   let next = null;
   if (row.ended === null) {

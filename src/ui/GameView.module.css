@@ -5,7 +5,7 @@
   --error-border: #ffad95;
   --inset: .75rem;
   --strip-height: 3.25rem;
-  --size: min(48rem, 100svh - 6.5rem - 2 * var(--inset), 100vw - 26rem);
+  --size: min(48rem, 100svh - 2 * (var(--strip-height) + var(--inset)));
   margin: 0 auto;
   width: min(calc(var(--size) + 24rem), 100% - 2rem);
   display: grid;
@@ -39,7 +39,7 @@
     top: var(--inset);
   }
 
-  .tools {
+  .panels {
     margin-block-start: var(--strip-height);
   }
 }
@@ -164,11 +164,42 @@
   }
 }
 
-.tools {
+.panels, .progress, .tools {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
+}
+
+.progress {
+  container-type: inline-size;
+}
+
+@media (min-width: 62rem) {
+  .game:has(.progress) {
+    --side: clamp(19rem, 24vw, 22rem);
+    --gap: clamp(1rem, 6vw - 4rem, 2rem);
+    width: min(var(--size) + 2 * (var(--side) + var(--gap)), 100% - 2rem);
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    gap: var(--gap);
+  }
+
+  .panels {
+    display: contents;
+  }
+
+  .progress, .tools {
+    margin-block-start: var(--strip-height);
+  }
+
+  .progress {
+    order: -1;
+    position: sticky;
+    top: calc(var(--inset) + var(--strip-height));
+    max-height: calc(100svh - var(--strip-height) - 2 * var(--inset));
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
 }
 
 .panel {
@@ -558,7 +589,7 @@
   }
 }
 
-@media (max-height: 37rem) and (orientation: landscape) {
+@media (width < 62rem) and (max-height: 37rem) and (orientation: landscape) {
   .game {
     --inset: .5rem;
     --strip-height: 2.625rem;
