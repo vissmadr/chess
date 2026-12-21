@@ -34,7 +34,7 @@ export function readQuery(params: URLSearchParams): Query | null {
   return { min, max, match: terms.join(" AND "), cursor };
 }
 
-export function searchPuzzles(db: DatabaseSync, query: Query) {
+export function searchPuzzles(db: DatabaseSync, query: Query, unseen = false) {
   const last = db.prepare("SELECT max(rowid) AS last FROM puzzles").get()?.last;
   if (typeof last !== "number") throw new Error("Missing practice puzzles.");
 
@@ -42,14 +42,15 @@ export function searchPuzzles(db: DatabaseSync, query: Query) {
   const [origin, next] = query.cursor?.split(".").map(Number) ?? [];
   const start = origin ?? 1 + Math.floor(Math.random() * last);
   const from = next ?? start;
+  const exclude = unseen ? "AND NOT EXISTS (SELECT 1 FROM saved.reviews WHERE puzzle = puzzles.id)" : "";
   const statement = db.prepare(query.match ? `
     SELECT search.rowid AS position, id, rating, fen, moves
     FROM search JOIN puzzles ON puzzles.rowid = search.rowid
-    WHERE search MATCH ? AND search.rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ?
+    WHERE search MATCH ? AND search.rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ? ${exclude}
     ORDER BY search.rowid LIMIT ?
   ` : `
     SELECT rowid AS position, id, rating, fen, moves
-    FROM puzzles WHERE rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ?
+    FROM puzzles WHERE rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ? ${exclude}
     ORDER BY rowid LIMIT ?
   `);
   const terms = query.match ? [query.match] : [];
@@ -64,6 +65,37 @@ export function searchPuzzles(db: DatabaseSync, query: Query) {
   const extra = rows.length > batchSize ? rows.pop() : null;
   const puzzles = rows.map(({ id, rating, fen, moves }) => ({ id, rating, fen, moves }));
   return { puzzles, cursor: extra ? start + "." + extra.position : null };
+}
+
+export function searchMixedPuzzles(db: DatabaseSync, query: Query) {
+  const page = searchPuzzles(db, query, true);
+  // One pool of reviews per search. Later pages continue through unseen puzzles.
+  if (query.cursor) return page;
+  // Unary + keeps SQLite looking up each due puzzle by its unique ID. The
+  // tag index builds one membership set instead of running a search per ID.
+  const match = query.match ? "AND +p.rowid IN (SELECT rowid FROM search WHERE search MATCH ?)" : "";
+  const terms = query.match ? [query.match] : [];
+  const due = db.prepare(`
+    SELECT p.id, p.rating, p.fen, p.moves, r.streak
+    FROM saved.reviews r CROSS JOIN puzzles p ON p.id = r.puzzle
+    WHERE r.due <= date('now', 'localtime') AND p.rating BETWEEN ? AND ? ${match}
+    ORDER BY r.due
+  `);
+  let clean = 60;
+  let missed = 40;
+  for (const { id, rating, fen, moves, streak } of due.iterate(query.min, query.max, ...terms)) {
+    if (streak) {
+      if (!clean) continue;
+      clean--;
+    } else {
+      if (!missed) continue;
+      missed--;
+    }
+    const index = Math.floor(Math.random() * (page.puzzles.length + 1));
+    page.puzzles.splice(index, 0, { id, rating, fen, moves });
+    if (!clean && !missed) break;
+  }
+  return page;
 }
 
 export function servePuzzles(request: IncomingMessage, response: ServerResponse, next?: () => void) {

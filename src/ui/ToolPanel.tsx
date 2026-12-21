@@ -13,6 +13,7 @@ const panels = {
   Puzzles: { icon: "puzzle", letter: 0 },
   Drills: { icon: "target", letter: 0 },
   Coordinates: { icon: "coordinates", letter: 1 },
+  Stats: { icon: "trophy", letter: 1 },
   Moves: { icon: "moves", letter: 0 },
 } as const;
 

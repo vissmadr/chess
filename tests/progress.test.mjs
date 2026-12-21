@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { isResult, openProgress, readStats, saveResult } from "../server/progress.ts";
+import { serveProgress } from "../server/local.ts";
+import { coordinateRun, drillAttempt, puzzleAttempt } from "../src/ui/attempts.ts";
+import { drills } from "../src/drills.ts";
+import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
+
+function database(t) {
+  const db = openProgress(":memory:");
+  t.after(() => db.close());
+  return db;
+}
+
+function clean(puzzleId = "abc01") {
+  return {
+    id: crypto.randomUUID(), kind: "puzzle", side: "black", rating: 1100, puzzleId,
+    hinted: false, mistaken: false, solved: true, elapsedMs: 12000,
+  };
+}
+
+function day(number) {
+  return new Date(2026, 0, number, 12).getTime() / 1000;
+}
+
+test("a standalone save reopens without the catalog and rejects newer versions", t => {
+  const folder = mkdtempSync(join(tmpdir(), "chess-save-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const path = join(folder, "progress.sqlite");
+  const db = openProgress(path);
+  const result = clean();
+  saveResult(db, result);
+  db.close();
+  const reopened = openProgress(path);
+  saveResult(reopened, result);
+  assert.equal(readStats(reopened, "All time").puzzles.attempts, 1);
+  reopened.exec("PRAGMA user_version = 2");
+  reopened.close();
+  assert.throws(() => openProgress(path), /version/);
+});
+
+test("solves are timed while active and a retry or replay cannot erase a hint or mistake", t => {
+  const db = database(t);
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const results = [];
+  const attempt = puzzleAttempt(starterPuzzles[0], "white", result => {
+    results.push(result);
+    saveResult(db, result);
+  });
+  attempt.resume();
+  now = 300;
+  attempt.record("failure");
+  attempt.record("failure");
+  attempt.pause();
+  now = 18000;
+  attempt.resume();
+  attempt.record("hint");
+  now = 18200;
+  attempt.record("success");
+  attempt.record("success");
+  attempt.record("failure");
+  assert.equal(results.length, 3);
+  assert.ok(results.every(isResult));
+  saveResult(db, results[0]);
+  assert.deepEqual({ ...db.prepare("SELECT elapsed_ms, hinted, mistaken, solved FROM puzzle_attempts").get() },
+    { elapsed_ms: 500, hinted: 1, mistaken: 1, solved: 1 });
+  assert.deepEqual({ ...readStats(db, "Today").puzzles },
+    { attempts: 1, clean: 0, assisted: 1, repeats: 0, averageMs: 0 });
+});
+
+test("review intervals advance on distinct local days and reset after a miss", t => {
+  const db = database(t);
+  const review = () => db.prepare("SELECT streak, julianday(due) - julianday(day) AS days FROM reviews").get();
+  for (const [index, days] of [3, 7, 14, 30, 90, 90].entries()) {
+    saveResult(db, clean(), day(index + 1));
+    saveResult(db, clean(), day(index + 1));
+    assert.deepEqual({ ...review() }, { streak: index + 1, days });
+  }
+  saveResult(db, { ...clean(), solved: false, mistaken: true }, day(7));
+  saveResult(db, clean(), day(7));
+  assert.deepEqual({ ...review() }, { streak: 0, days: 1 });
+  saveResult(db, clean(), day(8));
+  assert.equal(review().days, 3);
+  const now = new Date(day(8) * 1000);
+  assert.equal(readStats(db, "Today", now).puzzles.attempts, 1);
+  assert.equal(readStats(db, "7 days", now).puzzles.attempts, 13);
+  assert.deepEqual({ ...readStats(db, "All time", now).puzzles },
+    { attempts: 15, repeats: 14, clean: 14, assisted: 0, averageMs: 12000 });
+});
+
+test("attempt and review writes roll back together", t => {
+  const db = database(t);
+  db.exec("CREATE TRIGGER broken BEFORE INSERT ON reviews BEGIN SELECT RAISE(ABORT, 'unavailable'); END");
+  assert.throws(() => saveResult(db, clean()), /unavailable/);
+  assert.equal(readStats(db, "Today").puzzles.attempts, 0);
+});
+
+test("each new drill start records its first terminal result once", t => {
+  const db = database(t);
+  const selection = { drill: drills[0], index: 2, side: "black" };
+  const save = result => {
+    assert.ok(isResult(result));
+    saveResult(db, result);
+    saveResult(db, result);
+  };
+  const first = drillAttempt(selection, save);
+  first(true);
+  first(true);
+  drillAttempt(selection, save)(false);
+  assert.deepEqual({ ...readStats(db, "Today").drills[0] }, { name: "Queen", attempts: 2, complete: 1 });
+});
+
+test("only full squares count, splitting by side and ignoring short runs for personal bests", t => {
+  const db = database(t);
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const run = coordinateRun(result => {
+    assert.ok(isResult(result));
+    saveResult(db, result);
+    saveResult(db, result);
+  });
+  for (const targets of [8, 56, 63]) {
+    run.begin("white", targets);
+    run.answer(true);
+    run.finish();
+  }
+  run.begin("white", 64);
+  run.finish();
+  run.begin("white", 64);
+  run.answer(true);
+  now = 100;
+  run.finish();
+  run.finish();
+  run.begin("black", 64);
+  run.answer(true);
+  run.answer(false);
+  now += 30000;
+  run.finish();
+  const rows = readStats(db, "Today").coordinates;
+  assert.equal(rows.length, 2);
+  assert.deepEqual({ ...rows.find(row => row.side === "white") },
+    { side: "white", elapsedMs: 100, correct: 1, missed: 0, best: 0 });
+  assert.deepEqual({ ...rows.find(row => row.side === "black") },
+    { side: "black", elapsedMs: 30000, correct: 1, missed: 1, best: 2 });
+});
+
+test("invalid results and nonlocal requests are refused", async () => {
+  for (const bad of [null, {}, { ...clean(), elapsedMs: -1 }, { ...clean(), solved: false },
+    { ...clean(), side: "both" }, { ...clean(), puzzleId: "" }, { ...clean(), rating: 99999 },
+    { ...clean(), kind: "drill", name: "Queen", position: 5, complete: true },
+    { ...clean(), kind: "coordinates", correct: 0, missed: 0 }]) {
+    assert.equal(isResult(bad), false);
+  }
+  const headers = { host: "localhost:5173", "x-chess-local": "1" };
+  for (const [remoteAddress, extra] of [["192.0.2.1", {}], ["::1", { origin: "https://example.com" }],
+    ["127.0.0.1", { host: "example.com" }], ["::1", { "x-chess-local": "" }]]) {
+    const response = { setHeader() {}, writeHead(code) { return { end: () => code }; } };
+    const request = { url: "/api/progress", socket: { remoteAddress }, headers: { ...headers, ...extra } };
+    assert.equal(await serveProgress(request, response), 403);
+  }
+});

@@ -13,7 +13,7 @@ Press **W** to highlight the panel shortcuts. Press a highlighted letter to open
 | E | Editor | V | Evaluation | A | Analysis |
 | X | Explore | R | Repertoire | C | Computer |
 | P | Puzzles | D | Drills | O | Coordinates |
-| M | Moves | | | | |
+| M | Moves | T | Stats (local) | | |
 
 Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Closing Computer stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 
@@ -161,11 +161,27 @@ Open the **Puzzles** panel and choose **Load** for a built-in puzzle or **Filter
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
+For spaced repetition, enable **Mix in reviews** in Filters when playing locally. Apply keeps your other filters and shuffles due puzzles among new ones. A full mix starts with 100 unseen puzzles, up to 60 previous clean solves and up to 40 misses or assisted solves. When few reviews are due, you get more new puzzles as a share of the set. Later pages continue with unseen puzzles. Apply again to start another mix. If a narrow filter has no unseen or due puzzles left, turn off reviews to practice any matching position.
+
+A hint or wrong move brings a puzzle back as early as tomorrow. Clean solves on separate days move the next review out by 3, 7, 14, 30 and finally 90 days. Solving again on the same day keeps the existing schedule. There is no daily quota.
+
 With **Filters** closed, press **S** to load the first puzzle or advance after **Solved** appears. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
 Find the stored continuation after the highlighted setup move. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 
 You can keep playing from any puzzle position. **Move** and the AI side toggles switch off automatic puzzle replies. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
+
+## Local progress
+
+Run `npm run dev` as usual and open the localhost address. **Stats** shows **Today**, **7 days** (including today) and **All time**. The first result or Stats request creates `data/progress.sqlite` automatically. Every browser using this local project shares the same history. There is no sign-in or separate service.
+
+- **Puzzles** counts a position when you solve it, use Hint or play a legal move outside the solution. A solve after a hint or mistake counts as assisted. Retry, Undo and reviewing moves keep the same attempt. Skipping an untouched position has no effect. The clock pauses while the panel or tab is hidden.
+- **Drills** counts the first result of each attempt, grouped by technique. Retry starts a new attempt.
+- **Coordinates** records Squares with all files and ranks selected. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. Best pace is correct answers per minute over a run of at least 30 seconds, separately for White and Black. Shorter runs contribute to correct and missed totals.
+
+If Stats shows **Unsaved**, keep the tab open and use **Retry save** when Vite is available. Pending results are held in that tab until saved.
+
+To back up or move your progress, stop Vite and copy `data/progress.sqlite`. Restore it at the same path with Vite stopped. The file is ignored by Git. Reimporting `data/puzzles.sqlite` leaves your progress intact. A page refresh clears the board and settings but keeps saved results.
 
 ## Development
 

@@ -1,3 +1,4 @@
+import { localHeaders } from "./local-progress.ts";
 import { batchSize, isCursor } from "../puzzles.ts";
 import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import { applyMove, createGame, findUciMove, uci } from "../rules/index.ts";
@@ -44,17 +45,20 @@ export async function fetchPuzzles(filters: Filters, cursor: string | null, sign
   for (const tag of filters.tags) params.append("tag", tag);
   if (cursor) params.set("cursor", cursor);
 
-  const response = await fetch("/api/puzzles?" + params, { signal });
+  const response = filters.reviews
+    ? await fetch("/api/progress/puzzles?" + params, { signal, headers: localHeaders })
+    : await fetch("/api/puzzles?" + params, { signal });
   if (!response.ok) throw new Error(`Puzzle search failed (HTTP ${response.status}).`);
   const data: unknown = await response.json();
   if (!data || typeof data !== "object" || !("puzzles" in data) || !("cursor" in data)) {
     throw new Error("Invalid puzzle search response.");
   }
   const { puzzles, cursor: next } = data;
-  if (!Array.isArray(puzzles) || puzzles.length > batchSize || !puzzles.every(puzzle => isPuzzle(puzzle, filters))) {
+  const limit = filters.reviews && !cursor ? batchSize * 2 : batchSize;
+  if (!Array.isArray(puzzles) || puzzles.length > limit || !puzzles.every(puzzle => isPuzzle(puzzle, filters))) {
     throw new Error("Invalid puzzle batch.");
   }
-  if (next !== null && (!isCursor(next) || next === cursor || puzzles.length !== batchSize)) {
+  if (next !== null && (!isCursor(next) || next === cursor || puzzles.length < batchSize)) {
     throw new Error("Invalid puzzle cursor.");
   }
   return { puzzles, cursor: next };

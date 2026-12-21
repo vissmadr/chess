@@ -1,6 +1,7 @@
-import { createSignal, For, onCleanup } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { defaults, groups, personalOpening, ratingLimits } from "../puzzles.ts";
 import type { Filters, PuzzlePage } from "../puzzles.ts";
+import { localPlay } from "./local-progress";
 import { fetchPuzzles } from "./puzzle";
 import styles from "./PuzzleFilters.module.css";
 import game from "./GameView.module.css";
@@ -89,6 +90,13 @@ export function PuzzleFilters(props: {
             onChange={() => toggle(personalOpening)} />
           Personal Opening
         </label>
+        <Show when={localPlay()}>
+          <label>
+            <input type="checkbox" checked={draft().reviews}
+              onChange={event => change({ ...draft(), reviews: event.currentTarget.checked })} />
+            Mix in reviews
+          </label>
+        </Show>
         <For each={groups}>{group => (
           <details>
             <summary>

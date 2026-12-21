@@ -1,4 +1,6 @@
-import { createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
+import type { SaveResult } from "../progress.ts";
+import { puzzleAttempt } from "./attempts";
 import { notation } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import { fetchPuzzles, puzzleLine, solutionStep } from "./puzzle";
@@ -8,12 +10,19 @@ import { defaults } from "../puzzles.ts";
 import type { Filters, Puzzle, PuzzlePage } from "../puzzles.ts";
 import styles from "./GameView.module.css";
 
-export type Solution = Readonly<{ index: number; rating: number; line: readonly Game[] }>;
+export type Solution = Readonly<{
+  index: number;
+  rating: number;
+  line: readonly Game[];
+  attempt: ReturnType<typeof puzzleAttempt> | undefined;
+}>;
 
 export function createPractice(
   solution: () => Solution | undefined,
   played: () => readonly Game[],
   positionIndex: () => number,
+  visible: () => boolean,
+  save: SaveResult | undefined,
   start: (solution: Solution) => void,
 ) {
   const [filtering, setFiltering] = createSignal(false);
@@ -40,6 +49,23 @@ export function createPractice(
   const offSolution = () => !!solution() && step() < 0;
   const reply = () => guided() && step() % 2 === 1 ? expected() : null;
 
+  createEffect(() => {
+    const attempt = solution()?.attempt;
+    if (!attempt || !visible()) return;
+    const updateClock = () => document.hidden ? attempt.pause() : attempt.resume();
+    updateClock();
+    document.addEventListener("visibilitychange", updateClock);
+    onCleanup(() => {
+      document.removeEventListener("visibilitychange", updateClock);
+      attempt.pause();
+    });
+  });
+
+  function hint() {
+    solution()?.attempt?.record("hint");
+    setHintFor(current());
+  }
+
   function startPuzzle(puzzle: Solution) {
     setHintFor(undefined);
     setSkipped(false);
@@ -53,7 +79,11 @@ export function createPractice(
   }
 
   function choose(puzzle: Puzzle, index: number) {
-    startPuzzle({ index, rating: puzzle.rating, line: puzzleLine(puzzle) });
+    const line = puzzleLine(puzzle);
+    const first = line[0];
+    if (!first) throw new Error("Missing puzzle position.");
+    const attempt = save && puzzleAttempt(puzzle, first.position.turn, save);
+    startPuzzle({ index, rating: puzzle.rating, line, attempt });
   }
 
   function apply(filters: Filters, page: PuzzlePage) {
@@ -143,7 +173,7 @@ export function createPractice(
             <button disabled={index() < 1} title="Previous puzzle" onClick={previous}>Previous</button>
             <button class={offSolution() ? styles.errorBorder : undefined}
               aria-keyshortcuts="Shift+S" title="Retry (Shift+S)" onClick={retry}>Retry</button>
-            <button disabled={!expected()} onClick={() => setHintFor(current())}>Hint</button>
+            <button disabled={!expected()} onClick={hint}>Hint</button>
           </div>
         </Show>
         <span class={styles.spoken} role="status">{offSolution() ? "Off solution" : ""}</span>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { readQuery, searchPuzzles } from "../server/puzzles.ts";
+import { readQuery, searchMixedPuzzles, searchPuzzles } from "../server/puzzles.ts";
 import { starterPuzzles } from "../src/ui/starter-puzzles.ts";
 import { uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
@@ -24,7 +24,7 @@ function database(t) {
   function find(params) {
     return searchPuzzles(db, readQuery(new URLSearchParams(params)));
   }
-  return { add, find };
+  return { add, find, db };
 }
 
 test("filters combine alternatives in each group and enforce exact bounds", t => {
@@ -141,4 +141,41 @@ test("puzzle progress follows the displayed moves through detours, review and co
   played.push(play(last, uci(last.moves[0])));
   assert.equal(solutionStep(solution, played, 1), 1);
   assert.equal(solutionStep(solution, played, played.length - 1), solution.length - 1);
+});
+
+test("mixed practice includes only matching due reviews and never returns known puzzles as new", t => {
+  const { db, add } = database(t);
+  db.exec(`ATTACH ':memory:' AS saved;
+    CREATE TABLE saved.reviews(puzzle TEXT PRIMARY KEY, due TEXT, streak INTEGER);
+    INSERT INTO saved.reviews VALUES ('a','2000-01-01',1),('b','2000-01-01',0),('c','2999-01-01',1),
+      ('d','2000-01-01',1),('e','2000-01-01',0),('f','2000-01-01',1),('gone','2000-01-01',1)`);
+  for (const id of ["a", "b", "c", "new"]) add(id, 1200, "popular personalOpening fork");
+  add("d", 1200, "popular fork");
+  add("e", 1200, "personalOpening fork");
+  add("f", 1450, "popular personalOpening fork");
+  const query = readQuery(new URLSearchParams("min=1200&max=1400&tag=personalOpening&tag=fork"));
+  const page = searchMixedPuzzles(db, query);
+  assert.deepEqual(page.puzzles.map(item => item.id).sort(), ["a", "b", "new"]);
+  assert.equal(page.cursor, null);
+  db.exec("INSERT INTO saved.reviews VALUES ('new','2999-01-01',1)");
+  assert.equal(searchMixedPuzzles(db, query).puzzles.length, 2);
+});
+
+test("full mixed batches cap reviews and page through unseen puzzles exactly once", t => {
+  const { db, add } = database(t);
+  db.exec("ATTACH ':memory:' AS saved; CREATE TABLE saved.reviews(puzzle TEXT PRIMARY KEY, due TEXT, streak INTEGER)");
+  for (let i = 0; i < 350; i++) {
+    add(String(i), 1200, "popular");
+    if (i < 200) db.prepare("INSERT INTO saved.reviews VALUES (?, '2000-01-01', ?)").run(String(i), i % 2);
+  }
+  const query = readQuery(new URLSearchParams("popular=false"));
+  const first = searchMixedPuzzles(db, query);
+  assert.equal(first.puzzles.length, 200);
+  const reviews = first.puzzles.filter(item => Number(item.id) < 200);
+  assert.equal(reviews.filter(item => Number(item.id) % 2).length, 60);
+  assert.equal(reviews.length, 100);
+  const second = searchMixedPuzzles(db, { ...query, cursor: first.cursor });
+  assert.equal(second.cursor, null);
+  assert.equal(second.puzzles.length, 50);
+  assert.equal(new Set([...first.puzzles, ...second.puzzles].map(item => item.id)).size, 250);
 });

@@ -1,0 +1,45 @@
+.summary {
+  display: grid;
+  gap: .35rem;
+  font-variant-numeric: tabular-nums;
+  font-size: .9rem;
+}
+
+.summary strong, .summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.summary span {
+  white-space: nowrap;
+}
+
+.summary strong {
+  color: var(--gold);
+}
+
+.summary strong:not(:first-child) {
+  margin-top: .5rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--edge);
+}
+
+.summary table {
+  font-size: .84rem;
+  text-align: right;
+  border-collapse: collapse;
+}
+
+.summary th {
+  font-weight: 500;
+  padding-block: .15rem;
+}
+
+.summary th:first-child {
+  text-align: left;
+}
+
+.summary thead, .summary small {
+  color: var(--muted);
+}

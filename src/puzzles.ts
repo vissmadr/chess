@@ -25,9 +25,9 @@ export const groups = [
   { title: "Players", tags: ["master", "masterVsMaster", "superGM"] },
 ];
 
-export type Filters = Readonly<{ min: number; max: number; tags: readonly string[]; popular: boolean }>;
+export type Filters = Readonly<{ min: number; max: number; tags: readonly string[]; popular: boolean; reviews: boolean }>;
 export const ratingLimits = { min: 300, max: 3400 };
-export const defaults: Filters = { min: 500, max: 1500, tags: [], popular: true };
+export const defaults: Filters = { min: 500, max: 1500, tags: [], popular: true, reviews: false };
 export const batchSize = 100;
 export type Puzzle = Readonly<{ id: string; rating: number; fen: string; moves: string }>;
 export type PuzzlePage = Readonly<{ puzzles: readonly Puzzle[]; cursor: string | null }>;

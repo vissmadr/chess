@@ -8,6 +8,7 @@ import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
 import { Analysis } from "./Analysis";
+import { drillAttempt } from "./attempts";
 import { Board } from "./Board";
 import type { CoordinateMode } from "./board-canvas";
 import type { BoardConfig } from "./board-config";
@@ -26,6 +27,7 @@ import { createOpenings } from "./Openings";
 import { describe } from "./piece-art";
 import type { Solution } from "./Practice";
 import { createPractice } from "./Practice";
+import { createProgress } from "./Stats";
 import { createPanelShortcuts, PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
@@ -43,7 +45,7 @@ type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
   session?:
-    | { kind: "drill"; selection: DrillSession }
+    | { kind: "drill"; selection: DrillSession; finish: (complete: boolean) => void }
     | { kind: "puzzle"; solution: Solution }
     | { kind: "opening"; training: TrainingLine }
     | { kind: "explore" };
@@ -75,16 +77,18 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const [exploreOpen, setExploreOpen] = createSignal(false);
   const [practicePanel, setPracticePanel] = createSignal<PracticePanel>();
   const [feedback, setFeedback] = createSignal<"success" | "failure">();
-  const trainer = createCoordinates();
+  const progress = createProgress();
+  const bottom = () => flipped() ? "black" : "white";
+  const trainer = createCoordinates(bottom, progress.save);
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
-  const practice = createPractice(puzzle, line, cursor, puzzle => {
+  const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
+  const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
+  const practice = createPractice(puzzle, line, cursor, puzzlesVisible, progress.save, puzzle => {
     const first = puzzle.line[0];
     if (!first) throw new Error("Missing puzzle position.");
     start({ line: [first], cursor: 0, session: { kind: "puzzle", solution: puzzle } });
     setFlipped(first.position.turn === "black");
   });
-  const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
-  const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
   const openingsVisible = () => practicePanel() === "opening" && inPlayMode();
   const drillsVisible = () => practicePanel() === "drill" && inPlayMode();
   const activeDrill = createMemo(() => {
@@ -92,7 +96,8 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (drillsVisible() && current?.kind === "drill") return current.selection;
   });
   const drills = createDrills(activeDrill, game, selection => {
-    start({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection } });
+    const finish = drillAttempt(selection, progress.save);
+    start({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection, finish } });
     setFlipped(selection.side === "black");
   });
 
@@ -119,14 +124,17 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
   const boardDisabled = () => trainer.enabled() ? !trainer.canAnswer() : !editor.unlocked() && (waiting() || !!game().result);
   const computer = createComputer(props.computerOptions, game,
     () => !promoting() && !trainer.enabled() && !!editor.preview()?.moves.length,
-    () => opponentTurn() && atEnd(), prepareComputer, record);
+    () => opponentTurn() && atEnd(), prepareComputer, next => record(next, true));
   const players = createMemo(() => material(game()));
   const claim = createMemo(() => {
     if (activeDrill()) return opponentTurn() ? null : drawClaim(game());
     return movesOpen() && inPlayMode() ? drawClaim(game()) : null;
   });
-  const bottom = () => flipped() ? "black" : "white";
-  const flip = () => setFlipped(value => !value);
+
+  function flip() {
+    setFlipped(value => !value);
+    trainer.flipped();
+  }
 
   function coordinates(): CoordinateMode {
     if (trainer.enabled() && trainer.largeCoordinates()) return "all";
@@ -207,13 +215,17 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
     if (drills.result() === "Try again") return "failure";
   }
 
-  function record(next: Game) {
+  function record(next: Game, engine = false) {
     const previousResult = practiceResult();
     const index = cursor() + (next.beforeClaim ? 0 : 1);
     const current = session();
     if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
     setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index });
-    setFeedback(previousResult ? undefined : practiceResult());
+    const result = previousResult ? undefined : practiceResult();
+    setFeedback(result);
+    if (!result) return;
+    if (current?.kind === "drill") current.finish(result === "success");
+    if (current?.kind === "puzzle" && !engine) current.solution.attempt?.record(result);
   }
 
   function navigate(next: HistoryState) {
@@ -432,6 +444,7 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
             </div>
           </section>
         </ToolPanel>
+        <progress.Panel />
       </shortcuts.Panels>
     </main>
   );

@@ -1,5 +1,8 @@
 import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js";
+import type { SaveResult } from "../progress.ts";
 import { files } from "../rules/index.ts";
+import type { Color } from "../rules/index.ts";
+import { coordinateRun } from "./attempts";
 import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingModes, trainingTargets } from "./coordinate-training";
 import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
 import styles from "./Coordinates.module.css";
@@ -8,7 +11,10 @@ import game from "./GameView.module.css";
 const ranks = "12345678";
 const feedbackDurationMs = 500;
 
-export function createCoordinates() {
+export function createCoordinates(side: () => Color, save?: SaveResult) {
+  const run = coordinateRun(save);
+  window.addEventListener("pagehide", pause);
+  onCleanup(() => window.removeEventListener("pagehide", pause));
   const [enabled, setEnabled] = createSignal(false);
   const [showPieces, setShowPieces] = createSignal(false);
   const [largeCoordinates, setLargeCoordinates] = createSignal(false);
@@ -54,13 +60,21 @@ export function createCoordinates() {
   function toggleTimer() {
     if (running()) return pause();
     if (!targets().length) return;
+    run.begin(side(), targets().length);
     startedAt = performance.now() - elapsed();
     prompt();
+  }
+
+  function flipped() {
+    if (!running()) return;
+    run.finish();
+    run.begin(side(), targets().length);
   }
 
   function pause() {
     if (!running()) return;
     tick();
+    run.finish();
     setTarget(undefined);
     setFeedback(undefined);
   }
@@ -82,6 +96,7 @@ export function createCoordinates() {
     const previous = target()?.label;
     if (previous === undefined) return;
     const clicked = coordinateLabel(mode(), index);
+    run.answer(clicked === previous);
     setFeedback({ target: previous, clicked });
     if (clicked !== previous) {
       setMissed(count => count + 1);
@@ -200,5 +215,5 @@ export function createCoordinates() {
   const board = createMemo(() => enabled() ? {
     mode: mode(), showPieces: showPieces(), target: target(), feedback: feedback(), answer,
   } : undefined);
-  return { enabled, open: () => setEnabled(true), close, toggleTimer, canAnswer, largeCoordinates, board, Controls };
+  return { enabled, flipped, open: () => setEnabled(true), close, toggleTimer, canAnswer, largeCoordinates, board, Controls };
 }
