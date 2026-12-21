@@ -12,7 +12,7 @@ import { boardSize, colorOf, pieceAt, squareName } from "../../rules/index.ts";
 import type { BoardSquares, Game, LegalMove, Move, Piece } from "../../rules/index.ts";
 import { PromotionPicker } from "./PromotionPicker";
 import type { PromotionInput } from "../MoveInput";
-import { describe } from "./piece-art";
+import { describe, piecePalette } from "./piece-art";
 import { createPieceTransitions, easeOutRemaining } from "./piece-transitions";
 import type { Drop } from "./piece-transitions";
 import styles from "./Board.module.css";
@@ -28,6 +28,7 @@ const ranks = Array.from({ length: boardSize }, (_, index) => index);
 
 export function Board(props: {
   config: BoardConfig;
+  pieceBrightness: number;
   game: Game;
   played: boolean;
   input: "enabled" | "select" | "disabled";
@@ -57,6 +58,7 @@ export function Board(props: {
   const hidePieces = createMemo(() => props.training?.showPieces === false);
   const inPlayMode = () => !props.editor && !training();
   const disabled = () => props.input === "disabled";
+  const palette = createMemo(() => piecePalette(props.pieceBrightness));
   const transitions = createPieceTransitions(center, () => props.config.animation);
   const pending = props.promotion.pending;
   const [selection, setSelection] = createSignal<number | null>(null);
@@ -135,6 +137,7 @@ export function Board(props: {
       frame.style.translate = "";
     }
     drawBoard(canvas, hidePieces() ? null : squares(), props.config.appearance, {
+      palette: palette(),
       flipped: props.flipped,
       coordinates: props.coordinates,
       training: props.training,
@@ -192,7 +195,7 @@ export function Board(props: {
   });
 
   createEffect(on([
-    selection, () => props.openingHint, () => props.config.appearance,
+    selection, palette, () => props.openingHint, () => props.config.appearance,
     () => props.coordinates, () => props.preview, () => props.training,
   ], requestDraw));
   const boardState = () => ({

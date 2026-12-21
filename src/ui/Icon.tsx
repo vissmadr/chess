@@ -44,5 +44,6 @@ export function PieceIcon(props: { piece: Piece }) {
     context.clearRect(0, 0, 100, 100);
     drawPiece(context, props.piece);
   });
-  return <canvas ref={canvas} width="100" height="100" aria-hidden="true" />;
+  return <canvas ref={canvas} width="100" height="100" aria-hidden="true"
+    style={{ filter: "brightness(var(--piece-brightness, 100%))" }} />;
 }

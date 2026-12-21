@@ -6,6 +6,7 @@ import { coordinateLabel } from "../coordinate-training";
 import type { CoordinateAnswer, TrainingMode } from "../coordinate-training";
 import { orient, squareCenter } from "./geometry";
 import type { MovingPiece } from "./piece-transitions";
+import type { PiecePalette } from "./piece-art";
 import { drawFragments, drawPiece } from "./piece-art";
 
 const squareSize = 100;
@@ -14,6 +15,7 @@ const squareMiddle = squareSize / 2;
 export type CoordinateMode = "none" | "edges" | "all";
 
 type BoardDrawing = {
+  palette: PiecePalette;
   selected: number | null;
   flipped: boolean;
   coordinates: CoordinateMode;
@@ -229,7 +231,7 @@ export function drawBoard(
         if (column === 0) context.fillText(squareName(index).charAt(1), 4, 15);
         if (row === boardSize - 1) context.fillText(squareName(index).charAt(0), 87, 95);
       }
-      if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece);
+      if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece, drawing.palette);
       if (centered) {
         const label = coordinateLabel(mode, index);
         if (piece) {
@@ -255,8 +257,8 @@ export function drawBoard(
     const { piece, square, progress } = drawing.impact;
     const position = squareCenter(orient(square, drawing.flipped));
     context.setTransform(scale, 0, 0, scale, (position.x - 0.5) * step, (position.y - 0.5) * step);
-    if (progress <= 0) drawPiece(context, piece);
-    else drawFragments(context, piece, progress);
+    if (progress <= 0) drawPiece(context, piece, drawing.palette);
+    else drawFragments(context, piece, progress, drawing.palette);
   }
 
   for (const moving of drawing.movingPieces) {
@@ -265,7 +267,7 @@ export function drawBoard(
     const y = (moving.position.y - size / 2) * step;
     context.setTransform(scale * size, 0, 0, scale * size, x, y);
     context.globalAlpha = moving.opacity ?? 1;
-    drawPiece(context, moving.piece);
+    drawPiece(context, moving.piece, drawing.palette);
     context.globalAlpha = 1;
   }
 

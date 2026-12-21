@@ -366,11 +366,13 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   return (
-    <main ref={main} class={styles.game} aria-label="Chess">
+    <main ref={main} class={styles.game} aria-label="Chess"
+      style={{ "--piece-brightness": settings.pieceBrightness() + "%" }}>
       <div class={styles.table}>
         <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
-        <Board config={settings.config()} game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
+        <Board config={settings.config()} pieceBrightness={settings.pieceBrightness()}
+          game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           played={history().played} input={boardInput()} editor={editor.board()} training={trainer.board()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />

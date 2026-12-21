@@ -1,4 +1,5 @@
 import type { Piece } from "../../rules/index.ts";
+import { dim } from "./brightness";
 
 // SVG paths in a 100 × 100 square. Both colors share the same geometry.
 const base = "M22 89 V84 Q22 74 32 74 H68 Q78 74 78 84 V89 Z";
@@ -88,10 +89,20 @@ const shapes = {
 const ivory = { fill: "#fffdf3", shade: "#c5c4ba", edge: "#292b2c" };
 const ebony = { fill: "#46494e", shade: "#2c2e33", edge: "#121416" };
 
+export function piecePalette(percent: number) {
+  function colors(base: typeof ivory) {
+    return { fill: dim(base.fill, percent), shade: dim(base.shade, percent), edge: dim(base.edge, percent) };
+  }
+  return { white: colors(ivory), black: colors(ebony) };
+}
+
+const originalPalette = piecePalette(100);
+export type PiecePalette = typeof originalPalette;
+
 function makePiece(shape: Shape, white: boolean) {
   return {
     label: `${white ? "White" : "Black"} ${shape.name}`,
-    colors: white ? ivory : ebony,
+    white,
     layers: shape.layers.map(([body, shade]) => ({
       body: new Path2D(body),
       shade: new Path2D(shade),
@@ -119,8 +130,9 @@ export function describe(piece: Piece | null) {
   return piece ? pieces[piece].label : "Empty";
 }
 
-export function drawPiece(context: CanvasRenderingContext2D, piece: Piece) {
-  const { colors, layers, detail } = pieces[piece];
+export function drawPiece(context: CanvasRenderingContext2D, piece: Piece, palette = originalPalette) {
+  const { white, layers, detail } = pieces[piece];
+  const colors = white ? palette.white : palette.black;
   context.lineJoin = "round";
   context.lineWidth = 3.2;
   context.strokeStyle = colors.edge;
@@ -149,7 +161,9 @@ const fragments = [
   { cut: "M52 57 L100 65 V100 H62 Z", x: 69, y: 77, dx: 52, dy: 8, spin: 1.9 },
 ].map(fragment => ({ ...fragment, cut: new Path2D(fragment.cut) }));
 
-export function drawFragments(context: CanvasRenderingContext2D, piece: Piece, progress: number) {
+export function drawFragments(
+  context: CanvasRenderingContext2D, piece: Piece, progress: number, palette: PiecePalette,
+) {
   const travel = 1 - (1 - progress) ** 2;
   const fall = 42 * progress ** 2;
   const size = 1 - 0.7 * travel;
@@ -161,7 +175,7 @@ export function drawFragments(context: CanvasRenderingContext2D, piece: Piece, p
     context.scale(size, size);
     context.translate(-x, -y);
     context.clip(cut);
-    drawPiece(context, piece);
+    drawPiece(context, piece, palette);
     context.restore();
   }
 }

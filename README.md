@@ -6,7 +6,7 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
-Open **Settings** below **Moves** to choose board colors. The change applies immediately and stays in this browser. **Default** restores the colors from the [board config](public/config/board.json).
+Open **Settings** below **Moves** to choose board colors and adjust **Board brightness** and **Piece brightness** independently from 60% to 100%. Move highlights stay at full brightness. These settings apply immediately and stay in this browser. **Default** restores the colors from the [board config](public/config/board.json).
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
