@@ -172,6 +172,11 @@ export function createMoveInput(
 
   function Controls() {
     let letters!: HTMLSpanElement;
+    const [caretPosition, setCaretPosition] = createSignal("0ch");
+    function syncCaret() {
+      setCaretPosition(`calc(${input.selectionEnd ?? 0}ch - ${input.scrollLeft}px)`);
+    }
+
     const turn = () => game().position.turn === "white" ? "White to move" : "Black to move";
     const submitLabel = () => choice() === "cancel" ? "Cancel promotion" : "Play move";
     return (
@@ -197,13 +202,24 @@ export function createMoveInput(
             aria-label="Chess move" aria-keyshortcuts="I"
             aria-describedby={statusId + " " + helpId} aria-invalid={!!error() || validLength() < entry().length}
             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck={false}
-            value={entry()} onBeforeInput={beforeInput} onInput={handleInput}
-            onScroll={() => letters.scrollLeft = input.scrollLeft}
+            value={entry()} onBeforeInput={beforeInput} onInput={() => {
+              handleInput();
+              syncCaret();
+            }}
+            onScroll={() => {
+              letters.scrollLeft = input.scrollLeft;
+              syncCaret();
+            }}
             onCopy={prevent} onCut={prevent} onPaste={prevent} onDrop={prevent}
             on:selectionchange={() => {
               if (input.selectionStart !== input.selectionEnd) input.selectionStart = input.selectionEnd;
+              syncCaret();
             }}
-            onFocus={() => setHasFocus(true)} onBlur={() => setHasFocus(false)} />
+            onFocus={() => {
+              setHasFocus(true);
+              syncCaret();
+            }} onBlur={() => setHasFocus(false)} />
+          <span class={styles.caret} style={{ "--caret-position": caretPosition() }} aria-hidden="true" />
           <button type="submit" disabled={!enabled() || readOnly()} aria-label={submitLabel()} aria-keyshortcuts="Enter J"
             title={submitLabel() + " (Enter or J)"}>
             <Icon name="enter" />

@@ -11,6 +11,7 @@ export function createComputer(
   options: ComputerOptions,
   game: () => Game,
   canRequest: () => boolean,
+  drillReply: () => boolean,
   prepare: () => boolean,
   record: (next: Game) => void,
 ) {
@@ -24,7 +25,8 @@ export function createComputer(
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
   const [once, setOnce] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
-  const searching = createMemo(() => canRequest() && (once() || automatic()[game().position.turn]));
+  const searching = createMemo(() => canRequest()
+    && (once() || automatic()[game().position.turn] || (drillReply() && !failed())));
   let awaitingReply: Game | undefined;
 
   function stop() {
@@ -96,6 +98,18 @@ export function createComputer(
     setOpen(!open());
   }
 
+  function Difficulty() {
+    return (
+      <label class={styles.slider}>
+        Difficulty
+        <strong>{preset().label}</strong>
+        <input type="range" min="0" max={options.presets.length - 1} value={difficulty()}
+          aria-label="Difficulty" aria-valuetext={preset().label}
+          onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
+      </label>
+    );
+  }
+
   function Panel() {
     return (
       <ToolPanel title="Computer" detail={<PanelSpinner />} enabled={open()} onToggle={toggle}>
@@ -109,16 +123,14 @@ export function createComputer(
           )}</For>
         </div>
         <span class={styles.spoken} role="alert">{failed() ? "Computer unavailable" : ""}</span>
-        <label class={styles.slider}>
-          Difficulty
-          <strong>{preset().label}</strong>
-          <input type="range" min="0" max={options.presets.length - 1} value={difficulty()}
-            aria-label="Difficulty" aria-valuetext={preset().label}
-            onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
-        </label>
+        <Difficulty />
       </ToolPanel>
     );
   }
 
-  return { Panel, automatic, stop, manualMove, replied: () => game().previous === awaitingReply };
+  return {
+    Panel, Difficulty, automatic, stop, manualMove, searching, failed,
+    retry: () => setFailed(false),
+    replied: () => game().previous === awaitingReply,
+  };
 }

@@ -21,7 +21,7 @@
   outline: 2px solid var(--gold);
 }
 
-.field input, .letters {
+.field input, .letters, .caret {
   grid-area: 1 / 1;
   width: 6ch;
   font: bold .9rem monospace;
@@ -42,11 +42,39 @@
   padding: .35rem 0;
   color: transparent;
   caret-color: #f3f2ea;
+  /* CSS Modules treats the keyword as an animation name in this property. */
+  caret-animation: global(manual);
   background: transparent;
   border: none;
   outline: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.caret {
+  display: none;
+  position: relative;
+  height: 1em;
+  pointer-events: none;
+}
+
+@supports not (caret-animation: manual) {
+  .field input {
+    caret-color: transparent;
+  }
+
+  .field input:focus:not([readonly]) + .caret {
+    display: block;
+  }
+
+  .caret::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: clamp(0px, var(--caret-position), calc(100% - 1px));
+    width: 1px;
+    background: #f3f2ea;
+  }
 }
 
 .field button {
@@ -70,5 +98,15 @@
 
   .field input {
     color: FieldText;
+  }
+
+  @supports not (caret-animation: manual) {
+    .field input, .caret {
+      forced-color-adjust: none;
+    }
+
+    .caret::after {
+      background: FieldText;
+    }
   }
 }

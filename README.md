@@ -1,6 +1,6 @@
 # Chess
 
-Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor, evaluation, analysis and openings work on static hosting. Puzzle search uses a small Node.js API with SQLite.
+Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor, evaluation, analysis, openings and drills work on static hosting. Puzzle search uses a small Node.js API with SQLite.
 
 ## Playing
 
@@ -12,9 +12,10 @@ Press **W** to highlight the panel shortcuts. Press a highlighted letter to open
 | --- | --- | --- | --- | --- | --- |
 | E | Editor | V | Evaluation | A | Analysis |
 | X | Explore | R | Repertoire | C | Computer |
-| P | Puzzles | O | Coordinates | M | Moves |
+| P | Puzzles | D | Drills | O | Coordinates |
+| M | Moves | | | | |
 
-Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Turning Computer off stops play for both sides and keeps your **Difficulty** setting.
+Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Closing Computer stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 
 Turn on **Evaluation** to see estimated chances for White, a draw and Black in the bar. Hover over the bar to see all three percentages, including those too narrow to fit. Scores under the suggested moves are from White’s perspective. Hover over a move or focus it with the keyboard to preview it on the board. Click to play it. Empty slots are gray. Use **Time** to give the engine between 250 ms and 3000 ms per position in 50 ms steps. Longer searches can find deeper tactics. This setting is independent of **Difficulty**.
 
@@ -101,6 +102,23 @@ In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc),
 
 Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
+## Drills
+
+Open **Drills** and choose a technique, your color and one of five positions. **Start** or **S** loads the board with your side to move. Choosing Black swaps the colors and reverses the ranks so you practice the same idea. **Difficulty** shares the Computer setting. Try Expert for a stronger opponent.
+
+| Group | Techniques |
+| --- | --- |
+| Checkmates | Queen, rook, two rooks, two bishops, bishop and knight |
+| Pawn endgames | King and pawn, key squares, opposition, catching a pawn, pawn races |
+| Rook endgames | Lucena, Philidor, rook against a pawn |
+| Minor piece endgames | Bishop and rook pawn, defending against the wrong bishop |
+
+**Hint** reveals the technique. Play any legal continuation against the local engine. For example, in **Lucena** try to shelter your king from checks and promote. Play on through checkmate to complete a winning drill. In **Philidor**, defend the pawn’s promotion square and aim for a draw. A win also counts. **Claim draw** appears in Drills when you can claim a repetition or a fifty-move draw.
+
+**Retry** restores the exact starting position. **Next position** cycles through the five variations of the same technique. Once play starts, changing the technique, color or number loads that choice immediately. **S** advances after success or retries after a missed goal. During play it leaves your attempt alone.
+
+**Undo** returns to your turn. Use the history keys to review the recorded replies and play a different move on your turn. Closing Drills pauses the opponent. Reopen it to resume or choose **Moves → Previous board** to recover your earlier game.
+
 ## Coordinates
 
 Turn on **Coordinates** and choose a mode.
@@ -171,7 +189,7 @@ Rebuild any puzzle database created before the Personal Opening filter by rerunn
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
+The drill catalog and goals live in `src/drills.ts`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

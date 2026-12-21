@@ -77,20 +77,6 @@
   background: #090b0d;
 }
 
-.picker {
-  cursor: pointer;
-  min-width: 0;
-  height: 2.6rem;
-  background: #15191b;
-  border: 1px solid #3b4246;
-  border-radius: .55rem;
-  color: inherit;
-  font: inherit;
-  font-size: .875rem;
-  padding-inline: .5rem;
-  text-overflow: ellipsis;
-}
-
 @media (max-width: 22rem) {
   .columns {
     grid-template-columns: 3rem 3.5rem 1fr;

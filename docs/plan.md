@@ -4,7 +4,7 @@ Build a standalone chess app now and fold it into the personal website later. Us
 
 ## Boundaries
 
-The project has a browser build and a separate puzzle API. `src/main.tsx` assembles the Solid view and the engine presets. The view, engines, openings and puzzle trainer use the public rules API in `src/rules/index.ts`. The view imports only the engine contract and receives presets from the entry point.
+The project has a browser build and a separate puzzle API. `src/main.tsx` assembles the Solid view and the engine presets. The view, engines, openings, drills and puzzle trainer use the public rules API in `src/rules/index.ts`. The view imports only the engine contract and receives presets from the entry point.
 
 ### Rules
 
@@ -29,14 +29,14 @@ Recoverable errors mark the affected control or display with a red border. Scree
 
 #### History and sessions
 
-The view owns one line of game snapshots, a cursor and an optional puzzle, repertoire or loaded opening session. One setting selects the active practice panel. Closing a panel pauses practice and keeps the session with the line. Editor and Coordinates temporarily take over board input.
+The view owns one line of game snapshots, a cursor and an optional puzzle, drill, repertoire or loaded opening session. One setting selects the active practice panel. Closing a panel pauses practice and keeps the session with the line. Editor and Coordinates temporarily take over board input.
 
 - Board moves, typed moves and suggestions use the same play function. It rejects moves outside the active repertoire before committing them.
 - Player moves, computer moves and timed replies all pass through `record`. A new move replaces the continuation. A draw claim replaces the current snapshot without adding a move.
-- `History.tsx` displays moves after the initial snapshot. Navigating stops computer play. Undo returns to the player’s previous turn during opening practice and pairs a computer reply with the move that requested it while the computer is active. Previous move always steps back one ply.
+- `History.tsx` displays moves after the initial snapshot. Navigating stops computer play. Undo returns to the player’s previous turn during drills and opening practice and pairs a computer reply with the move that requested it while the computer is active. Previous move always steps back one ply.
 - Previous board swaps back to the last line and orientation before starting a session or committing a changed position. Consecutive exercises in the same tool keep the original return point.
 
-Each player strip shows the king icon, player name, turn or result marker and captured material. A dot marks the active side. A trophy marks the winner and ½ marks a draw for both players. Screen readers announce check and results. `material.ts` groups opposing pieces captured in the displayed line by type. Pieces absent from a starting FEN do not count as captures. Only the player ahead shows a positive material difference, calculated from the displayed board with pawns worth 1, knights and bishops 3, rooks 5 and queens 9.
+Each player strip identifies the side with a king icon and the fixed label White or Black. It also shows the turn or result marker and captured material. A dot marks the active side. A trophy marks the winner and ½ marks a draw for both players. Screen readers announce check and results. `material.ts` groups opposing pieces captured in the displayed line by type. Pieces absent from a starting FEN do not count as captures. Only the player ahead shows a positive material difference, calculated from the displayed board with pawns worth 1, knights and bishops 3, rooks 5 and queens 9.
 
 #### Board and input
 
@@ -47,10 +47,10 @@ Each player strip shows the king icon, player name, turn or result marker and ca
 `src/ui/MoveInput.tsx` owns [typed moves](../README.md#typing-moves), focus and live announcements. The field stays beside the lower player strip. Screen readers announce the last move, whose turn it is and the reason for rejected entries.
 
 - An aria-hidden text layer follows the native input’s horizontal scroll. It colors the invalid suffix red. Rejecting a submission turns the border red without changing the layout.
-- Focus enables entry and previews a unique move or the shared path of promotions. The field filters characters, blocks clipboard actions and drops, and replaces a rejected entry on the next valid character.
+- Focus enables entry, shows a steady caret and previews a unique move or the shared path of promotions. The field filters characters, blocks clipboard actions and drops, and replaces a rejected entry on the next valid character.
 - **I** toggles focus from the field, page background, game buttons, sliders and checkboxes. Leaving the form, changing position or flipping the board clears the entry. Moving focus to the submit button keeps the entry for confirmation.
 - Enter and **J** submit playable moves through the same form. **J** clears incomplete or ambiguous entries. Submitting keeps focus. Outside the picker, Escape clears the entry and releases focus.
-- Editing, coordinate training and finished games disable the field. During a scheduled repertoire reply or after a game ends in Puzzles or Repertoire, the field stays read-only to retain focus.
+- Editing, coordinate training and finished games disable the field. During a scheduled repertoire reply, on a drill opponent’s turn or after a game ends in Puzzles, Drills or Repertoire, the field stays read-only to retain focus.
 
 Board moves and typed moves that omit the promotion piece share a pending move in `MoveInput.tsx`. The picker places the queen on the destination square and extends toward the center of the board, downward from the top edge or upward from the bottom. Full-size icons for the knight, rook and bishop follow the queen, with the cancel button at the inner end. The board stays at full brightness. While the picker is open, the board grid and tools are inert, history shortcuts are blocked and automatic moves pause.
 
@@ -68,7 +68,15 @@ Board moves and typed moves that omit the promotion piece share a pending move i
 
 **W** toggles panel shortcuts. `createPanelShortcuts` in `ToolPanel.tsx` shares a map of header buttons within each game view. The panel table assigns each title a letter by index. Registration rejects duplicate shortcuts. While active, the header colors only that letter gold and exposes it via `aria-keyshortcuts`. Each press scrolls the header into view if needed and clicks it once without moving focus to the header. The mode stays active until the next **W**. It clears and disables move entry while leaving practice and history shortcuts available. The promotion picker blocks panel changes.
 
-`ToolPanel.tsx` gives Editor, Evaluation, Analysis, Explore, Repertoire, Computer, Puzzles, Coordinates and Moves a shared compact header. Click anywhere on a collapsed panel to open it. Click its header again to close it. All nine panels start closed. Puzzles shows the current rating in its header even when closed. Closing Moves hides the history and game controls. The list highlights the selected move. Evaluation, Analysis, Explore, Repertoire and Computer show a spinner beside the title while loading or searching. It fades in and out over 180 ms unless the user prefers reduced motion. Panel headers use a pointer cursor without a hover or press highlight. Move controls show a brief inset highlight when pressed. The Move button keeps its hand cursor and full label contrast while a pending move prevents another request. Opening Computer leaves the board and puzzle replies alone. Turning it off cancels the current request and clears both side toggles. The difficulty stays selected.
+`ToolPanel.tsx` gives Editor, Evaluation, Analysis, Explore, Repertoire, Computer, Puzzles, Drills, Coordinates and Moves a shared compact header. Click anywhere on a collapsed panel to open it. Click its header again to close it. All ten panels start closed. Puzzles shows the current rating in its header even when closed. Closing Moves hides the history and game controls. The list highlights the selected move. Evaluation, Analysis, Explore, Repertoire, Drills and Computer show a spinner beside the title while loading or searching. It fades in and out over 180 ms unless the user prefers reduced motion. Panel headers use a pointer cursor without a hover or press highlight. Move controls show a brief inset highlight when pressed. The Move button keeps its hand cursor and full label contrast while a pending move prevents another request. Opening Computer leaves the board and puzzle replies alone. Turning it off cancels manual requests and clears both side toggles. Drill replies stay active until the drill pauses. The difficulty stays selected.
+
+### Drills
+
+[`src/drills.ts`](../src/drills.ts) groups the [Drills](../README.md#drills) catalog by technique. Each entry has a unique name, a goal, a technique hint and five FEN placements with White to move. The starting positions have no castling or en passant rights. For Black, `drillGame` reverses the ranks and swaps piece colors before calling `createGame`. The same pawn paths and tactics work from either side. The original 70 placements were checked against the [Lichess tablebase](https://github.com/lichess-org/lila-tablebase#http-api) for their win or draw from the trainee’s perspective. Play runs entirely locally.
+
+`Drills.tsx` owns the setup before Start. The active selection travels with history so retries, switching tools and Previous board preserve the right position, side and goal. `drillResult` uses the displayed game’s actual result. A win meets every goal. A draw meets only the defensive goal. The app allows any legal move on the trainee’s turn and keeps playing after promotion. Draw claims appear in the active drill using the same control as Moves.
+
+`GameView.tsx` requests an opponent reply from `Computer.tsx` only with the drill active at the end of the line. This uses the shared difficulty, worker cancellation and legal reply checks independently of the AI side toggles. Closing the drill cancels the reply. A failed search offers a retry. Requesting a manual computer move or toggling an AI side leaves drill mode. History navigation preserves recorded replies until the player branches.
 
 ### Coordinate training
 
@@ -180,7 +188,3 @@ The importer adds `personalOpening` when the solver has the [Personal Opening se
 `server/puzzles.ts` handles `GET /api/puzzles` for Vite and the standalone `server/api.ts`. It checks inclusive `min` and `max` ratings, `popular`, repeated `tag` values and an optional `cursor`. A match needs at least one selected tag in each active group. For ranges spanning less than 1,000 rating points the index also filters by rating band. Wider searches without tag or popularity filters read the puzzle rows directly. Both paths check exact ratings in SQL. Each request opens the database read-only.
 
 The first query starts at a random row. Each page returns up to 100 puzzles and a cursor carrying the starting row and the next matching row. The search wraps once and ends just before the starting row. The last page has a null cursor. Refreshing the export changes row numbers, so start a fresh set after replacing the database.
-
-## Next steps
-
-**Endgame practice.** Start with annotated FENs, including Lucena for converting a win and Philidor for holding a draw. Reuse the computer player and consider tablebases later for exact results in supported positions.

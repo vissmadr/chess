@@ -4,6 +4,7 @@ import type { OpeningBook, OpeningMove } from "../openings/index.ts";
 import { createGame, notation, uci } from "../rules/index.ts";
 import type { Game, Move } from "../rules/index.ts";
 import { Icon } from "./Icon";
+import gameStyles from "./GameView.module.css";
 import styles from "./OpeningExplorer.module.css";
 
 const startingKey = createGame().key;
@@ -98,7 +99,7 @@ export function OpeningExplorer(props: {
           }}</For>
         </div>
       </Show>
-      <select class={styles.picker} aria-label="Load opening line" onChange={event => select(event.currentTarget)}>
+      <select class={gameStyles.picker} aria-label="Load opening line" onChange={event => select(event.currentTarget)}>
         <option disabled selected>Load line</option>
         <For each={families}>{family => (
           <optgroup label={family}>
