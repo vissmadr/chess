@@ -40,15 +40,20 @@ export function createPractice(
   const offSolution = () => !!solution() && step() < 0;
   const reply = () => guided() && step() % 2 === 1 ? expected() : null;
 
-  function retry(puzzle: Solution) {
+  function startPuzzle(puzzle: Solution) {
     setHintFor(undefined);
     setSkipped(false);
     setGuided(true);
     start(puzzle);
   }
 
+  function retry() {
+    const currentPuzzle = solution();
+    if (currentPuzzle) startPuzzle(currentPuzzle);
+  }
+
   function choose(puzzle: Puzzle, index: number) {
-    retry({ index, rating: puzzle.rating, line: puzzleLine(puzzle) });
+    startPuzzle({ index, rating: puzzle.rating, line: puzzleLine(puzzle) });
   }
 
   function apply(filters: Filters, page: PuzzlePage) {
@@ -125,24 +130,22 @@ export function createPractice(
   function Controls(props: { stopAI: () => void }) {
     return (
       <>
-        <Show when={solution()}>{puzzle => (
-          <>
-            <Show when={message()}>{text => <strong role="status">{text()}</strong>}</Show>
-            <label>
-              <input type="checkbox" checked={guided()} onChange={event => {
-                if (event.currentTarget.checked) props.stopAI();
-                setGuided(event.currentTarget.checked);
-              }} />
-              Automatic puzzle replies
-            </label>
-            <div class={styles.row}>
-              <button disabled={index() < 1} title="Previous puzzle" onClick={previous}>Previous</button>
-              <button class={offSolution() ? styles.errorBorder : undefined}
-                onClick={() => retry(puzzle())}>Retry</button>
-              <button disabled={!expected()} onClick={() => setHintFor(current())}>Hint</button>
-            </div>
-          </>
-        )}</Show>
+        <Show when={solution()}>
+          <Show when={message()}>{text => <strong role="status">{text()}</strong>}</Show>
+          <label>
+            <input type="checkbox" checked={guided()} onChange={event => {
+              if (event.currentTarget.checked) props.stopAI();
+              setGuided(event.currentTarget.checked);
+            }} />
+            Automatic puzzle replies
+          </label>
+          <div class={styles.row}>
+            <button disabled={index() < 1} title="Previous puzzle" onClick={previous}>Previous</button>
+            <button class={offSolution() ? styles.errorBorder : undefined}
+              aria-keyshortcuts="Shift+S" title="Retry (Shift+S)" onClick={retry}>Retry</button>
+            <button disabled={!expected()} onClick={() => setHintFor(current())}>Hint</button>
+          </div>
+        </Show>
         <span class={styles.spoken} role="status">{offSolution() ? "Off solution" : ""}</span>
         <span class={styles.spoken} role="alert">{skipped() ? "Invalid puzzle skipped" : ""}</span>
         <Show when={!filtering()} fallback={
@@ -163,5 +166,5 @@ export function createPractice(
     );
   }
 
-  return { reply, setGuided, startOrAdvance, Controls };
+  return { reply, setGuided, startOrAdvance, retry, Controls };
 }

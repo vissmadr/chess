@@ -36,6 +36,11 @@ export function createDrills(
     start({ drill, index: (index + 1) % drill.positions.length, side });
   }
 
+  function retry() {
+    const current = session();
+    if (current) start(current);
+  }
+
   function startOrAdvance() {
     if (!session() || result() === "Try again") start(selected());
     else if (result() === "Complete") next();
@@ -82,8 +87,8 @@ export function createDrills(
           <button class={styles.primary} aria-keyshortcuts="S" title="Start (S)" onClick={startOrAdvance}>Start</button>
         }>
           <div class={styles.pair}>
-            <button class={missed() ? styles.primary : ""} aria-keyshortcuts={missed() ? "S" : undefined}
-              title={missed() ? "Retry (S)" : "Retry"} onClick={() => start(selected())}>Retry</button>
+            <button class={missed() ? styles.primary : ""} aria-keyshortcuts={missed() ? "S Shift+S" : "Shift+S"}
+              title={missed() ? "Retry (S or Shift+S)" : "Retry (Shift+S)"} onClick={retry}>Retry</button>
             <button class={complete() ? styles.primary : ""} aria-keyshortcuts={complete() ? "S" : undefined}
               title={complete() ? "Next position (S)" : "Next position"} onClick={next}>Next position</button>
           </div>
@@ -92,5 +97,5 @@ export function createDrills(
     );
   }
 
-  return { Controls, startOrAdvance };
+  return { Controls, startOrAdvance, retry };
 }

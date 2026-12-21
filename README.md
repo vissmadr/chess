@@ -115,7 +115,7 @@ Open **Drills** and choose a technique, your color and one of five positions. **
 
 **Hint** reveals the technique. Play any legal continuation against the local engine. For example, in **Lucena** try to shelter your king from checks and promote. Play on through checkmate to complete a winning drill. In **Philidor**, defend the pawn’s promotion square and aim for a draw. A win also counts. **Claim draw** appears in Drills when you can claim a repetition or a fifty-move draw.
 
-**Retry** restores the exact starting position. **Next position** cycles through the five variations of the same technique. Once play starts, changing the technique, color or number loads that choice immediately. **S** advances after success or retries after a missed goal. During play it leaves your attempt alone.
+**Retry** or **Shift+S** restores the exact starting position. **Next position** cycles through the five variations of the same technique. Once play starts, changing the technique, color or number loads that choice immediately. **S** advances after success or retries after a missed goal. During play it leaves your attempt alone.
 
 **Undo** returns to your turn. Use the history keys to review the recorded replies and play a different move on your turn. Closing Drills pauses the opponent. Reopen it to resume or choose **Moves → Previous board** to recover your earlier game.
 
@@ -159,7 +159,7 @@ Open the **Puzzles** panel and choose **Load** for a built-in puzzle or **Filter
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
-With **Filters** closed, press **S** to load the first puzzle or advance after **Solved** appears. To try again, hold `,` to return to the setup position.
+With **Filters** closed, press **S** to load the first puzzle or advance after **Solved** appears. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
 Find the stored continuation after the highlighted setup move. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
 

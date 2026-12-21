@@ -222,6 +222,11 @@ export function GameView(props: { config: BoardConfig; computerOptions: Computer
       if (!trainer.enabled() && !practicePanel()) return;
       event.preventDefault();
       if (event.repeat) return;
+      if (event.shiftKey) {
+        if (drillsVisible()) return batch(drills.retry);
+        if (puzzlesVisible()) return batch(practice.retry);
+        return;
+      }
       if (trainer.enabled()) return batch(trainer.toggleTimer);
       if (drillsVisible()) return batch(drills.startOrAdvance);
       return batch(puzzlesVisible() ? practice.startOrAdvance : openings.startOrAdvance);
