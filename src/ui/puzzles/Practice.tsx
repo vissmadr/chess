@@ -16,7 +16,6 @@ import styles from "../GameView.module.css";
 type Source = { index: number; program?: never } | { program: ProgramStep; index?: never };
 
 export type Solution = Readonly<Source & {
-  rating: number;
   line: ReturnType<typeof puzzleLine>;
   attempt: ReturnType<typeof puzzleAttempt> | undefined;
 }>;
@@ -91,7 +90,7 @@ export function createPractice(
     const line = puzzleLine(puzzle);
     const first = line[0];
     const attempt = progress.save && puzzleAttempt(puzzle, first.position.turn, progress.save, source.program, previous);
-    startPuzzle({ ...source, rating: puzzle.rating, line, attempt });
+    startPuzzle({ ...source, line, attempt });
   }
 
   const solved = () => !!solution() && !offSolution() && !expected();
@@ -159,7 +158,7 @@ export function createPractice(
   }
 
   return {
-    freePuzzle, programPuzzle, solution, reply, solved, offSolution, startOrAdvance, retry,
+    solution, reply, solved, offSolution, startOrAdvance, retry,
     Controls, PuzzleControls, ProgramControls: woodpecker.Controls,
   };
 }

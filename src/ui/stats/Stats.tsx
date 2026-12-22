@@ -41,8 +41,10 @@ function Summary(props: { stats: Stats; period: Period }) {
   );
 }
 
+const defaultPeriod = "7 days";
+
 function emptyStats(today: Date): Stats {
-  const days = maxChartBars.Today;
+  const days = maxChartBars[defaultPeriod];
   const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + 1);
   const chart = Array.from({ length: days }, () => {
     const from = date.getTime() / 1000;
@@ -58,7 +60,7 @@ function emptyStats(today: Date): Stats {
 export function StatsPanel(props: { progress: Progress }) {
   const { profile, today, synced, unsaved, flush, stale, setStale } = props.progress;
   const [open, setOpen] = createSignal(window.matchMedia("(min-width: 75rem) and (min-height: 41rem)").matches);
-  const [period, setPeriod] = createSignal<Period>("Today");
+  const [period, setPeriod] = createSignal<Period>(defaultPeriod);
   const [selected, setSelected] = createSignal<Date>();
   const date = () => selected() ?? today();
   const [stats, setStats] = createSignal<{ period: Period; date: Date; data: Stats }>();
@@ -170,7 +172,7 @@ export function StatsPanel(props: { progress: Progress }) {
       </Show>
       <div class={styles.results} inert={!profile} aria-disabled={!profile}>
         <Show when={!profile}>
-          <Summary stats={emptyStats(today())} period="Today" />
+          <Summary stats={emptyStats(today())} period={defaultPeriod} />
         </Show>
         <Show when={stats()}>{last => (
           <Show when={last().period === "Calendar"}

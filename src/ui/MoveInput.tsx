@@ -44,6 +44,7 @@ export function createMoveInput(
   game: () => Game,
   available: () => boolean,
   readOnly: () => boolean,
+  waiting: () => boolean,
   flipped: () => boolean,
   play: (move: Move) => boolean,
 ) {
@@ -55,13 +56,13 @@ export function createMoveInput(
   const choice = createMemo(() => pending() ? matchPromotion(entry()) : undefined);
   const matches = createMemo(() => {
     const text = entry();
-    return text && !pending() ? matchingMoves(game(), text) : [];
+    return text && !pending() && !waiting() ? matchingMoves(game(), text) : [];
   });
   const validLength = createMemo(() => {
     const text = entry();
     if (!text) return 0;
     if (pending()) return matchPromotion(text.charAt(0)) ? 1 : 0;
-    return matches().length ? text.length : movePrefixLength(game(), text);
+    return waiting() || matches().length ? text.length : movePrefixLength(game(), text);
   });
   const candidate = createMemo(() => {
     const moves = matches();
@@ -113,8 +114,16 @@ export function createMoveInput(
 
   const promotion: PromotionInput = { pending, choice, request: requestPromotion, choose, cancel, inputFocused: hasFocus };
 
-  createEffect(on(game, () => setPending(undefined)));
-  createEffect(on([game, flipped, enabled], () => edit("")));
+  function clear() {
+    edit("");
+  }
+
+  createEffect(on(game, current => {
+    setPending(undefined);
+    setError("");
+    if (current.result) clear();
+  }));
+  createEffect(on([flipped, enabled], clear));
 
   function handleShortcut(event: KeyboardEvent) {
     if (!enabled()) return;
@@ -136,6 +145,7 @@ export function createMoveInput(
     }
     if (key === "j" && target === input) {
       event.preventDefault();
+      if (waiting()) return;
       if (pending() ? choice() : candidate()) input.form?.requestSubmit();
       else edit("");
     }
@@ -152,7 +162,7 @@ export function createMoveInput(
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (readOnly()) return;
+    if (readOnly() || waiting()) return;
     input.focus();
     if (pending()) {
       const selected = choice();
@@ -220,7 +230,7 @@ export function createMoveInput(
               syncCaret();
             }} onBlur={() => setHasFocus(false)} />
           <span class={styles.caret} style={{ "--caret-position": caretPosition() }} aria-hidden="true" />
-          <button type="submit" disabled={!enabled() || readOnly()} aria-label={submitLabel()} aria-keyshortcuts="Enter J"
+          <button type="submit" disabled={!enabled() || readOnly() || waiting()} aria-label={submitLabel()} aria-keyshortcuts="Enter J"
             title={submitLabel() + " (Enter or J)"}>
             <Icon name="enter" />
           </button>
@@ -229,5 +239,5 @@ export function createMoveInput(
     );
   }
 
-  return { Controls, preview, promotion, handleShortcut };
+  return { Controls, preview, promotion, handleShortcut, clear };
 }

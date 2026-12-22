@@ -19,7 +19,7 @@ function readSetting(key: string) {
 }
 
 function createPercentage(key: string, min: number, fallback: number) {
-  const percent = Number(readSetting(key));
+  const percent = Number(readSetting(key) ?? fallback);
   const [value, setValue] = createSignal(
     Number.isInteger(percent) && percent >= min && percent <= 100 ? percent : fallback,
   );
@@ -38,9 +38,9 @@ export function createSettings(defaults: BoardConfig) {
     { name: "Plum", light: "#e5d9ec", dark: "#82678c" },
   ];
   const saved = readSetting(colorsKey);
-  const board = createPercentage("chess.boardBrightness", minBrightness, 100);
-  const pieces = createPercentage("chess.pieceBrightness", minBrightness, 100);
-  const nightLight = createPercentage("chess.nightLight", 0, 0);
+  const board = createPercentage("chess.boardBrightness", minBrightness, 80);
+  const pieces = createPercentage("chess.pieceBrightness", minBrightness, 90);
+  const nightLight = createPercentage("chess.nightLight", 0, 20);
   const [selected, setSelected] = createSignal(presets.find(preset => preset.name === saved) ?? original);
   const [failed, setFailed] = createSignal(false);
   const config = createMemo(() => ({

@@ -132,7 +132,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const canPlay = () => inPlayMode() && boardInput() === "enabled";
   const keyboard = createMoveInput(game,
     () => !shortcuts.active() && inPlayMode() && (!game().result || !!practicePanel()),
-    () => !canPlay(), flipped, play);
+    () => boardInput() === "disabled",
+    () => boardInput() === "select" || !!scheduledReply(), flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
   const computer = createComputer(props.computerOptions, game,
@@ -244,6 +245,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   function navigate(next: HistoryState) {
     computer.stop();
+    keyboard.clear();
     setFeedback(undefined);
     setHistory({ ...next, played: false });
   }
@@ -316,14 +318,19 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       setPreviewMove(undefined);
       return false;
     }
+    keyboard.clear();
     computer.manualMove(next);
     record(next);
     return true;
   }
 
-  createEffect(() => {
+  function scheduledReply() {
     if (!atEnd() || !inPlayMode() || promoting() || game().result || computer.active()) return;
-    const move = openings.reply() ?? practice.reply();
+    return openings.reply() ?? practice.reply();
+  }
+
+  createEffect(() => {
+    const move = scheduledReply();
     if (!move) return;
     const timer = window.setTimeout(() => {
       const next = applyMove(game(), move);
@@ -392,14 +399,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <editor.Controls />
         </ToolPanel>
         <computer.Panel />
-        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}
-          detail={<Show when={practice.freePuzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
+        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}>
           <practice.Controls />
           <practice.PuzzleControls />
         </ToolPanel>
         <Show when={progress.profile}>
-          <ToolPanel title="Programs" enabled={programsVisible()} onToggle={() => togglePractice("program")}
-            detail={<Show when={practice.programPuzzle()}>{puzzle => <small>Rating {puzzle().rating}</small>}</Show>}>
+          <ToolPanel title="Programs" enabled={programsVisible()} onToggle={() => togglePractice("program")}>
             <practice.Controls />
             <practice.ProgramControls />
           </ToolPanel>

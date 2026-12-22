@@ -6,9 +6,9 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
-Open **Settings** below **Moves** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** adjust independently from 60% to 100% and leave move highlights unchanged.
+Open **Settings** below **Moves** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
 
-Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 0% (off) and goes up to 100%. All settings apply immediately and stay in this browser.
+Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 20% and ranges from 0% (off) to 100%. All settings apply immediately and stay in this browser.
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
@@ -47,6 +47,8 @@ Click any move to see the position after it. Use the four buttons under the reco
 ### Typing moves
 
 The move field below the board shows six characters at a time and scrolls as you type up to eight. Press **I** or click the field to start typing. Only the focused field accepts typed moves. A single legal match previews on the board. Press **Enter** or **J** to play. If the entry is illegal, incomplete or ambiguous, **J** clears it and keeps the field focused. After you play a move, the field stays focused for the next one, including after automatic replies.
+
+You can start typing your next move while the opponent replies. In Puzzles, Programs, Drills and Repertoire, the field waits until your turn to check and preview the move. Press **Enter** or **J** on your turn to play it. Pressing either key early keeps your text without queuing a move.
 
 As you type, the first character that rules out every legal move turns red, along with any characters after it. In the starting position, `8` turns red immediately. In `aa`, only the second `a` turns red because the first could still lead to `a3` or `a4`.
 
@@ -178,7 +180,7 @@ Reloading clears the free practice set and filters. Your profile keeps scores an
 
 With **Filters** closed, press **S** to load a puzzle or advance after finishing one. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
-Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies and keeps the rating visible. Use **Retry** to reset the puzzle or browse the moves already played.
+Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
 
 You can keep playing from any puzzle position. Automatic puzzle replies pause while the computer handles a **Move** request or either AI side is enabled. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
@@ -203,7 +205,7 @@ Only one program runs at a time. After four passes, **New program** reuses the p
 
 Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** opens to the left of the board and the controls sit to the right. Stats and the collapsed controls line up with the player strips. In narrower or shorter windows, Stats starts collapsed above the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
 
-**Stats** shows **Today**, **7 days** (including today), **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
+**Stats** defaults to **7 days** (including today). You can also select **Today**, **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 
 ### Profile file
 
