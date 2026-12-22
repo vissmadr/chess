@@ -59,11 +59,15 @@ export function createPractice(
   createEffect(() => {
     const attempt = solution()?.attempt;
     if (!attempt) return;
-    const updateClock = () => document.hidden ? attempt.pause() : attempt.resume();
+    const updateClock = () => !document.hidden && document.hasFocus() ? attempt.resume() : attempt.pause();
     updateClock();
     document.addEventListener("visibilitychange", updateClock);
+    window.addEventListener("blur", attempt.pause);
+    window.addEventListener("focus", updateClock);
     onCleanup(() => {
       document.removeEventListener("visibilitychange", updateClock);
+      window.removeEventListener("blur", attempt.pause);
+      window.removeEventListener("focus", updateClock);
       attempt.pause();
     });
   });

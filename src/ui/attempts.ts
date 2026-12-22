@@ -14,7 +14,7 @@ export function puzzleAttempt(puzzle: Puzzle, side: Color, save: SaveResult, pro
   });
 
   function resume() {
-    started = performance.now();
+    started ??= performance.now();
   }
 
   function pause() {

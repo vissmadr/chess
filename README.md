@@ -222,7 +222,7 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 ### Reading Stats
 
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
-- **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. The clock pauses while the panel or tab is hidden.
+- **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. In Puzzles and Programs, the clock runs only while the matching panel is open and the page is visible and focused.
 - **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
 - **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.

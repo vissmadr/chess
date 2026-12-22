@@ -69,8 +69,11 @@ test("solves are timed while active and a retry or replay cannot erase a hint or
   attempt.record("failure");
   attempt.pause();
   now = 18000;
+  attempt.pause();
   attempt.resume();
   attempt.record("hint");
+  now = 18100;
+  attempt.resume();
   now = 18200;
   attempt.record("success");
   assert.equal(attempt.state().solved, true);
