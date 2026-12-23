@@ -101,6 +101,32 @@ export function createPractice(
     if (canStart()) free.next();
   }
 
+  const [advanceFrom, setAdvanceFrom] = createSignal<Game>();
+
+  function advanceProgram() {
+    if (woodpecker.busy()) setAdvanceFrom(current());
+    else woodpecker.advance();
+  }
+
+  createEffect(() => {
+    const game = advanceFrom();
+    if (!game) return;
+    if (game === current() && solution()?.program && !progress.unsaved() && !progress.stale()) {
+      if (woodpecker.busy()) return;
+      woodpecker.advance();
+    }
+    setAdvanceFrom(undefined);
+  });
+
+  function boardAction() {
+    if (offSolution()) return retry;
+    if (!solved()) return;
+    if (puzzlesVisible()) return canStart() ? free.next : undefined;
+    if (solution()?.attempt?.state().solved && (woodpecker.busy() || woodpecker.canAdvance())) {
+      return advanceProgram;
+    }
+  }
+
   function message() {
     if (solved()) {
       const state = solution()?.attempt?.state();
@@ -158,7 +184,7 @@ export function createPractice(
   }
 
   return {
-    solution, reply, solved, offSolution, startOrAdvance, retry,
+    solution, reply, solved, offSolution, boardAction, startOrAdvance, retry,
     Controls, PuzzleControls, ProgramControls: woodpecker.Controls,
   };
 }

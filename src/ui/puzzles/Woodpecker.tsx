@@ -220,5 +220,5 @@ export function createWoodpecker(
     );
   }
 
-  return { Controls, advance, active, onCurrentStep };
+  return { Controls, advance, active, onCurrentStep, busy, canAdvance };
 }

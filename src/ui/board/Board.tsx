@@ -31,7 +31,7 @@ export function Board(props: {
   pieceBrightness: number;
   game: Game;
   played: boolean;
-  input: "enabled" | "select" | "disabled";
+  input: "enabled" | "select" | "disabled" | (() => void);
   flipped: boolean;
   coordinates: CoordinateMode;
   preview: Move | undefined;
@@ -87,7 +87,7 @@ export function Board(props: {
   let drop: Drop | null = null;
 
   function pickupPiece(index: number) {
-    if (disabled() || training() || pending() || props.editor?.tool) return null;
+    if (disabled() || typeof props.input === "function" || training() || pending() || props.editor?.tool) return null;
     const piece = pieceAt(squares(), index);
     if (!piece || props.editor) return piece;
     if (colorOf(piece) === props.game.position.turn) return moveSources().has(index) ? piece : null;
@@ -265,6 +265,7 @@ export function Board(props: {
 
   function activateSquare(index: number, active = selection()) {
     if (disabled() || pending()) return;
+    if (typeof props.input === "function") return props.input();
     if (props.training) return props.training.answer(index);
     if (props.editor) return props.editor.place(index);
     if (active === index) setSelection(null);

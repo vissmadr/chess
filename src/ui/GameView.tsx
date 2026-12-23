@@ -380,7 +380,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={settings.config()} pieceBrightness={settings.pieceBrightness()}
           game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
-          played={history().played} input={boardInput()} editor={editor.board()} training={trainer.board()}
+          played={history().played} input={practice.boardAction() ?? boardInput()} editor={editor.board()} training={trainer.board()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
         <div class={styles.lower}>

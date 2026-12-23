@@ -182,7 +182,7 @@ With **Filters** closed, press **S** to load a puzzle or advance after finishing
 
 Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
 
-You can keep playing from any puzzle position. Automatic puzzle replies pause while the computer handles a **Move** request or either AI side is enabled. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
+In **Puzzles** and **Programs**, click or tap any square after a red flash to restart the same puzzle. After a green flash, click or tap to advance when another puzzle is available. Close the practice panel to keep playing from the displayed position. Automatic puzzle replies pause while the computer handles a **Move** request or either AI side is enabled. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
 ## Programs
 
