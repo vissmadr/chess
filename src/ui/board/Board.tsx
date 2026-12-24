@@ -29,6 +29,7 @@ const ranks = Array.from({ length: boardSize }, (_, index) => index);
 export function Board(props: {
   config: BoardConfig;
   pieceBrightness: number;
+  pieceSize: number;
   game: Game;
   played: boolean;
   input: "enabled" | "select" | "disabled" | (() => void);
@@ -138,6 +139,7 @@ export function Board(props: {
     }
     drawBoard(canvas, hidePieces() ? null : squares(), props.config.appearance, {
       palette: palette(),
+      pieceScale: props.pieceSize / 100,
       flipped: props.flipped,
       coordinates: props.coordinates,
       training: props.training,
@@ -195,7 +197,7 @@ export function Board(props: {
   });
 
   createEffect(on([
-    selection, palette, () => props.openingHint, () => props.config.appearance,
+    selection, palette, () => props.pieceSize, () => props.openingHint, () => props.config.appearance,
     () => props.coordinates, () => props.preview, () => props.training,
   ], requestDraw));
   const boardState = () => ({

@@ -13,19 +13,19 @@ import game from "./GameView.module.css";
 
 const ranks = "12345678";
 const feedbackDurationMs = 500;
-const answersPerSide = 5;
+const answersPerSide = 12;
 const squares = Array.from({ length: boardSize ** 2 }, (_, index) => index);
 
 const sides = ["white", "black", "both"] as const;
 type SideChoice = typeof sides[number];
 
 export function createCoordinates(save?: SaveResult) {
-  const [choice, setChoice] = createSignal<SideChoice>("white");
+  const [choice, setChoice] = createSignal<SideChoice>("both");
   const [side, setSide] = createSignal<Color>("white");
   const run = coordinateRun(save);
   window.addEventListener("pagehide", pause);
   onCleanup(() => window.removeEventListener("pagehide", pause));
-  const [showPieces, setShowPieces] = createSignal(false);
+  const [showPieces, setShowPieces] = createSignal(true);
   const [largeCoordinates, setLargeCoordinates] = createSignal(false);
   const [mode, setMode] = createSignal<TrainingMode>("Squares");
   const [selectedFiles, setSelectedFiles] = createSignal(files);

@@ -25,9 +25,7 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
     let start: number | undefined;
     let points = "";
     for (const [i, position] of props.positions.entries()) {
-      // Join the first evaluation to the neutral point at the end of the book.
-      const joinBook = i > 0 && i === props.lastBook && props.positions[i + 1]?.advantage !== undefined;
-      const advantage = joinBook ? 0 : position.advantage;
+      const { advantage } = position;
       if (advantage === undefined) continue;
       const height = y(advantage);
       if (start === undefined) {
@@ -60,16 +58,16 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
     <div class={styles.graph}>
       <svg width="100%" height="100%" aria-hidden="true">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">
-          <Show when={props.lastBook > 0}>
-            <rect data-quality="Book" x="-5" width={rightEdge(props.lastBook) + 5} height="100"
-              fill="var(--quality)" fill-opacity=".34" />
-          </Show>
           <Index each={areas()}>{curve => (
             <g class={styles.area}>
               <rect x={curve().start} width={curve().end - curve().start} height="100" fill="#40474d" />
               <polygon points={curve().points} fill="#f3f2ea" />
             </g>
           )}</Index>
+          <Show when={props.lastBook > 0}>
+            <rect data-quality="Book" x="-5" width={rightEdge(props.lastBook) + 5} height="100"
+              fill="var(--quality)" fill-opacity=".34" />
+          </Show>
         </svg>
         <line x2="100%" y1="50%" y2="50%" stroke="#8f999f" stroke-dasharray="3 3" />
         <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"

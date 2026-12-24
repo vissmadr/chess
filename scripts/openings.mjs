@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { bookEvaluations } from "./book-evaluations.mjs";
 import { repertoire, transpositions } from "./repertoire.mjs";
 import { readOpeningBook } from "../src/openings/index.ts";
 import { applyMove, applyUciMove, createGame, matchingMoves, uci } from "../src/rules/index.ts";
@@ -131,7 +132,8 @@ function connectTranspositions(game, position) {
 }
 
 const rows = [];
-let approved = 0;
+const approved = [];
+const evaluationKeys = new Set();
 for (const [key, position] of positions) {
   const game = createGame(key + " 0 1");
   const { white, black } = position;
@@ -146,8 +148,13 @@ for (const [key, position] of positions) {
     const popular = games(entry) >= (positions.has(next.key) ? 5 : 20) && games(entry) >= total / 1000;
     const inRepertoire = Boolean(white?.moves.has(move) || black?.moves.has(move));
     const book = (popular || inRepertoire) && passesEngineCheck(game, next, inRepertoire);
-    entry.push(book);
-    if (book) approved++;
+    if (book) {
+      evaluationKeys.add(key);
+      evaluationKeys.add(next.key);
+      approved.push({ entry, before: key, after: next.key });
+    } else {
+      entry.push(null);
+    }
   }
   const row = [key, position.name ?? "", entries];
   if (white || black) {
@@ -156,8 +163,12 @@ for (const [key, position] of positions) {
   }
   rows.push(row);
 }
+const evaluations = await bookEvaluations(evaluationKeys);
+for (const { entry, before, after } of approved) {
+  entry.push([evaluations.get(before), evaluations.get(after)]);
+}
 readOpeningBook(lines, rows);
 mkdirSync("public/openings", { recursive: true });
 writeFileSync("public/openings/lines.json", JSON.stringify(lines) + "\n");
 writeFileSync("public/openings/positions.json", JSON.stringify(rows) + "\n");
-console.log(approved, "book moves");
+console.log(approved.length, "book moves");

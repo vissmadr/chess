@@ -16,6 +16,7 @@ export type CoordinateMode = "none" | "edges" | "all";
 
 type BoardDrawing = {
   palette: PiecePalette;
+  pieceScale: number;
   selected: number | null;
   flipped: boolean;
   coordinates: CoordinateMode;
@@ -153,6 +154,14 @@ export function drawBoard(
   }
   const scale = canvas.width / (boardSize * squareSize);
   const step = canvas.width / boardSize;
+
+  const setPieceTransform = (x: number, y: number, animationScale = 1) => {
+    const size = drawing.pieceScale * animationScale;
+    const offsetX = (x - size / 2) * step;
+    const offsetY = (y - size / 2) * step;
+    context.setTransform(scale * size, 0, 0, scale * size, offsetX, offsetY);
+  };
+
   const moveDotRadius = squareSize * appearance.moveDotRadiusPercent / 100;
   const captureRingWidth = squareSize * appearance.captureRingWidthPercent / 100;
   const captureRingRadius = squareMiddle - captureRingWidth / 2;
@@ -231,7 +240,11 @@ export function drawBoard(
         if (column === 0) context.fillText(squareName(index).charAt(1), 4, 15);
         if (row === boardSize - 1) context.fillText(squareName(index).charAt(0), 87, 95);
       }
-      if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) drawPiece(context, piece, drawing.palette);
+      if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) {
+        setPieceTransform(column + 0.5, row + 0.5);
+        drawPiece(context, piece, drawing.palette);
+        if (centered) context.setTransform(scale, 0, 0, scale, column * step, row * step);
+      }
       if (centered) {
         const label = coordinateLabel(mode, index);
         if (piece) {
@@ -249,23 +262,20 @@ export function drawBoard(
   if (drawing.promotion) {
     const { square, progress } = drawing.promotion;
     const position = squareCenter(orient(square, drawing.flipped));
-    context.setTransform(scale, 0, 0, scale, (position.x - 0.5) * step, (position.y - 0.5) * step);
+    setPieceTransform(position.x, position.y);
     drawPromotion(context, progress);
   }
 
   if (drawing.impact) {
     const { piece, square, progress } = drawing.impact;
     const position = squareCenter(orient(square, drawing.flipped));
-    context.setTransform(scale, 0, 0, scale, (position.x - 0.5) * step, (position.y - 0.5) * step);
+    setPieceTransform(position.x, position.y);
     if (progress <= 0) drawPiece(context, piece, drawing.palette);
     else drawFragments(context, piece, progress, drawing.palette);
   }
 
   for (const moving of drawing.movingPieces) {
-    const size = moving.scale ?? 1;
-    const x = (moving.position.x - size / 2) * step;
-    const y = (moving.position.y - size / 2) * step;
-    context.setTransform(scale * size, 0, 0, scale * size, x, y);
+    setPieceTransform(moving.position.x, moving.position.y, moving.scale);
     context.globalAlpha = moving.opacity ?? 1;
     drawPiece(context, moving.piece, drawing.palette);
     context.globalAlpha = 1;

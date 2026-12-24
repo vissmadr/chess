@@ -13,16 +13,16 @@ The control panel starts on **Play**, with computer controls above the move list
 | Editor | Pieces and FEN |
 | Play | Computer, moves, Undo and Previous board |
 | Puzzles | Practice and, with a local profile, Programs |
-| End Games | Randomized practice as White with hints |
+| Endgames | Randomized practice as White with hints |
 | Openings | Explore and Repertoire |
 | Coordinates | Timed practice and the session heat map |
 | Analysis | Game review and position evaluation |
 | Workout | Practice missed chances |
 | Settings | Board and piece appearance, night light, engine and calculation time |
 
-Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
+Selecting the active icon again keeps the current view open. Select **Play** to return to the game controls. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
 
-Open **Settings** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
+Open **Settings** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged. **Piece size** ranges from 50% to 100%. The default of 90% keeps the original piece size.
 
 Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 20% and ranges from 0% (off) to 100%. All settings apply immediately and stay in this browser.
 
@@ -30,7 +30,7 @@ Press **Shift+R** to reload the page, even with the move field focused. The shor
 
 Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
-In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The End Games panel controls its own replies.
+In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Endgames panel controls its own replies.
 
 In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
 
@@ -58,7 +58,7 @@ Click any move to see the position after it. Use the four buttons under the reco
 
 The move field below the board shows six characters at a time and scrolls as you type up to eight. Press **I** or click the field to start typing. Only the focused field accepts typed moves. A single legal match previews on the board. Press **Enter** or **J** to play. If the entry is illegal, incomplete or ambiguous, **J** clears it and keeps the field focused. After you play a move, the field stays focused for the next one, including after automatic replies.
 
-You can start typing your next move while the opponent replies. In Puzzles, Programs, End Games and Repertoire, the field waits until your turn to check and preview the move. Press **Enter** or **J** on your turn to play it. Pressing either key early keeps your text without queuing a move.
+You can start typing your next move while the opponent replies. In Puzzles, Programs, Endgames and Repertoire, the field waits until your turn to check and preview the move. Press **Enter** or **J** on your turn to play it. Pressing either key early keeps your text without queuing a move.
 
 As you type, the first character that rules out every legal move turns red, along with any characters after it. In the starting position, `8` turns red immediately. In `aa`, only the second `a` turns red because the first could still lead to `a3` or `a4`.
 
@@ -93,7 +93,9 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. Book moves skip engine analysis. Their dots stay on the center line and the bar shows three equal sections without percentages. The first move out of book gets an approximate grade against an even position and shows only the played card because the alternatives have no engine scores. Later grades compare successive evaluations.
+Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. The graph and outcome bar use stored Stockfish evaluations at depth 16 for the opening, including the starting position. The percentages estimate the chances from the board position. Explore shows historical game results.
+
+When the game leaves the book, the selected engine evaluates the last book position again. Its live score replaces the stored estimate. The move keeps its Book label. The first move out of book gets its grade and alternatives from the same engine and calculation time as later moves.
 
 Each graded move in the Analysis list has a colored icon. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
@@ -141,9 +143,9 @@ In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc),
 
 Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
-## End Games
+## Endgames
 
-Open **End Games** with the crown icon or **4**. Choose a theme and topic to start a random position immediately. You always play White and move first.
+Open **Endgames** with the crown icon or **4**. Choose a theme and topic to start a random position immediately. You always play White and move first.
 
 | Theme | Topics |
 | --- | --- |
@@ -166,15 +168,15 @@ Hints and replies use solved positions. Difficulty, engine choice and calculatio
 
 ## Coordinates
 
-Choose **White** (the default) or **Black** to practice with that side at the bottom. The prompt text matches the side at the bottom. Pause to change sides or modes. Closing Coordinates restores the game’s orientation.
+Choose **White** or **Black** to practice with that side at the bottom. The prompt text matches the side at the bottom. Pause to change sides or modes. Closing Coordinates restores the game’s orientation.
 
-**Both** alternates five answers as White with five as Black. Hits and misses both count. Pausing keeps your place. **Reset** starts over as White. Flipping the board manually starts a fresh set of five on the new side.
+**Both** is selected by default. It starts with White and switches sides every 12 answers. Hits and misses both count. Pausing keeps your place. **Reset** starts over as White. Flipping the board manually starts a fresh set of 12 on the new side.
 
 - **Squares** starts selected. Click the exact square shown. Choosing files **c** and **f** with rank **4** gives you c4 and f4.
 - **Files** shows a letter. For **f**, click anywhere in the column from f1 to f8.
 - **Ranks** shows a number. For **4**, click anywhere in the row from a4 to h4.
 
-Pieces start hidden. Check **Display pieces** to see the current position during practice. The grid button above the board toggles small labels along the edges. **Coordinates map** shows each square’s name, file or rank in its center, depending on the mode. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
+The current position is visible by default. Uncheck **Display pieces** to practice on an empty board. The grid button above the board toggles small labels along the edges. **Coordinates map** shows each square’s name, file or rank in its center, depending on the mode. Large labels replace edge labels until you uncheck the option or close the panel. The grid button keeps its own setting.
 
 Click a file or rank to toggle it. Hold and drag across either or both rows to apply the first button’s new state to every button you cross. Dragging back over a button keeps that state. **Start** and **Resume** require at least one selection in each visible row. Switching modes keeps your selections and ignores the hidden row.
 
@@ -264,7 +266,7 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. In Puzzles and Programs, the clock runs only while the matching panel is open and the page is visible and focused.
 - **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
-- **End Games** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
+- **Endgames** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. The graph stacks green correct answers above red misses across both sides.
 
@@ -304,7 +306,7 @@ Rebuild any puzzle database created before the Personal Opening filter by rerunn
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The End Games catalog, hints and goals live in `src/endgames/`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust skill and move variation in the presets.
+The Endgames catalog, hints and goals live in `src/endgames/`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust skill and move variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

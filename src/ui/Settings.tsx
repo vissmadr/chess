@@ -21,12 +21,12 @@ function readSetting(key: string) {
   }
 }
 
-function createPercentage(key: string, min: number, fallback: number) {
+function createPercentage(key: string, min: number, fallback: number, max = 100) {
   const percent = Number(readSetting(key) ?? fallback);
   const [value, setValue] = createSignal(
-    Number.isInteger(percent) && percent >= min && percent <= 100 ? percent : fallback,
+    Number.isInteger(percent) && percent >= min && percent <= max ? percent : fallback,
   );
-  return { key, min, value, setValue };
+  return { key, min, max, value, setValue };
 }
 
 export function createSettings(defaults: BoardConfig, engines: Engines) {
@@ -51,6 +51,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   const saved = readSetting(colorsKey);
   const board = createPercentage("chess.boardBrightness", minBrightness, 80);
   const pieces = createPercentage("chess.pieceBrightness", minBrightness, 90);
+  const pieceSize = createPercentage("chess.pieceSize", 60, 100, 110);
   const nightLight = createPercentage("chess.nightLight", 0, 20);
   const [selected, setSelected] = createSignal(presets.find(preset => preset.name === saved) ?? original);
   const [failed, setFailed] = createSignal(false);
@@ -75,15 +76,18 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   }
 
   function PercentageSlider(props: { label: string; setting: ReturnType<typeof createPercentage> }) {
-    const { key, min, value, setValue } = props.setting;
+    const { key, min, max, value, setValue } = props.setting;
+    // Keep saved artwork sizes unchanged while every slider ends at 100%.
+    const offset = max - 100;
+    const percent = () => value() - offset;
     return (
       <label class={layout.slider}>
         {props.label}
-        <strong>{value()}%</strong>
-        <input type="range" min={min} max="100" value={value()}
-          aria-label={props.label} aria-valuetext={value() + "%"}
-          onInput={event => setValue(event.currentTarget.valueAsNumber)}
-          onChange={event => save(key, event.currentTarget.value)} />
+        <strong>{percent()}%</strong>
+        <input type="range" min={min - offset} max="100" value={percent()}
+          aria-label={props.label} aria-valuetext={percent() + "%"}
+          onInput={event => setValue(event.currentTarget.valueAsNumber + offset)}
+          onChange={() => save(key, String(value()))} />
       </label>
     );
   }
@@ -104,6 +108,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
         </div>
         <PercentageSlider label="Board brightness" setting={board} />
         <PercentageSlider label="Piece brightness" setting={pieces} />
+        <PercentageSlider label="Piece size" setting={pieceSize} />
         <PercentageSlider label="Night light" setting={nightLight} />
         <section class={styles.engine} aria-labelledby="engine-title">
           <h2 id="engine-title">Engine</h2>
@@ -129,5 +134,8 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
     );
   }
 
-  return { engine, milliseconds, computer, config, pieceBrightness: pieces.value, nightLight: nightLight.value, Panel };
+  return {
+    engine, milliseconds, computer, config, Panel,
+    pieceBrightness: pieces.value, pieceSize: pieceSize.value, nightLight: nightLight.value,
+  };
 }

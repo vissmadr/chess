@@ -11,7 +11,8 @@ export type OpeningMove = Readonly<{
   white: number;
   draws: number;
   black: number;
-  book: boolean;
+  // White-relative centipawns on either side of an approved move.
+  book: Readonly<{ before: number; after: number }> | null;
 }>;
 type Repertoire = Readonly<{
   moves: readonly OpeningMove[];
@@ -32,10 +33,14 @@ export function gameCount(move: OpeningMove) {
   return move.white + move.draws + move.black;
 }
 
-export function isBookMove(book: OpeningBook, game: Game) {
-  if (!game.previous || !game.lastMove || game.result) return false;
+export function bookEvaluation(book: OpeningBook, game: Game) {
+  if (!game.previous || !game.lastMove || game.result) return null;
   const move = uci(game.lastMove);
-  return book.positions.get(game.previous.key)?.moves.some(m => m.uci === move && m.book) ?? false;
+  return book.positions.get(game.previous.key)?.moves.find(m => m.uci === move)?.book ?? null;
+}
+
+export function isBookMove(book: OpeningBook, game: Game) {
+  return bookEvaluation(book, game) !== null;
 }
 
 export function openingName(book: OpeningBook, game: Game) {
@@ -78,10 +83,14 @@ function readMoves(key: string, entries: unknown) {
   const moves: OpeningMove[] = [];
   for (const entry of entries) {
     if (!Array.isArray(entry) || entry.length !== 5) throw new Error("Invalid opening move in " + key);
-    const [uci, white, draws, black, book] = entry;
-    if (!isMove(uci) || !isCount(white) || !isCount(draws) || !isCount(black) || typeof book !== "boolean") {
+    const [uci, white, draws, black, scores] = entry;
+    if (!isMove(uci) || !isCount(white) || !isCount(draws) || !isCount(black)) {
       throw new Error("Invalid opening move in " + key);
     }
+    if (scores !== null && (!Array.isArray(scores) || scores.length !== 2 || !scores.every(Number.isSafeInteger))) {
+      throw new Error("Invalid opening evaluation in " + key);
+    }
+    const book = scores && { before: scores[0], after: scores[1] };
     if (moves.some(move => move.uci === uci)) throw new Error(`Duplicate opening move ${uci} in ${key}.`);
     moves.push({ uci, white, draws, black, book });
   }

@@ -54,20 +54,20 @@ export function MoveList(props: HistoryProps & {
           const ply = () => index() + 1;
           const quality = () => props.analysis?.[ply()]?.quality;
           const analyzing = () => props.searches?.includes(game);
-          const status = () => analyzing() ? "Analyzing" : "Pending";
+          const status = () => analyzing() ? "Analyzing" : quality() ?? "Pending";
           return (
             <>
               <Show when={turn === "white" || index() === 0}>
                 <span>{String(fullmove)}.</span>
                 <Show when={turn === "black"}><span>…</span></Show>
               </Show>
-              <button data-quality={quality()} aria-description={props.analysis ? quality() ?? status() : undefined}
+              <button data-quality={quality()} aria-description={props.analysis ? status() : undefined}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
                 {lastMoveText(game)}
                 <Show when={props.analysis}>
                   <span class={styles.moveGrade}>
                     <Show when={analyzing()}><PanelSpinner /></Show>
-                    <Show when={quality()}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
+                    <Show when={!analyzing() && quality()}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
                   </span>
                 </Show>
               </button>

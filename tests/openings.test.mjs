@@ -15,6 +15,12 @@ test("Explore lists distinct personal variations", () => {
 });
 
 test("every continuation in the wider statistics is legal and ordered by frequency", () => {
+  const scores = new Map();
+  function checkScore(key, score) {
+    assert.ok(Number.isSafeInteger(score));
+    if (scores.has(key)) assert.equal(score, scores.get(key));
+    scores.set(key, score);
+  }
   for (const [key, position] of book.positions) {
     const game = createGame(key + " 0 1");
     const legal = new Map(game.moves.map(move => [uci(move), move]));
@@ -28,6 +34,8 @@ test("every continuation in the wider statistics is legal and ordered by frequen
       if (!row.book) continue;
       const next = applyMove(game, legal.get(row.uci));
       assert.ok(!next.result);
+      checkScore(key, row.book.before);
+      checkScore(next.key, row.book.after);
       if (position.white?.moves.includes(row) || position.black?.moves.includes(row)) continue;
       assert.ok(count >= total / 1000 && count >= (book.positions.has(next.key) ? 5 : 20));
     }
@@ -89,7 +97,7 @@ test("opening names do not excuse losing moves", () => {
 test("malformed lines and statistics fail at load", () => {
   assert.throws(() => readOpeningBook([], []), /lines/);
   assert.throws(() => readOpeningBook(book.lines, [["key", "", [["e2e4", 1, -1, 0, true]]]]), /move/);
-  const entry = ["e2e4", 1, 2, 3, true];
+  const entry = ["e2e4", 1, 2, 3, [20, 15]];
   const read = moves => readOpeningBook(book.lines, [[start.key, "", moves]]);
   const choices = (moves, variations = [0]) => readOpeningBook(book.lines, [
     [start.key, "", [entry], moves, ["e2e4"], variations, [1]],
@@ -102,8 +110,9 @@ test("malformed lines and statistics fail at load", () => {
   assert.throws(() => choices(["d2d4"]), /Unknown repertoire/);
   assert.throws(() => choices(["e2e4", "e2e4"]), /Invalid repertoire/);
   assert.throws(() => choices([]), /Missing repertoire/);
+  assert.throws(() => read([["e2e4", 1, 2, 3, [20, null]]]), /evaluation/);
   assert.throws(() => read([entry, entry]), /Duplicate/);
-  assert.throws(() => read([["e2e4", 0, 0, 0, true]]), /No games/);
+  assert.throws(() => read([["e2e4", 0, 0, 0, [0, 0]]]), /No games/);
   assert.throws(() => read([["e2e2", 1, 2, 3, true]]), /move/);
   assert.throws(() => readOpeningBook(book.lines, [["key", "", [entry]]]), /initial/);
 });

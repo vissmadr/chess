@@ -27,10 +27,6 @@ export function Analysis(props: HistoryProps & {
   });
   const selected = () => props.line[props.cursor];
   const inBook = (index: number) => review().lastBook > 0 && index <= review().lastBook;
-  const best = () => {
-    const game = selected();
-    return game && results().get(game)?.[0];
-  };
   const cards = createMemo(() => {
     const game = selected();
     const position = review().positions[props.cursor];
@@ -38,7 +34,7 @@ export function Analysis(props: HistoryProps & {
     // A puzzle or workout can start after a setup move outside this line.
     const before = props.line[props.cursor - 1] ?? game;
     const move = props.cursor ? game.lastMove : null;
-    const candidates = inBook(props.cursor - 1) ? [] : results().get(before) ?? [];
+    const candidates = results().get(before) ?? [];
     const book = inBook(props.cursor) ? props.book ?? undefined : undefined;
     return reviewCards(before, move, position, candidates, book);
   });
@@ -99,7 +95,7 @@ export function Analysis(props: HistoryProps & {
           <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go}
             positions={review().positions} lastBook={review().lastBook} />
         </Show>
-        <OutcomeBar game={count() ? selected() : undefined} best={best()} inBook={inBook(props.cursor)} />
+        <OutcomeBar active={count() > 0} chances={review().positions[props.cursor]?.outcomes} />
       </div>
       <Show when={hasError()}>
         <ErrorNotice message="Analysis unavailable." action={{ label: "Retry analysis", run: () => setFailed(undefined) }} />

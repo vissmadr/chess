@@ -11,5 +11,6 @@ https://database.lichess.org/#broadcasts
 Games filtered by starting position, result and rating, with matching repeat
 broadcasts removed. Results aggregated by position and move for the opening
 lines above and the personal repertoire, then screened with Lozza 12.
+Opening evaluations from Stockfish 19 Lite at depth 16.
 The resulting dataset is distributed under CC BY-SA 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/

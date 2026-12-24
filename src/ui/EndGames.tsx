@@ -1,4 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js";
+import type { JSX } from "solid-js";
 import { drills, themes } from "../endgames/catalog.ts";
 import type { Theme } from "../endgames/catalog.ts";
 import { createDrillPicker, drillExample, drillPosition, drillResult, exampleStep } from "../endgames/drills.ts";
@@ -14,17 +15,8 @@ type Page = "Themes" | Theme | "Board";
 export type EndGame = DrillSession & { example: readonly [Game, ...Game[]] };
 
 const symbols: Record<Theme, Piece> = {
-  Checkmates: "K", Pawn: "P", "Minor Piece": "B", Rook: "R", Queen: "Q", Imbalances: "N",
+  Checkmates: "K", Pawn: "P", "Minor Piece": "N", Rook: "R", Queen: "Q", Imbalances: "B",
 };
-
-function ThemeIcon(props: { theme: Theme }) {
-  return (
-    <span class={styles.symbol} data-theme={props.theme}>
-      <PieceIcon piece={symbols[props.theme]} />
-      <Show when={props.theme === "Imbalances"}><PieceIcon piece="r" /></Show>
-    </span>
-  );
-}
 
 export function createEndGames(
   session: () => EndGame | undefined,
@@ -125,32 +117,26 @@ export function createEndGames(
     });
   });
 
-  function Heading(props: { title: string; back: Page }) {
+  function Heading(props: { title: string; back: Page; children?: JSX.Element }) {
     return (
-      <div class={styles.heading}>
-        <button aria-label={"Back to " + props.back} onClick={() => setPage(props.back)}>
-          <Icon name="previous" />
-        </button>
+      <button class={styles.heading} aria-label={props.title + ", Back to " + props.back}
+        onClick={() => setPage(props.back)}>
+        <Icon name="previous" />
         <strong>{props.title}</strong>
-      </div>
+        {props.children}
+      </button>
     );
   }
 
   function Home() {
     return (
-      <>
-        <div class={styles.title}>
-          <div class={styles.promotion}><PieceIcon piece="Q" /><PieceIcon piece="P" /></div>
-          <strong>End Games</strong>
-        </div>
-        <div class={styles.list}>
-          <For each={themes}>{theme => (
-            <button onClick={() => setPage(theme)}>
-              <ThemeIcon theme={theme} />{theme}<Icon name="next" />
-            </button>
-          )}</For>
-        </div>
-      </>
+      <div class={styles.list}>
+        <For each={themes}>{theme => (
+          <button class={styles.row} onClick={() => setPage(theme)}>
+            <PieceIcon piece={symbols[theme]} />{theme}<Icon name="next" />
+          </button>
+        )}</For>
+      </div>
     );
   }
 
@@ -163,15 +149,14 @@ export function createEndGames(
     };
     return (
       <>
-        <div class={styles.topic}>
-          <Heading title={drill().name} back={drill().group} />
+        <Heading title={drill().name} back={drill().group}>
           <span class={styles.goal} role="img" aria-label={goal()} title={goal()}>
             <Switch fallback={<Icon name="trophy" />}>
               <Match when={goal() === "Checkmate"}>#</Match>
               <Match when={goal() === "Draw or win"}>½</Match>
             </Switch>
           </span>
-        </div>
+        </Heading>
         <span class={layout.spoken} role="status">{result() ?? suggestion() ?? goal()}</span>
         <div class={styles.actions}>
           <button class={missed() ? layout.primary : ""} aria-keyshortcuts={missed() ? "S Shift+S" : "Shift+S"}
@@ -198,15 +183,12 @@ export function createEndGames(
       <Switch fallback={<Home />}>
         <Match when={active()}>{current => <Topic current={current()} />}</Match>
         <Match when={themes.find(theme => theme === page())}>{theme => (
-          <>
+          <div class={styles.list}>
             <Heading title={theme()} back="Themes" />
-            <div class={styles.hero}><ThemeIcon theme={theme()} /></div>
-            <div class={styles.list}>
-              <For each={drills.filter(item => item.group === theme())}>{drill => (
-                <button onClick={() => begin(pick(drill))}>{drill.name}<Icon name="next" /></button>
-              )}</For>
-            </div>
-          </>
+            <For each={drills.filter(item => item.group === theme())}>{drill => (
+              <button class={styles.row} onClick={() => begin(pick(drill))}>{drill.name}<Icon name="next" /></button>
+            )}</For>
+          </div>
         )}</Match>
       </Switch>
     );

@@ -1,33 +1,3 @@
-.title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 1.35rem;
-}
-
-.promotion {
-  position: relative;
-  width: clamp(3rem, 10cqh, 5rem);
-  aspect-ratio: 1;
-}
-
-.promotion canvas {
-  display: block;
-  width: 100%;
-  transform: translateX(12%);
-}
-
-.promotion canvas + canvas {
-  position: absolute;
-  width: 70%;
-  left: -20%;
-  bottom: 0;
-}
-
-.topic {
-  position: relative;
-}
-
 .actions {
   display: grid;
   grid-template-columns: 1fr 1.15fr 1.7fr;
@@ -41,32 +11,9 @@
 }
 
 .goal {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  width: 2rem;
   color: var(--gold);
   font-size: 1.25rem;
   font-weight: 700;
-}
-
-.heading {
-  display: grid;
-  grid-template-columns: 2rem 1fr 2rem;
-  align-items: center;
-  text-align: center;
-  font-size: 1.05rem;
-}
-
-.heading button {
-  min-height: 2rem;
-  padding: 0;
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
 }
 
 .list {
@@ -74,79 +21,46 @@
   gap: .5rem;
 }
 
-.list button {
-  min-height: clamp(2.8rem, 9cqh, 4.5rem);
+.heading, .row {
+  height: clamp(2.6rem, 9cqh, 4.5rem);
+  padding-block: 0;
+  line-height: 1.15;
+}
+
+.heading {
+  display: grid;
+  grid-template-columns: 2rem 1fr 2rem;
+  place-items: center;
+  padding-inline: 0;
+  gap: 0;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.heading > svg {
+  color: var(--muted);
+}
+
+.row {
   justify-content: flex-start;
   text-align: left;
   gap: .8rem;
-  padding: .3rem 1rem;
+  padding-inline: 1rem;
 }
 
-.list svg {
+.row svg {
   margin-left: auto;
   flex: none;
   color: var(--muted);
 }
 
-.symbol {
-  position: relative;
-  display: inline-flex;
+.row canvas {
   width: 2.4rem;
-  aspect-ratio: 1;
   flex: none;
 }
 
-.symbol canvas {
-  width: 100%;
-}
-
-.symbol[data-theme="Checkmates"] {
-  transform: rotate(75deg);
-}
-
-.symbol[data-theme="Imbalances"] canvas {
-  position: absolute;
-  width: 80%;
-  bottom: 0;
-  left: -.1em;
-}
-
-.symbol[data-theme="Imbalances"] canvas + canvas {
-  left: 32%;
-  bottom: 16%;
-}
-
-.hero {
-  text-align: center;
-  line-height: 0;
-}
-
-.hero .symbol {
-  width: clamp(3rem, 12cqh, 5rem);
-}
-
-@container (height < 40rem) {
-  .title {
-    flex-direction: row;
-    justify-content: center;
-    gap: .75rem;
-    font-size: 1.15rem;
-  }
-
-  .promotion {
-    width: 3rem;
-  }
-}
-
 @container (height < 34rem) {
-  .hero, .title {
-    display: none;
-  }
-  .list button {
-    min-height: 2.6rem;
-    padding-block: .2rem;
-  }
-  .symbol {
+  .row canvas {
     width: 2rem;
   }
 }

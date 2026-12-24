@@ -5,7 +5,7 @@ import { isCount, isPuzzleProgress, isResultId } from "../src/progress.ts";
 import type { Result } from "../src/progress.ts";
 import { isPuzzleId, ratingLimits } from "../src/puzzles.ts";
 
-// Existing profiles store the names used before the End Games catalog.
+// Existing profiles store the names used before the Endgames catalog.
 const previousDrills = new Set([
   "Queen", "Rook", "Two rooks", "Two bishops", "Bishop and knight", "King and pawn · Key squares",
   "Defend with opposition", "Catch the pawn", "Pawn races", "Lucena", "Philidor", "Rook against a pawn",

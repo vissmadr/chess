@@ -49,7 +49,7 @@ const sessionTools = {
   opening: "Repertoire",
   puzzle: "Puzzles",
   program: "Programs",
-  drill: "End Games",
+  drill: "Endgames",
   explore: "Explore",
   workout: "Workout",
 } as const;
@@ -108,7 +108,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFlipped(first.position.turn === "black");
   });
   const openingsVisible = () => tool() === "Repertoire";
-  const drillsVisible = () => tool() === "End Games";
+  const drillsVisible = () => tool() === "Endgames";
   const activeWorkout = createMemo(() => {
     const current = session();
     if (tool() === "Workout" && current?.kind === "workout") return current.step;
@@ -207,9 +207,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFlipped(saved.flipped);
   }
 
-  function selectTool(selected: Tool) {
-    const next = selected === tool() ? "Play" : selected;
-    if (next === tool()) return computer.stop();
+  function selectTool(next: Tool) {
+    if (next === tool()) return;
     batch(() => {
       if (editor.unlocked()) editor.close();
       if (tool() === "Play" || drillsVisible()) computer.stop();
@@ -261,14 +260,14 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   const advance: Partial<Record<Tool, () => void>> = {
     Coordinates: trainer.toggleTimer,
-    "End Games": drills.advance,
+    Endgames: drills.advance,
     Puzzles: practice.startOrAdvance,
     Programs: practice.startOrAdvance,
     Repertoire: openings.startOrAdvance,
     Workout: workout.shortcut,
   };
   const retry: Partial<Record<Tool, () => void>> = {
-    "End Games": drills.retry,
+    Endgames: drills.retry,
     Puzzles: practice.retry,
     Programs: practice.retry,
   };
@@ -402,7 +401,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       <div class={styles.table}>
         <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
-        <Board config={settings.config()} pieceBrightness={settings.pieceBrightness()}
+        <Board config={settings.config()} pieceBrightness={settings.pieceBrightness()} pieceSize={settings.pieceSize()}
           game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           played={history().played} input={practice.boardAction() ?? boardInput()} editor={editor.board()}
           training={trainingCoordinates() ? trainer.board() : undefined}
@@ -444,7 +443,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             <practice.ProgramControls />
           </ToolPanel>
         </Show>
-        <ToolPanel title="End Games">
+        <ToolPanel title="Endgames">
           <div class={styles.stack} aria-busy={drills.probing()}>
             <drills.Controls />
             <Show when={activeDrill()}>

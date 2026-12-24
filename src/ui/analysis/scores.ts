@@ -1,12 +1,14 @@
 import type { Candidate } from "../../engines/types.ts";
 import type { Game } from "../../rules/index.ts";
 
-export function scoreText({ score, mate }: Candidate) {
+export type Evaluation = Pick<Candidate, "score" | "mate" | "forcedDraw">;
+
+export function scoreText({ score, mate }: Evaluation) {
   const sign = score > 0 ? "+" : score < 0 ? "−" : "";
   return sign + (mate ? "M" + Math.abs(score) : (Math.abs(score) / 100).toFixed(2));
 }
 
-export function chances(game: Game, best?: Candidate): [number, number] {
+export function chances(game: Game, best?: Evaluation): [number, number] {
   if (game.result === "Checkmate") return game.position.turn === "black" ? [100, 0] : [0, 100];
   if (game.result || best?.forcedDraw) return [0, 0];
   if (!best) throw new Error("Missing best move for an unfinished game.");

@@ -83,7 +83,7 @@ export function OpeningExplorer(props: {
                 onMouseEnter={() => props.preview(move)} onMouseLeave={() => props.preview(undefined)}
                 onFocus={() => props.preview(move)} onBlur={() => props.preview(undefined)}
                 disabled={!props.canPlay} onClick={() => props.play(move)}>
-                <span data-book={row.book}>{san}</span>
+                <span data-book={!!row.book}>{san}</span>
                 <span>{count ? count.toLocaleString() : "—"}</span>
                 <Show when={count} fallback={<span>—</span>}>
                   <span class={styles.results}>

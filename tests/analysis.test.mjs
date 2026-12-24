@@ -10,42 +10,50 @@ function result(game, score) {
   return [{ move: game.moves[0], mate: false, score }];
 }
 
+const bookScores = { before: 25, after: 12 };
+
 function openingBook(...moves) {
   const positions = new Map();
   for (const game of moves) {
-    const move = { uci: uci(game.lastMove), white: 100, draws: 100, black: 100, book: true };
+    const move = { uci: uci(game.lastMove), white: 100, draws: 100, black: 100, book: bookScores };
     positions.set(game.previous.key, { moves: [move] });
   }
   return { positions, lines: [] };
 }
 
-test("analysis skips the whole book and grades the first deviation from equality", () => {
+test("analysis plots stored book scores and waits for a live baseline to grade the deviation", () => {
   const start = createGame();
   const white = play(start, "e2e4");
   const black = play(white, "e7e5");
   const line = [start, white, black];
   const results = new WeakMap();
   const book = openingBook(white, black);
+  book.positions.get(white.key).moves[0].book = { before: 12, after: -8 };
   const review = () => reviewLine(line, results, book);
   assert.equal(review().pending.size, 0);
-  assert.deepEqual(review().positions, [{ quality: undefined }, { quality: "Book" }, { quality: "Book" }]);
+  assert.deepEqual(review().positions.map(p => p.quality), [undefined, "Book", "Book"]);
+  assert.deepEqual(review().positions.map(p => p.score), ["+0.25", "+0.12", "−0.08"]);
+  assert.ok(review().positions[0].advantage > 0);
+  assert.ok(review().positions[2].advantage < 0);
   assert.deepEqual([...reviewLine(line, results, null).pending], line);
 
   const deviation = play(black, "e1e2");
   line.push(deviation);
   assert.equal(review().lastBook, 2);
-  assert.deepEqual([...review().pending], [deviation]);
-  results.set(black, result(black, -300));
-  assert.deepEqual([...review().pending], [deviation]);
-  assert.deepEqual(review().positions.map(p => p.quality), [undefined, "Book", "Book", undefined]);
-  assert.deepEqual(review().positions[2], { quality: "Book" });
+  assert.deepEqual([...review().pending], [black, deviation]);
   results.set(deviation, result(deviation, -300));
+  assert.deepEqual([...review().pending], [black]);
+  assert.equal(review().positions[2].score, "−0.08");
+  assert.equal(review().positions[3].quality, undefined);
+  results.set(black, result(black, -300));
   assert.equal(review().positions[2].quality, "Book");
-  assert.deepEqual(review().positions[2], { quality: "Book" });
-  assert.equal(review().positions[3].quality, "Blunder");
+  assert.equal(review().positions[2].score, "−3.00");
+  assert.equal(review().positions[3].quality, "Good");
   assert.equal(review().pending.size, 0);
+  results.set(black, [{ move: deviation.lastMove, score: -300, mate: false }]);
+  assert.equal(review().positions[3].quality, "Best");
   line.pop();
-  assert.equal(review().positions[2].score, undefined);
+  assert.equal(review().positions[2].score, "−0.08");
 });
 
 test("analysis keeps grading after a transposition back into theory", () => {
@@ -129,7 +137,7 @@ test("checkmate and draws finish the graph without another search", () => {
   const review = reviewLine([before, mate], results, openingBook(mate));
   assert.equal(review.pending.size, 0);
   assert.equal(review.positions[0].score, "−M1");
-  assert.deepEqual(review.positions[1], { score: "0–1", evaluation: -Infinity, advantage: -100, quality: "Best" });
+  assert.deepEqual(review.positions[1], { score: "0–1", evaluation: -Infinity, outcomes: [0, 100], advantage: -100, quality: "Best" });
 
   const endgame = createGame("8/8/8/8/8/2k5/8/Kr6 w - - 0 1");
   const draw = play(endgame, "a1b1");
@@ -250,9 +258,9 @@ test("book suggestions keep the played move and use up to three approved moves i
   const choices = () => reviewCards(start, white.lastMove, { quality: "Book" }, [], book);
   assert.deepEqual(choices(), [{ label: "e4", quality: "Book" }]);
   const rows = book.positions.get(start.key).moves;
-  rows.push({ uci: "a2a3", book: false }, { uci: "d2d4", book: true });
+  rows.push({ uci: "a2a3", book: null }, { uci: "d2d4", book: bookScores });
   assert.equal(choices().length, 2);
-  rows.push({ uci: "g1f3", book: true }, { uci: "c2c4", book: true });
+  rows.push({ uci: "g1f3", book: bookScores }, { uci: "c2c4", book: bookScores });
   assert.deepEqual(choices().map(option => option.label), ["e4", "d4", "Nf3"]);
   assert.deepEqual(reviewCards(start, null, { quality: undefined }, [], book), choices());
 });
@@ -266,18 +274,19 @@ test("6.Nbd2 keeps its grade card when the book ends at 5...Be7", () => {
   line.push(game);
   const review = reviewLine(line, new WeakMap(), openings);
   assert.equal(review.lastBook, 10);
-  assert.deepEqual([...review.pending], [game]);
+  assert.deepEqual([...review.pending], [game.previous, game]);
+  const alternatives = [candidate(game.previous, "b1c3", 0)];
   const suggestions = score => {
-    const results = new WeakMap([[game, result(game, score)]]);
+    const results = new WeakMap([[game.previous, alternatives], [game, result(game, score)]]);
     const position = reviewLine(line, results, openings).positions.at(-1);
-    return reviewCards(game.previous, game.lastMove, position, []);
+    return reviewCards(game.previous, game.lastMove, position, alternatives);
   };
-  assert.deepEqual(suggestions(-40), [{ label: "Nbd2", quality: "Good" }]);
+  assert.deepEqual(suggestions(-40), [{ label: "Nbd2", quality: "Good" }, { label: "Nc3", quality: "Best" }]);
   assert.equal(suggestions(-400)[0].label, "Nbd2");
   assert.equal(suggestions(-400)[0].quality, "Blunder");
 });
 
-test("every legal move at a book endpoint gets a card without searching the book", () => {
+test("every legal move at a book endpoint gets a card using one live book search", () => {
   const seen = new Set();
   const sides = new Set();
   for (const [key, position] of openings.positions) {
@@ -293,10 +302,12 @@ test("every legal move at a book endpoint gets a card without searching the book
         const line = [start, end, game];
         const results = new WeakMap();
         const pending = reviewLine(line, results, openings).pending;
-        assert.deepEqual([...pending], game.result ? [] : [game]);
+        assert.deepEqual([...pending], game.result ? [end] : [end, game]);
+        results.set(end, result(end, 0));
         if (!game.result) results.set(game, result(game, 0));
         const position = reviewLine(line, results, openings).positions[2];
         const cards = reviewCards(game.previous, game.lastMove, position, []);
+        assert.ok(position.quality);
         assert.equal(cards.length, 1, end.key);
         assert.equal(cards[0].label, notation(end, move));
         assert.ok(position.score);
@@ -317,7 +328,7 @@ test("poor moves stay in the played card without unverified alternatives for eit
     const book = openingBook(end);
     for (const [loss, grade] of [[60, "Inaccuracy"], [120, "Mistake"], [400, "Blunder"]]) {
       const score = end.position.turn === "white" ? -loss : loss;
-      const results = new WeakMap([[game, result(game, score)]]);
+      const results = new WeakMap([[end, [{ move: end.moves[1], score: 0, mate: false }]], [game, result(game, score)]]);
       const position = reviewLine([end.previous, end, game], results, book).positions[2];
       assert.equal(position.quality, grade);
       assert.deepEqual(reviewCards(end, game.lastMove, position, []), [
@@ -345,7 +356,7 @@ test("a less popular book move leads its two most frequent alternatives", () => 
   const start = createGame();
   const white = play(start, "g1f3");
   const book = openingBook(white);
-  book.positions.get(start.key).moves.unshift(...["e2e4", "d2d4", "c2c4"].map(uci => ({ uci, book: true })));
+  book.positions.get(start.key).moves.unshift(...["e2e4", "d2d4", "c2c4"].map(uci => ({ uci, book: bookScores })));
   const cards = reviewCards(start, white.lastMove, { quality: "Book" }, [], book);
   assert.deepEqual(cards.map(card => card.label), ["Nf3", "e4", "d4"]);
   assert.ok(cards.every(card => card.quality === "Book" && !("score" in card)));

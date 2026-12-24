@@ -1,15 +1,17 @@
 import type { Candidate } from "../../engines/types.ts";
-import { isBookMove } from "../../openings/index.ts";
+import { bookEvaluation } from "../../openings/index.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import { applyMove, findUciMove, notation, pieceAt, uci } from "../../rules/index.ts";
 import type { Game, LegalMove } from "../../rules/index.ts";
 import { pieceValue } from "../material.ts";
 import { chances, scoreText } from "./scores.ts";
+import type { Evaluation } from "./scores.ts";
 
 type Quality = "Book" | "Brilliant" | "Great" | "Best" | "Good" | "Inaccuracy" | "Mistake" | "Blunder";
 
 export type AnalyzedPosition = Readonly<{
   score?: string;
+  outcomes?: readonly [number, number];
   evaluation?: number;
   advantage?: number;
   quality: Quality | undefined;
@@ -76,7 +78,7 @@ function gradeLoss(before: Game, change: number) {
 }
 
 // Mate outranks any centipawn score, even when both win estimates round to 100%.
-function evaluation(candidate: Candidate) {
+function evaluation(candidate: Evaluation) {
   if (candidate.forcedDraw) return 0;
   if (candidate.mate) return candidate.score > 0 ? Infinity : -Infinity;
   return candidate.score;
@@ -144,46 +146,47 @@ export function reviewCards(
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonly Candidate[]>, book?: OpeningBook | null) {
   const positions: AnalyzedPosition[] = [];
   const pending = new Set<Game>();
-  let lastBook = 0;
-
+  const opening: number[] = [];
   for (const [index, game] of line.entries()) {
     if (!index) continue;
-    if (!book || !isBookMove(book, game)) break;
-    lastBook = index;
+    const scores = book && bookEvaluation(book, game);
+    if (!scores) break;
+    if (index === 1) opening.push(scores.before);
+    opening.push(scores.after);
   }
 
-  const firstSearch = lastBook > 0 || line.length === 1 ? lastBook + 1 : 0;
+  const lastBook = Math.max(0, opening.length - 1);
+  const hasDeviation = line.length > lastBook + 1;
   for (const [index, game] of line.entries()) {
-    if (index < firstSearch) {
-      positions.push({ quality: index ? "Book" : undefined });
-      continue;
-    }
-
-    let quality: Quality | undefined;
-    const best = results.get(game)?.[0];
+    const stored = opening[index];
+    let quality: Quality | undefined = index > 0 && stored !== undefined ? "Book" : undefined;
+    // Search both sides of the first deviation with the same engine and budget.
+    const live = hasDeviation && index >= lastBook;
+    const candidate = live ? results.get(game)?.[0] : undefined;
+    if (live && !candidate && !game.result) pending.add(game);
+    const best = candidate ?? (stored === undefined ? undefined : { score: stored, mate: false });
     if (!best && !game.result) {
-      pending.add(game);
       positions.push({ quality });
       continue;
     }
 
-    const [white, black] = chances(game, best);
+    const outcomes = chances(game, best);
+    const [white, black] = outcomes;
     const advantage = white - black;
     const before = positions.at(-1);
-    if (before?.quality === "Book" && game.previous) {
-      // The book has no engine score, so measure the first deviation from equality.
-      quality = game.result === "Checkmate" ? "Best" : gradeLoss(game.previous, advantage);
-    } else if (before?.advantage !== undefined) {
-      const candidates = game.previous && results.get(game.previous);
-      if (!game.previous || !game.lastMove || !candidates?.[0]) throw new Error("Missing baseline for move analysis.");
-      const isBest = game.result === "Checkmate" || uci(game.lastMove) === uci(candidates[0].move);
-      quality = isBest
-        ? gradeBest(game, candidates[1], before.advantage, advantage)
-        : gradeLoss(game.previous, advantage - before.advantage);
+    if (index > lastBook && before?.advantage !== undefined) {
+      if (!game.previous || !game.lastMove) throw new Error("Missing move history.");
+      const candidates = results.get(game.previous);
+      if (candidates?.[0]) {
+        const isBest = game.result === "Checkmate" || uci(game.lastMove) === uci(candidates[0].move);
+        quality = isBest
+          ? gradeBest(game, candidates[1], before.advantage, advantage)
+          : gradeLoss(game.previous, advantage - before.advantage);
+      }
     }
     const outcome = game.result === "Checkmate" ? (white ? "1–0" : "0–1") : "½–½";
     const value = best ? evaluation(best) : game.result === "Checkmate" ? (white ? Infinity : -Infinity) : 0;
-    positions.push({ score: best ? scoreText(best) : outcome, evaluation: value, advantage, quality });
+    positions.push({ score: best ? scoreText(best) : outcome, evaluation: value, outcomes, advantage, quality });
   }
   return { positions, pending, lastBook };
 }
