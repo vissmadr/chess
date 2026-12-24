@@ -5,6 +5,7 @@ import { drillExample, drillPosition, drillResult } from "../endgames/drills.ts"
 import type { DrillSession } from "../endgames/drills.ts";
 import { bestTimes, readScores } from "../endgames/scores.ts";
 import type { Score } from "../endgames/scores.ts";
+import { probe } from "../endgames/tablebase.ts";
 import type { Game, Piece } from "../rules/index.ts";
 import { stopwatch } from "./coordinate-training";
 import { ErrorNotice } from "./ErrorNotice";
@@ -37,6 +38,9 @@ export function createEndGames(
   cursor: () => number,
   start: (selection: EndGame) => void,
   go: (index: number) => void,
+  atEnd: () => boolean,
+  respond: (next: Game) => void,
+  finishPromotion: () => void,
 ) {
   const first = drills[0];
   if (!first) throw new Error("Missing first endgame.");
@@ -54,9 +58,12 @@ export function createEndGames(
     return current.learn ? "Learn" : "Practice";
   }
 
+  const [verified, setVerified] = createSignal<Game>();
   const result = createMemo(() => {
     const current = active();
-    if (current) return drillResult(current, game(), current.example.at(-1));
+    if (!current) return;
+    if (verified() === game()) return "Complete";
+    return drillResult(current, game(), current.example.at(-1));
   });
   const complete = () => result() === "Complete";
   const missed = () => result() === "Try again";
@@ -130,13 +137,50 @@ export function createEndGames(
     else if (!challenge() && complete()) next();
   }
 
-  function reply() {
+  const opponent = createMemo(() => {
     const current = active();
-    if (!current || current.learn || result() || game().position.turn === current.side) return;
-    const position = current.example[cursor()];
-    if (position?.key !== game().key || position.repetitionCount !== game().repetitionCount) return;
+    if (current && !current.learn && atEnd() && !result() && game().position.turn !== current.side) return current;
+  });
+
+  const reply = createMemo(() => {
+    const current = opponent();
+    if (!current) return;
+    // A transposition can have different repetition or fifty-move rights.
+    let position: Game | null = game();
+    for (let i = cursor(); i >= 0; i--) {
+      if (!position || current.example[i]?.key !== position.key) return;
+      position = position.previous;
+    }
     return current.example[cursor() + 1]?.lastMove;
-  }
+  });
+
+  const [unavailable, setUnavailable] = createSignal(false);
+  const [attempt, setAttempt] = createSignal(0);
+  const probing = () => !!opponent() && !reply() && !unavailable();
+
+  createEffect(() => {
+    attempt();
+    setUnavailable(false);
+    const current = opponent();
+    if (!current || reply()) return;
+    const board = game();
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    const lookup = probe(board, import.meta.env.BASE_URL + "three-piece.bin.gz", signal);
+    const pause = new Promise(resolve => window.setTimeout(resolve, 350));
+    Promise.all([lookup, pause]).then(([{ next, outcome }]) => {
+      if (controller.signal.aborted || game() !== board) return;
+      if (outcome === "loss" && drillResult(current, board, board) === "Complete") {
+        setVerified(board);
+        finishPromotion();
+      } else respond(next);
+    }, error => {
+      if (controller.signal.aborted || game() !== board) return;
+      console.error("Endgame lookup failed.", error);
+      setUnavailable(true);
+    });
+  });
 
   // Time the player's turns only, independent of engine speed and transition delays.
   let spent = 0;
@@ -342,5 +386,8 @@ export function createEndGames(
     );
   }
 
-  return { Controls, active, challenge, reply, result, startOrAdvance, retry, leave };
+  return {
+    Controls, active, challenge, reply, result, startOrAdvance, retry, leave,
+    probing, unavailable, retryProbe: () => setAttempt(n => n + 1),
+  };
 }

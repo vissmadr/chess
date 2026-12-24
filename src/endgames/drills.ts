@@ -1,4 +1,4 @@
-import { applyMove, applyUciMove, claimDraw, colorOf, createGame, pieceAt } from "../rules/index.ts";
+import { applyUciMove, claimDraw, colorOf, createGame, drawClaim } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
 import type { Drill } from "./catalog.ts";
 
@@ -39,66 +39,25 @@ export function drillExample(selection: DrillSession): readonly [Game, ...Game[]
   return line;
 }
 
-function safeMajor(game: Game, side: Color) {
-  return game.position.squares.flat().some((piece, square) => {
-    if (!piece || colorOf(piece) !== side) return false;
-    const kind = piece.toLowerCase();
-    return (kind === "q" || kind === "r") && !game.moves.some(move => move.capture === square);
-  });
-}
-
-// A queen in front of the pawn blocks it. From behind, it needs a clear
-// file and a defending king too far away to protect the promotion square.
-function stopsPawn(game: Game, side: Color, queen: number) {
-  const { squares } = game.position;
-  if (pieceAt(squares, queen) !== (side === "white" ? "Q" : "q")) return false;
-  if (game.moves.some(move => move.capture === queen)) return false;
-  const board = squares.flat();
-  const pawn = board.indexOf(side === "white" ? "p" : "P");
-  if (pawn < 0 || pawn % 8 !== queen % 8) return false;
-  const step = side === "white" ? 8 : -8;
-  if (pawn + step === queen) return true;
-  if ((pawn - queen) * step < 0) return false;
-  for (let square = queen + step; square !== pawn; square += step) {
-    if (board[square]) return false;
+function wonEnding(game: Game, side: Color, verified: Game | undefined) {
+  if (game.position.turn === side || drawClaim(game)) return false;
+  const board = game.position.squares.flat();
+  const bareKing = board.every(piece => !piece || colorOf(piece) === side || piece.toLowerCase() === "k");
+  if (bareKing) {
+    return board.some((piece, square) => piece && /[qr]/i.test(piece)
+      && !game.moves.some(move => move.capture === square));
   }
-  const king = board.indexOf(side === "white" ? "k" : "K");
-  const promotionRow = side === "white" ? 7 : 0;
-  return Math.abs(Math.floor(king / 8) - promotionRow) >= 3;
-}
-
-function wonEnding(game: Game, side: Color, exampleEnd: Game | undefined) {
-  if (game.position.turn === side) return false;
-  const defenders = game.position.squares.flat().filter(piece =>
-    piece && colorOf(piece) !== side && piece.toLowerCase() !== "k");
-  if (!defenders.length) return safeMajor(game, side);
-
-  // A tablebase line may finish with other pieces still in play.
   const promotion = game.lastMove;
-  if (promotion?.promotion !== "q" && promotion?.promotion !== "r") return false;
-  if (game.moves.some(move => move.capture === promotion.to)) return false;
-  if (game.key === exampleEnd?.key) return true;
-  if (defenders.length !== 1) return false;
-  const pawn = defenders[0]?.toLowerCase() === "p";
-  return game.moves.every(reply => {
-    const next = applyMove(game, reply);
-    if (!next || next.result) return false;
-    return next.moves.some(move => {
-      if (move.capture === undefined && !(pawn && move.from === promotion.to)) return false;
-      const ending = applyMove(next, move);
-      if (!ending) return false;
-      if (ending.result) return ending.result === "Checkmate";
-      return move.capture !== undefined ? safeMajor(ending, side) : stopsPawn(ending, side, move.to);
-    });
-  });
+  return game.key === verified?.key && (promotion?.promotion === "q" || promotion?.promotion === "r")
+    && !game.moves.some(move => move.capture === promotion.to);
 }
 
-export function drillResult(selection: DrillSession, game: Game, exampleEnd?: Game) {
+export function drillResult(selection: DrillSession, game: Game, verifiedWin?: Game) {
   const { side } = selection;
   const { goal } = drillPosition(selection);
   if (game.result) {
     const success = game.result === "Checkmate" ? game.position.turn !== side : goal === "Draw or win";
     return success ? "Complete" : "Try again";
   }
-  if (goal === "Win" && wonEnding(game, side, exampleEnd)) return "Complete";
+  if (goal === "Win" && wonEnding(game, side, verifiedWin)) return "Complete";
 }

@@ -18,7 +18,6 @@ export type EnginePreset = Readonly<{
 }>;
 
 export type ComputerOptions = Readonly<{
-  drillSearch: EngineSearch;
   presets: readonly EnginePreset[];
   defaultIndex: number;
 }>;

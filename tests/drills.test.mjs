@@ -90,7 +90,8 @@ test("a hanging promotion stays live and stalemate takes precedence", () => {
 test("pawn races require an answer to every reply including counterpromotion", () => {
   const race = session("Intermediate Wins");
   const win = play(drillGame(race), "d6d7", "g3g2", "d7d8q");
-  assert.equal(drillResult(race, win), "Complete");
+  assert.equal(drillResult(race, win), undefined);
+  assert.equal(drillResult(race, win, drillExample(race).at(-1)), "Complete");
   const tied = play(createGame("8/4P2k/8/8/8/8/6p1/K7 w - - 0 1"), "e7e8q");
   assert.equal(drillResult(race, tied), undefined);
 });
@@ -148,7 +149,14 @@ test("Lucena requires a win while Philidor accepts a claimed draw", () => {
   const bridge = play(drillGame(lucena), "e1f1", "f7g6", "f1f4", "g6g7", "d8e7", "c2e2",
     "e7d6", "e2d2", "d6e6", "d2e2", "e6d5", "e2d2", "f4d4");
   assert.equal(drillResult(lucena, bridge), undefined);
-  assert.equal(drillResult(lucena, play(bridge, "g7h8", "d7d8q"), drillExample(lucena).at(-1)), "Complete");
+  const alternative = play(bridge, "g7h8", "d7d8q");
+  assert.equal(drillResult(lucena, alternative, drillExample(lucena).at(-1)), undefined);
+  assert.equal(drillResult(lucena, alternative, alternative), "Complete");
+  const line = drillExample(lucena);
+  assert.equal(line.at(-3).lastMove.promotion, "q");
+  assert.equal(drillResult(lucena, line.at(-3), line.at(-3)), undefined);
+  assert.equal(uci(line.at(-2).lastMove), "a8d8");
+  assert.equal(drillResult(lucena, line.at(-1)), "Complete");
   const repeat = ["a3b3", "h2g2", "b3a3", "g2h2"];
   const position = play(drillGame(philidor), ...repeat, ...repeat);
   assert.equal(drillResult(philidor, position), undefined);

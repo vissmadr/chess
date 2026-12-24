@@ -32,7 +32,7 @@ Press **1** through **9** to select a tool by its position from left to right. *
 
 In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The End Games panel controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Analysis and End Games from 250 to 3000 ms in 50 ms steps. It starts at 1000 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 1000 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
 
 **Play → Difficulty** defaults to Normal. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza limits search depth below Master and sometimes plays a lower-ranked move on Beginner, Easy and Normal. It can finish early at its depth limit. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
@@ -163,7 +163,7 @@ Each of the 29 topics has five positions. The goal symbol follows the selected p
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. Promotion can also finish a verified winning line with defenders left. An immediately capturable promotion or an unresolved race stays in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-The opponent follows the tablebase example while the position matches. On other lines it uses the engine and calculation time in **Settings** at full strength. **Play → Difficulty** has no effect. The time-limited engine can still miss a winning or drawing move. All practice runs locally. **Play → Previous board** restores the earlier game.
+Practice and Challenge use solved positions. Difficulty, engine choice and calculation time have no effect. The examples and a three-piece table ship with the app. For other moves, including positions close to a fifty-move claim, the app may send the current board and halfmove clock to the [Lichess tablebase](https://github.com/lichess-org/lila-tablebase#http-api). If a result is unavailable, the board waits for **Retry lookup**. **Play → Previous board** restores the earlier game.
 
 ## Coordinates
 

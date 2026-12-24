@@ -24,7 +24,6 @@ function engine(id: "lozza" | "stockfish", label: string, createWorker: () => Wo
     configure(milliseconds) {
       return {
         defaultIndex: 2,
-        drillSearch: createPlaySearch(createWorker, { milliseconds }),
         presets: levels.map(level => ({
           label: level.label, search: createPlaySearch(createWorker, { ...level[id], milliseconds }),
         })),

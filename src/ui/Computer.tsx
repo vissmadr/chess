@@ -10,7 +10,6 @@ export function createComputer(
   options: () => ComputerOptions,
   game: () => Game,
   canRequest: () => boolean,
-  drillReply: () => boolean,
   record: (next: Game) => void,
 ) {
   const [difficulty, setDifficulty] = createSignal(options().defaultIndex);
@@ -23,7 +22,7 @@ export function createComputer(
   const [once, setOnce] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   const searching = createMemo(() => canRequest()
-    && (once() || automatic()[game().position.turn] || (drillReply() && !failed())));
+    && (once() || automatic()[game().position.turn]));
   let awaitingReply: Game | undefined;
 
   function stop() {
@@ -76,7 +75,7 @@ export function createComputer(
   createEffect(() => {
     if (!searching()) return;
     const current = game();
-    const search = drillReply() ? options().drillSearch : preset().search;
+    const search = preset().search;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     const start = () => playTurn(current, search, controller.signal);
@@ -121,8 +120,7 @@ export function createComputer(
   }
 
   return {
-    Controls, stop, manualMove, searching, failed,
-    retry: () => setFailed(false),
+    Controls, stop, manualMove,
     replied: () => game().previous === awaitingReply,
   };
 }

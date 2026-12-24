@@ -134,7 +134,11 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const line = selection.learn ? selection.example : [selection.example[0]];
     start({ line, cursor: 0, session: { kind: "drill", selection, finish } });
     setFlipped(selection.side === "black");
-  }, setCursor);
+  }, setCursor, atEnd, next => record(next, true), () => {
+    const current = session();
+    if (current?.kind === "drill") current.finish();
+    setFeedback("success");
+  });
   const activeDrill = drills.active;
 
   function isDrillOpponent(color: Color) {
@@ -167,7 +171,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const boardPreview = createMemo(() => trainingCoordinates() ? undefined : keyboard.preview() ?? previewMove());
   const computer = createComputer(settings.computer, game,
     () => !promoting() && inPlayMode() && !!game().moves.length,
-    () => opponentTurn() && !drills.result() && !drills.reply() && atEnd(), next => record(next, true));
+    next => record(next, true));
   const players = createMemo(() => material(game()));
   const claim = createMemo(() => {
     if (activeDrill()) return opponentTurn() || activeDrill()?.learn ? null : drawClaim(game());
@@ -451,12 +455,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           </ToolPanel>
         </Show>
         <ToolPanel title="End Games">
-          <div class={styles.stack} aria-busy={opponentTurn() && computer.searching()}>
+          <div class={styles.stack} aria-busy={drills.probing()}>
             <drills.Controls />
             <Show when={activeDrill()}>
               <ClaimDraw />
-              <Show when={computer.failed()}>
-                <ErrorNotice message="Computer unavailable." action={{ label: "Retry computer move", run: computer.retry }} />
+              <Show when={drills.unavailable()}>
+                <ErrorNotice message="Tablebase unavailable." action={{ label: "Retry lookup", run: drills.retryProbe }} />
               </Show>
             </Show>
           </div>
