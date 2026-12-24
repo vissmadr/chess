@@ -25,8 +25,11 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
     let start: number | undefined;
     let points = "";
     for (const [i, position] of props.positions.entries()) {
-      if (position.advantage === undefined) continue;
-      const height = y(position.advantage);
+      // Join the first evaluation to the neutral point at the end of the book.
+      const joinBook = i > 0 && i === props.lastBook && props.positions[i + 1]?.advantage !== undefined;
+      const advantage = joinBook ? 0 : position.advantage;
+      if (advantage === undefined) continue;
+      const height = y(advantage);
       if (start === undefined) {
         start = i === 0 ? -5 : x(i);
         points = `${start},100 ${start},${height}`;

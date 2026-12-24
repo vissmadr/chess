@@ -3,13 +3,17 @@ import type { RecordedGame } from "../../pgn.ts";
 import { applyMove, lastMoveText, uci } from "../../rules/index.ts";
 import type { Color, Game } from "../../rules/index.ts";
 import { chances } from "./scores.ts";
+import { phaseOf, recurringPatterns } from "./workout-patterns.ts";
 
 const phases = ["Opening", "Middlegame", "Endgame"] as const;
 export const goals = ["Find mate", "Keep the advantage", "Defend", "Improve the position"] as const;
 type Goal = typeof goals[number];
-type Phase = typeof phases[number];
+type Phase = ReturnType<typeof phaseOf>;
+export type Selection = { record: RecordedGame; side: Color };
+export type Scores = Map<Game, readonly Candidate[]>;
 export type Exercise = {
   game: Game;
+  source: Selection;
   phase: Phase;
   goal: Goal;
   played: string;
@@ -18,51 +22,51 @@ export type Exercise = {
   reply: string;
 };
 
-function phaseOf(game: Game): Phase {
-  const pieces = game.position.squares.flat().filter(piece => piece && !/[pPkK]/.test(piece));
-  if (pieces.length <= 4) return "Endgame";
-  return game.position.fullmove <= 10n ? "Opening" : "Middlegame";
-}
-
 function points(game: Game, side: Color, best?: Candidate) {
   const [white, black] = chances(game, best);
   return 50 + (side === "white" ? white - black : black - white) / 2;
 }
 
 export function decisions(games: readonly RecordedGame[], player: string, side: Color) {
-  const moves: Game[] = [];
-  let count = 0;
-  for (const game of games) {
-    const selected = player ? (game.white === player ? "white" : game.black === player ? "black" : null) : side;
-    if (!selected) continue;
-    count++;
-    for (const next of game.line.slice(1)) {
-      if (next.previous?.position.turn === selected && next.previous.moves.length > 1) moves.push(next);
+  const selected: Selection[] = [];
+  const moves = new Map<Game, Selection>();
+  const links = new Set<string>();
+  for (const record of games) {
+    const color = player ? (record.white === player ? "white" : record.black === player ? "black" : null) : side;
+    if (!color || (record.link && links.has(record.link))) continue;
+    if (record.link) links.add(record.link);
+    const source = { record, side: color };
+    selected.push(source);
+    for (const next of record.line.slice(1)) {
+      if (next.previous?.position.turn === color && next.previous.moves.length > 1) moves.set(next, source);
     }
   }
-  return { count, moves };
+  return { selected, moves };
 }
 
 export async function buildReport(input: ReturnType<typeof decisions>, analyze: Analyze,
-  signal: AbortSignal, progress: (done: number, total: number) => void) {
-  const scores = new Map<Game, readonly Candidate[]>();
-  for (const move of input.moves) {
-    if (move.previous) scores.set(move.previous, []);
-    if (!move.result) scores.set(move, []);
+  signal: AbortSignal, progress: (done: number, total: number) => void, milliseconds = 2000) {
+  const scores: Scores = new Map();
+  // File order follows the original games regardless of worker completion order.
+  for (const { record } of input.selected) {
+    for (const game of record.line) {
+      if (!game.result) scores.set(game, []);
+    }
   }
   const queue = [...scores.keys()];
+  const total = queue.length;
   let done = 0;
-  progress(done, scores.size);
+  progress(done, total);
   async function search() {
     while (queue.length) {
       signal.throwIfAborted();
       const game = queue.pop();
       if (!game) return;
-      const candidates = await analyze(game, 250, signal);
+      const candidates = await analyze(game, milliseconds, signal);
       signal.throwIfAborted();
       if (!candidates.length) throw new Error("No engine evaluation.");
       scores.set(game, candidates);
-      progress(++done, scores.size);
+      progress(++done, total);
     }
   }
   const workers = Math.min(6, navigator.hardwareConcurrency || 1, queue.length);
@@ -70,10 +74,62 @@ export async function buildReport(input: ReturnType<typeof decisions>, analyze: 
   return summarize(input, scores);
 }
 
-export function summarize(input: ReturnType<typeof decisions>, scores: Map<Game, readonly Candidate[]>) {
+function outcome({ record, side }: Selection) {
+  if (record.result === "1/2-1/2") return "draws";
+  if (record.result !== "1-0" && record.result !== "0-1") return "unknown";
+  return (record.result === "1-0") === (side === "white") ? "wins" : "losses";
+}
+
+function results(games: readonly Selection[]) {
+  const counts = { wins: 0, losses: 0, draws: 0, unknown: 0 };
+  for (const game of games) counts[outcome(game)]++;
+  return counts;
+}
+
+function phaseStats(phase: Phase, selected: Selection[], scores: Scores, misses: readonly Exercise[]) {
+  const reached: Selection[] = [];
+  let ahead = 0;
+  const behind: Selection[] = [];
+  const enteredAhead: Selection[] = [];
+  let surrendered = 0;
+  for (const source of selected) {
+    const { record, side } = source;
+    const moves = record.line.slice(1).filter(next => next.previous && phaseOf(next.previous) === phase);
+    const start = moves[0]?.previous;
+    const end = moves.at(-1);
+    if (!start || !end) continue;
+    reached.push(source);
+    const entry = points(start, side, scores.get(start)?.[0]);
+    const exit = points(end, side, scores.get(end)?.[0]);
+    if (entry >= 60) enteredAhead.push(source);
+    if (exit >= 60) ahead++;
+    if (exit <= 40) behind.push(source);
+
+    // Count a lost lead once, even if the opponent gives it back later.
+    let leading = entry >= 60;
+    for (const move of moves) {
+      const after = points(move, side, scores.get(move)?.[0]);
+      if (leading && after <= 50 && move.previous?.position.turn === side && move.previous.moves.length > 1) {
+        surrendered++;
+        break;
+      }
+      if (after >= 60) leading = true;
+      if (after <= 50) leading = false;
+    }
+  }
+  const costly = new Set(misses.filter(item => item.phase === phase && item.loss >= 10).map(item => item.source));
+  return {
+    phase, reached: reached.length, results: results(reached), costly: costly.size, surrendered,
+    ahead, behind: behind.length, behindResults: results(behind),
+    enteredAhead: enteredAhead.length, converted: results(enteredAhead).wins,
+  };
+}
+
+export function summarize(input: ReturnType<typeof decisions>, scores: Scores) {
+  const { selected, moves } = input;
   const rows = phases.map(phase => ({ phase, total: 0, misses: 0, loss: 0 }));
   const exercises: Exercise[] = [];
-  for (const next of input.moves) {
+  for (const [next, source] of moves) {
     const game = next.previous;
     if (!game || !next.lastMove) throw new Error("Missing workout position.");
     const candidates = scores.get(game);
@@ -85,9 +141,9 @@ export function summarize(input: ReturnType<typeof decisions>, scores: Map<Game,
     const side = game.position.turn;
     const baseline = points(game, side, best);
     const response = scores.get(next)?.[0];
-    const loss = baseline - points(next, side, response);
-    if (loss < 5 || next.result === "Checkmate" || uci(best.move) === uci(next.lastMove)) continue;
     const played = uci(next.lastMove);
+    const loss = baseline - points(next, side, response);
+    if (loss < 5 || next.result === "Checkmate" || uci(best.move) === played) continue;
     const winningMate = best.mate && baseline === 100;
     const answers = candidates.filter(candidate => uci(candidate.move) !== played
       && (!winningMate || candidate.mate) && baseline - points(game, side, candidate) < 3);
@@ -98,21 +154,30 @@ export function summarize(input: ReturnType<typeof decisions>, scores: Map<Game,
     const reply = continuation ? lastMoveText(continuation) : next.result ?? "";
     const goal = winningMate ? "Find mate" : baseline >= 70 ? "Keep the advantage"
       : baseline < 40 || response?.mate ? "Defend" : "Improve the position";
-    exercises.push({ game, phase, goal, played: lastMoveText(next), answers, loss, reply });
+    exercises.push({ game, source, phase, goal, played: lastMoveText(next), answers, loss, reply });
   }
   rows.sort((a, b) => b.loss / (b.total || 1) - a.loss / (a.total || 1));
   exercises.sort((a, b) => b.loss - a.loss);
-  return { games: input.count, rows, exercises };
+  const stats = phases.map(phase => phaseStats(phase, selected, scores, exercises)).filter(row => row.reached);
+  const colors = (["white", "black"] as const).map(side => ({
+    side, ...results(selected.filter(game => game.side === side)),
+  }));
+  const patterns = recurringPatterns(moves, exercises, scores);
+  return { games: selected.length, rows, exercises, colors, stats, patterns, scores };
 }
 
 export type Report = ReturnType<typeof summarize>;
 
 export function workoutSet(report: Report, solved: ReadonlySet<Exercise>, topic?: Phase | Goal) {
-  const seen = new Set<string>();
   const pending = report.exercises.filter(item => !solved.has(item) && (!topic || topic === item.phase || topic === item.goal));
   const focus = topic ?? report.rows.find(row => pending.some(item => item.phase === row.phase))?.phase;
   pending.sort((a, b) => Number(b.phase === focus) - Number(a.phase === focus));
-  return pending.filter(item => {
+  return distinctPositions(pending);
+}
+
+export function distinctPositions(items: readonly Exercise[]) {
+  const seen = new Set<string>();
+  return items.filter(item => {
     if (seen.has(item.game.key)) return false;
     seen.add(item.game.key);
     return true;

@@ -6,6 +6,10 @@ const values = {
   p: -1, n: -3, b: -3, r: -5, q: -9, k: 0,
 };
 
+export function pieceValue(piece: Piece) {
+  return Math.abs(values[piece]);
+}
+
 const order = "pPnNbBrRqQ";
 
 export function material(game: Game) {

@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, mapArray, on, onCleanup, S
 import type { Analyze, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
-import { reviewLine, reviewSuggestions } from "./game-analysis";
+import { moveMark, reviewLine, reviewCards } from "./game-analysis";
 import { OutcomeBar } from "./OutcomeBar";
 import { AnalysisGraph } from "./AnalysisGraph";
 import { MoveList } from "../History";
@@ -26,25 +26,20 @@ export function Analysis(props: HistoryProps & {
     return reviewLine(line, results(), props.book);
   });
   const selected = () => props.line[props.cursor];
+  const inBook = (index: number) => review().lastBook > 0 && index <= review().lastBook;
   const best = () => {
     const game = selected();
     return game && results().get(game)?.[0];
   };
-  const alternatives = createMemo(() => {
+  const cards = createMemo(() => {
     const game = selected();
     const position = review().positions[props.cursor];
-    if (!game || !position || (props.cursor > 0 && !position.quality)) return;
-    return reviewSuggestions(game, position, results().get(game.previous ?? game) ?? [], props.book);
+    if (!game || !position) return;
+    const candidates = inBook(props.cursor - 1) ? [] : results().get(game.previous ?? game) ?? [];
+    return reviewCards(game, position, candidates, props.book);
   });
   const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
-  // Book positions need an engine result only while displayed in the outcome bar.
-  const pending = createMemo(() => {
-    if (!active()) return [];
-    const queue = Array.from(review().pending);
-    const game = selected();
-    if (game && !game.result && !results().has(game) && !review().pending.has(game)) queue.push(game);
-    return queue;
-  });
+  const pending = createMemo(() => Array.from(review().pending));
   const hasError = () => {
     const game = failed();
     return !!game && pending().includes(game);
@@ -83,15 +78,15 @@ export function Analysis(props: HistoryProps & {
       <div class={styles.review}>
         <MoveList line={props.line} cursor={props.cursor} go={props.go} analysis={review().positions} />
         <div class={styles.alternatives} aria-label="Move suggestions" role="list">
-          <Show when={!alternatives()}>
+          <Show when={!cards()?.length}>
             <div aria-hidden="true" />
             <div aria-hidden="true" />
             <div aria-hidden="true" />
           </Show>
-          <For each={alternatives()}>{option => (
-            <div role="listitem" data-quality={option.quality}>
-              <strong>{option.label}</strong>
-              <small>{option.score}</small>
+          <For each={cards()}>{(option, index) => (
+            <div role="listitem" data-quality={option.quality} aria-current={props.cursor > 0 && index() === 0 ? "true" : undefined}>
+              <strong>{option.label}<span aria-hidden="true">{moveMark(option.quality)}</span></strong>
+              <small>{option.quality ?? "…"}</small>
             </div>
           )}</For>
         </div>
@@ -99,7 +94,7 @@ export function Analysis(props: HistoryProps & {
           <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go}
             positions={review().positions} lastBook={review().lastBook} />
         </Show>
-        <OutcomeBar game={count() ? selected() : undefined} best={best()} />
+        <OutcomeBar game={count() ? selected() : undefined} best={best()} inBook={inBook(props.cursor)} />
       </div>
       <Show when={hasError()}>
         <ErrorNotice message="Analysis unavailable." action={{ label: "Retry analysis", run: () => setFailed(undefined) }} />

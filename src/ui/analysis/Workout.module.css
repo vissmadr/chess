@@ -34,3 +34,27 @@
   background: var(--gold);
   height: 100%;
 }
+
+.results, .pattern {
+  display: grid;
+  gap: .3rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.pattern strong {
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.pattern small, .results small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.results {
+  font-size: .875rem;
+  border-top: 1px solid var(--edge);
+  padding-top: .75rem;
+}

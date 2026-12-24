@@ -1,7 +1,14 @@
 import { applyMove, createGame, notation } from "./rules/index.ts";
 import type { Game } from "./rules/index.ts";
 
-export type RecordedGame = { line: readonly Game[]; white: string; black: string };
+export type RecordedGame = {
+  line: readonly Game[];
+  white: string;
+  black: string;
+  result: string;
+  date: string;
+  link: string;
+};
 
 // Read standard chess main lines. Comments may contain clocks, tags and parentheses.
 export function readGames(text: string) {
@@ -11,9 +18,12 @@ export function readGames(text: string) {
   let depth = 0;
   let plies = 0;
 
-  function finish() {
+  function finish(result = tags.get("Result") ?? "*") {
     if (line.length) {
-      games.push({ line, white: tags.get("White") ?? "", black: tags.get("Black") ?? "" });
+      games.push({
+        line, white: tags.get("White") ?? "", black: tags.get("Black") ?? "",
+        result, date: tags.get("Date") ?? "", link: tags.get("Link") ?? "",
+      });
     }
     line = [];
     tags = new Map();
@@ -34,9 +44,9 @@ export function readGames(text: string) {
       if (line.length) finish();
       tags.set(tag, value);
     } else if (["1-0", "0-1", "1/2-1/2", "*"].includes(token)) {
-      finish();
+      finish(token);
     } else {
-      if (++plies > 4000 || games.length >= 40) throw new Error("Choose up to 40 games and 4,000 plies.");
+      if (++plies > 8000 || games.length >= 50) throw new Error("Choose up to 50 games and 8,000 plies.");
       if (!line.length) line.push(createGame(tags.get("FEN")));
       const game = line.at(-1);
       if (!game) throw new Error("Missing PGN starting position.");

@@ -25,8 +25,16 @@
   border-radius: var(--control-radius);
 }
 
+.alternatives > div[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 70%, transparent);
+}
+
 .alternatives strong {
-  color: var(--quality);
+  color: var(--quality, var(--muted));
+}
+
+.review .alternatives small {
+  font-size: .75rem;
 }
 
 .review [data-quality="Book"] {
@@ -36,6 +44,14 @@
 .review [role="group"] {
   grid-auto-rows: minmax(2rem, auto);
   scrollbar-gutter: stable;
+}
+
+.review [data-quality="Brilliant"] {
+  --quality: #26c2a3;
+}
+
+.review [data-quality="Great"] {
+  --quality: #749bbf;
 }
 
 .review [data-quality="Best"] {
@@ -79,11 +95,6 @@
   overflow: hidden;
 }
 
-.graph:focus-within {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
 .graph > svg {
   padding-inline: 6px;
   overflow: visible;
@@ -107,6 +118,7 @@
   width: 100%;
   height: 100%;
   cursor: pointer;
+  outline: none;
   opacity: 0;
   appearance: none;
 }

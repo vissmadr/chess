@@ -4,8 +4,9 @@ import type { Game } from "../../rules/index.ts";
 import { chances } from "./scores";
 import styles from "./OutcomeBar.module.css";
 
-export function OutcomeBar(props: { game: Game | undefined; best: Candidate | undefined }) {
+export function OutcomeBar(props: { game: Game | undefined; best: Candidate | undefined; inBook: boolean }) {
   const outcomes = createMemo(() => {
+    if (props.inBook) return { white: 1, draw: 1, black: 1, label: "Opening book, no evaluation" };
     const game = props.game;
     if (!game || (!game.result && !props.best)) return;
     const [white, black] = chances(game, props.best);
@@ -21,7 +22,9 @@ export function OutcomeBar(props: { game: Game | undefined; best: Candidate | un
       aria-label={outcomes()?.label ?? (props.game ? "Evaluating…" : "No evaluation")}>
       <For each={["white", "draw", "black"] as const}>{side => (
         <div style={{ flex: widths()?.[side] ?? 0 }}>
-          <span>{outcomes() ? outcomes()?.[side] + "%" : ""}</span>
+          <span style={{ "--chance": outcomes()?.[side] ?? 0 }}>
+            {!props.inBook && outcomes() ? outcomes()?.[side] + "%" : ""}
+          </span>
         </div>
       )}</For>
     </div>

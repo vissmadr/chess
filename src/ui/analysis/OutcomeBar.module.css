@@ -28,6 +28,10 @@
   background: #090b0d;
 }
 
+.bar span {
+  opacity: min(1, .35 + var(--chance) * .022);
+}
+
 .bar[aria-busy="true"] span {
   opacity: 0;
   visibility: hidden;

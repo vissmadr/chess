@@ -89,7 +89,9 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 ## Analysis
 
-Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does. Scores in the suggestion boxes are in pawns from White’s perspective. **−M2** means Black can force mate in two.
+Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
+
+The outcome bar uses brighter text for higher percentages.
 
 The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. While a new evaluation runs, the bar keeps its previous proportions and hides the percentages. Before the first move, the analysis layout stays empty. The graph reserves space for at least ten individual moves.
 
@@ -97,9 +99,11 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. Unscored book moves appear as dots on the center line. Selecting one evaluates that position for the bar. At a deviation, the engine evaluates both sides of the move to measure its cost.
+Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. Book moves skip engine analysis. Their dots stay on the center line and the bar shows three equal sections without percentages. The first move out of book gets an approximate grade against an even position and shows only the played card because the alternatives have no engine scores. Later grades compare successive evaluations.
 
-Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The three slots above the graph show choices from the position before the selected move. Book moves show up to three approved moves in order of popularity. The engine’s first choice appears in green. Other suggestions appear in blue only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, suggestions must also improve on the played move. The suggestions show scores from White’s perspective and leave the game unchanged. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Two special grades can highlight the engine’s first choice in the move list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
+
+Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. The other two slots show available alternatives from the same starting position. Book alternatives follow popularity. Engine alternatives must be better than the played result or within 0.30 pawns of it from the mover’s perspective. The engine’s first choice appears in green. Other suggestions appear in blue only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, engine suggestions must also improve on the played move. Each alternative shows its grade. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
 Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
@@ -107,11 +111,15 @@ Analysis evaluates up to eight positions at once, depending on how many processo
 
 ## Workout
 
-Open **Workout** or use **W**, **K**, **W**. Choose a color for the current game, or use **Import PGN** to load a standard chess export from Chess.com or another site. One file can contain up to 40 games, 4,000 half-moves and 2 MB. Select your player name to follow both colors across games. The most frequent name is selected initially.
+Open **Workout** or use **W**, **K**, **W**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The most frequent name is selected initially. Repeated game links count once.
 
-**Build report** reviews the full lines locally. The bars show missed chances out of moves with a choice. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start workout** for up to five positions, starting with the focus phase. Short engine searches can miss good alternatives.
+Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Workout open until the analysis finishes. Closing setup cancels a running search. For imported games **Save report** downloads a JSON file with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Workout never contacts a chess site or updates profile Stats.
 
-Play on the board or type a move. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The report, imported games and solved count stay in the tab until replaced or reloaded. They do not update profile Stats.
+- **Patterns** lists situations with missed chances in at least three games. Each count compares affected games with games where the situation occurred. Opening groups include repeated positions, moves you played or missed, and responses to captures, checks, queen moves, pawn advances and newly attacked pieces. Only **Same position** requires the same board. One move can appear in several groups. A suggested move applies to its example position. Select a pattern to practice it.
+- **Results** shows final results by side and for games that reached each phase. Positions through move ten count as openings unless already in an endgame. Endgames have at most four pieces besides kings and pawns. A lead starts at 60% estimated score. A decision returning it to 50% or less counts once per phase, even in a game you won. Finishing behind means ending the phase at 40% or less. These are engine estimates, and a difficult position can still be saved.
+- **Practice** shows missed chances out of moves with a choice. A miss costs at least five percentage points of estimated score. Middlegame and endgame patterns require ten. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start workout** for up to five positions.
+
+Play on the board or type a move. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The solved count stays in the tab until replaced or reloaded.
 
 ## Explore
 
