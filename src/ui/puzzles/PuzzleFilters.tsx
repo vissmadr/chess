@@ -125,7 +125,7 @@ export function PuzzleFilters(props: {
         )}</For>
       </div>
       <span class={game.spoken} role="alert">{error()}</span>
-      <div class={game.row}>
+      <div class={game.choices}>
         <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
         <button onClick={props.close}>Cancel</button>
         <button class={error() ? game.errorBorder : game.primary} disabled={loading()} onClick={apply}>

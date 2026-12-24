@@ -284,10 +284,10 @@ export function createWorkout(analyze: () => Analyze, line: () => readonly Game[
               <Show when={solved()}>
                 <small>After {item.played} · {item.reply}</small>
               </Show>
-              <div class={common.row}>
-                <Show when={!solved() && hint() < 2}>
-                  <button onClick={() => setHint(hint() + 1)}>{hint() ? "Show move" : "Hint"}</button>
-                </Show>
+              <div class={common.pair}>
+                <button disabled={solved() || hint() >= 2} onClick={() => setHint(hint() + 1)}>
+                  {hint() ? "Show move" : "Hint"}
+                </button>
                 <button class={solved() ? common.primary : ""} onClick={advance}>
                   {solved() ? step.index + 1 === step.set.length ? "Finish" : "Next" : "Skip"}
                 </button>

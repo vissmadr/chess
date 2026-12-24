@@ -8,6 +8,7 @@ import layout from "./GameView.module.css";
 import styles from "./Settings.module.css";
 
 const engineKey = "chess.engine";
+const difficultyKey = "chess.difficulty";
 const timeKey = "chess.calculationMs";
 const colorsKey = "chess.boardColors";
 const minBrightness = 60;
@@ -37,6 +38,14 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
     time >= 250 && time <= 3000 && time % 50 === 0 ? time : 500,
   );
   const computer = createMemo(() => engine().configure(milliseconds()));
+  const savedDifficulty = readSetting(difficultyKey);
+  const savedIndex = computer().presets.findIndex(level => level.label === savedDifficulty);
+  const [difficulty, setDifficulty] = createSignal(savedIndex < 0 ? computer().defaultIndex : savedIndex);
+  const preset = createMemo(() => {
+    const level = computer().presets[difficulty()];
+    if (!level) throw new Error("Missing computer difficulty.");
+    return level;
+  });
 
   const { lightSquareColor, darkSquareColor } = defaults.appearance;
   const original = { name: "Default", light: lightSquareColor, dark: darkSquareColor };
@@ -121,6 +130,14 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
             )}</For>
           </div>
           <label class={layout.slider}>
+            Difficulty
+            <strong>{preset().label}</strong>
+            <input type="range" min="0" max={computer().presets.length - 1} value={difficulty()}
+              aria-label="Difficulty" aria-valuetext={preset().label}
+              onInput={event => setDifficulty(event.currentTarget.valueAsNumber)}
+              onChange={() => save(difficultyKey, preset().label)} />
+          </label>
+          <label class={layout.slider}>
             Calculation time
             <strong>{milliseconds()} ms</strong>
             <input type="range" min="250" max="3000" step="50" value={milliseconds()}
@@ -135,7 +152,9 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   }
 
   return {
-    engine, milliseconds, computer, config, Panel,
+    engine, milliseconds, config, Panel,
+    playSearch: () => preset().search,
+    endgameSearch: () => computer().endgameSearch,
     pieceBrightness: pieces.value, pieceSize: pieceSize.value, nightLight: nightLight.value,
   };
 }

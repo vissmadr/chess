@@ -2,6 +2,7 @@ import type { Game, LegalMove, Move } from "../rules/index.ts";
 
 export type EngineReply = Readonly<{ move: Move } | { claim: true }>;
 export type EngineSearch = (game: Game, signal: AbortSignal) => Promise<EngineReply>;
+export type EndgameSearch = (game: Game, signal: AbortSignal) => Promise<{ next: Game; forcedLoss: boolean }>;
 
 export type Candidate = Readonly<{
   move: LegalMove;
@@ -18,6 +19,7 @@ export type EnginePreset = Readonly<{
 }>;
 
 export type ComputerOptions = Readonly<{
+  endgameSearch: EndgameSearch;
   presets: readonly EnginePreset[];
   defaultIndex: number;
 }>;

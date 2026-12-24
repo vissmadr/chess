@@ -1,5 +1,7 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 
+import { drillGame } from "../endgames/drills.ts";
+import type { DrillSession } from "../endgames/drills.ts";
 import type { Engines } from "../engines/types.ts";
 import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
@@ -15,7 +17,6 @@ import type { BoardConfig } from "./board/config";
 import { createComputer } from "./Computer";
 import { createCoordinates } from "./Coordinates";
 import { createEndGames } from "./EndGames";
-import type { EndGame } from "./EndGames";
 import { createEditor } from "./Editor";
 import { ErrorNotice } from "./ErrorNotice";
 import { History } from "./History";
@@ -58,7 +59,7 @@ type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
   session?:
-    | { kind: "drill"; selection: EndGame; finish: () => void }
+    | { kind: "drill"; selection: DrillSession; finish: () => void }
     | { kind: "puzzle" | "program"; solution: Solution }
     | { kind: "opening"; training: TrainingLine; finish: () => void }
     | { kind: "workout"; step: WorkoutStep }
@@ -125,9 +126,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const current = session();
     if (drillsVisible() && current?.kind === "drill") return current.selection;
   });
-  const drills = createEndGames(endGame, game, cursor, selection => {
+  const drills = createEndGames(settings.endgameSearch, endGame, game, selection => {
     const finish = drillAttempt(selection, progress.save);
-    start({ line: [selection.example[0]], cursor: 0, session: { kind: "drill", selection, finish } });
+    start({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection, finish } });
     setFlipped(false);
   }, atEnd, next => record(next, true), () => {
     const current = session();
@@ -160,7 +161,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const boardPreview = createMemo(() => {
     if (!trainingCoordinates()) return keyboard.preview() ?? drills.hintMove() ?? previewMove();
   });
-  const computer = createComputer(settings.computer, game,
+  const computer = createComputer(settings.playSearch, game,
     () => !promoting() && inPlayMode() && !!game().moves.length,
     next => record(next, true));
   const players = createMemo(() => material(game()));
@@ -444,12 +445,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           </ToolPanel>
         </Show>
         <ToolPanel title="Endgames">
-          <div class={styles.stack} aria-busy={drills.probing()}>
+          <div class={styles.stack} aria-busy={drills.searching()}>
             <drills.Controls />
             <Show when={activeDrill()}>
               <ClaimDraw />
               <Show when={drills.unavailable()}>
-                <ErrorNotice message="Tablebase unavailable." action={{ label: "Retry lookup", run: drills.retryProbe }} />
+                <ErrorNotice message="Computer unavailable." action={{ label: "Retry search", run: drills.retrySearch }} />
               </Show>
             </Show>
           </div>

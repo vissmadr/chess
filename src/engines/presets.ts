@@ -1,4 +1,4 @@
-import { createAnalysis, createPlaySearch } from "./search.ts";
+import { createAnalysis, createBestMoveSearch, createPlaySearch } from "./search.ts";
 import type { Difficulty } from "./search.ts";
 import type { Engine, Engines } from "./types.ts";
 
@@ -8,13 +8,15 @@ type Level = {
   stockfish: { skill: number };
 };
 
+const master = { label: "Master", lozza: {}, stockfish: { skill: 20 } };
+
 const levels: readonly Level[] = [
   { label: "Beginner", lozza: { variation: { chance: 0.75, lines: 12, maxLossCp: 900 } }, stockfish: { skill: 0 } },
   { label: "Easy", lozza: { variation: { chance: 0.55, lines: 8, maxLossCp: 500 } }, stockfish: { skill: 2 } },
   { label: "Normal", lozza: { variation: { chance: 0.35, lines: 5, maxLossCp: 250 } }, stockfish: { skill: 5 } },
   { label: "Hard", lozza: { variation: { chance: 0.2, lines: 3, maxLossCp: 120 } }, stockfish: { skill: 9 } },
   { label: "Expert", lozza: { variation: { chance: 0.08, lines: 2, maxLossCp: 50 } }, stockfish: { skill: 15 } },
-  { label: "Master", lozza: {}, stockfish: { skill: 20 } },
+  master,
 ];
 
 function engine(id: "lozza" | "stockfish", label: string, createWorker: () => Worker): Engine {
@@ -23,6 +25,7 @@ function engine(id: "lozza" | "stockfish", label: string, createWorker: () => Wo
     analyze: createAnalysis(createWorker),
     configure(milliseconds) {
       return {
+        endgameSearch: createBestMoveSearch(createWorker, { ...master[id], milliseconds }),
         defaultIndex: 2,
         presets: levels.map(level => ({
           label: level.label, search: createPlaySearch(createWorker, { ...level[id], milliseconds }),

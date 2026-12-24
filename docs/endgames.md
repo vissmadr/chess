@@ -1,6 +1,6 @@
 # Endgame positions
 
-[Endgames](../README.md#endgames) starts a shuffled exercise as White when you select a topic. Numbers below refer to the order in the [catalog](../src/endgames/catalog.ts), counting from one. Diagrams and notation here use the original placements. Practice also mirrors files and, when there are no pawns, rotates and reflects the entire position. The hint and reply moves follow the same transformation.
+[Endgames](../README.md#endgames) starts a shuffled exercise as White when you select a topic. Numbers below refer to the order in the [catalog](../src/endgames/catalog.ts), counting from one. Diagrams and notation here use the original placements. Practice also mirrors files and, when there are no pawns, rotates and reflects the entire position. The selected engine searches the displayed board for every hint and reply at full strength within the selected calculation time. Its moves can differ from the examples below.
 
 ## What the public examples show
 
@@ -32,16 +32,10 @@ After **1.Kf6 Kf8 2.e6**, [both Black moves lose](https://tablebase.lichess.ovh/
 
 ## Verification
 
-The 145 base positions include 30 checkmates, 76 other wins and 39 draws. The [audit](../scripts/check-endgames.py) reads the original positions and lines directly from the app. It replays every move with python-chess, checks the FEN and algebraic notation, and checks the result after each move. For up to five pieces it uses [Syzygy](https://tablebase.lichess.ovh/tables/standard/) for the result and [Gaviota](https://tablebase.lichess.ovh/tables/standard/Gaviota/) to check that every losing defense delays mate as long as possible. For the eight larger starts it checks the [Lichess Syzygy main line](https://github.com/lichess-org/lila-tablebase#http-api) until five pieces remain. Those moves use distance to the next pawn move, capture or mate. A draw can have many equally valid defenses.
+The 145 base positions include 30 checkmates, 76 other wins and 39 draws. The optional [development audit](../scripts/check-endgames.py) reads the original positions from the catalog and the [reference lines](../tests/endgame-lines.mjs) from the test suite. The application ships neither the reference lines nor any tablebases. The audit replays every move with python-chess, checks the FEN and algebraic notation, and checks the result after each move. For up to five pieces it uses [Syzygy](https://tablebase.lichess.ovh/tables/standard/) for the result and [Gaviota](https://tablebase.lichess.ovh/tables/standard/Gaviota/) to check that every losing defense delays mate as long as possible. For the eight larger starts it checks the [Lichess Syzygy main line](https://github.com/lichess-org/lila-tablebase#http-api) until five pieces remain. Those moves use distance to the next pawn move, capture or mate. A draw can have many equally valid defenses.
 
-To repeat the audit, install the Python `chess` package and supply directories of Gaviota CP4 and Syzygy WDL and DTZ tables for the material in the examples. The last directory caches public main lines for six and seven pieces. The script requests any missing lines. The offline `npm test` suite replays the hints and replies on all 572 distinct boards, including the original positions.
+To repeat the audit, install the Python `chess` package and supply directories of Gaviota CP4 and Syzygy WDL and DTZ tables for the material in the examples. The last directory caches public main lines for six and seven pieces. The script requests any missing lines. The offline `npm test` suite replays the reference lines on all 572 distinct boards, including the original positions.
 
 ```sh
 python3 scripts/check-endgames.py /path/to/gaviota /path/to/syzygy /tmp/chess-mainlines
-```
-
-[three-piece.py](../scripts/three-piece.py) builds the compressed local table from Gaviota distances and cross-checks each result with Syzygy. Rebuilding needs the pawn, rook and queen versus king files in both directories.
-
-```sh
-python3 scripts/three-piece.py /path/to/gaviota /path/to/syzygy
 ```

@@ -18,7 +18,7 @@ The control panel starts on **Play**, with computer controls above the move list
 | Coordinates | Timed practice and the session heat map |
 | Analysis | Game review and position evaluation |
 | Workout | Practice missed chances |
-| Settings | Board and piece appearance, night light, engine and calculation time |
+| Settings | Board and piece appearance, night light, engine, difficulty and calculation time |
 
 Selecting the active icon again keeps the current view open. Select **Play** to return to the game controls. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
 
@@ -30,11 +30,11 @@ Press **Shift+R** to reload the page, even with the move field focused. The shor
 
 Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
-In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Endgames panel controls its own replies.
+In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. The Endgames panel controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Endgames and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Workout uses the selected engine with its own report timing.
 
-**Play → Difficulty** defaults to Normal. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Settings → Engine → Difficulty** controls computer moves in Play only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -162,9 +162,9 @@ The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring th
 - **Retry** or **Shift+S** restarts the same board. Use history to revisit a move and try another line.
 - **Next position** deals another board from the same topic. **S** advances after success or retries after a miss.
 
-A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. Promotion can also finish a verified winning line with defenders left. An immediately capturable promotion or an unresolved race stays in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
+A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. With defenders left, a queen or rook promotion finishes the exercise if the selected engine finds a forced mate for White and Black cannot immediately capture the promoted piece or claim a draw. Unresolved races stay in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-Hints and replies use solved positions. Difficulty, engine choice and calculation time have no effect. The verified lines and a three-piece table ship with the app. For other moves, including positions close to a fifty-move claim, the app may send the current board and halfmove clock to the [Lichess tablebase](https://github.com/lichess-org/lila-tablebase#http-api). If a lookup fails, use **Retry lookup**. You can still play your own move if a hint is unavailable. **Play → Previous board** restores the earlier game.
+Hints and replies use the engine and **Calculation time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. A timed search can still miss a forced result. **Play → Previous board** restores the earlier game.
 
 ## Coordinates
 

@@ -290,16 +290,19 @@
   }
 }
 
-.pair {
+.pair, .choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .5rem;
 }
 
+.pair button {
+  padding: .1rem .4rem;
+  line-height: 1.2;
+}
+
 .choices {
-  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .5rem;
 }
 
 .choices button {

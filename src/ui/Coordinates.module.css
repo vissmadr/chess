@@ -44,9 +44,16 @@
   opacity: .75;
 }
 
+.side, .heatMap {
+  margin-block-start: auto;
+}
+
 .heatMap {
   display: grid;
-  flex: 1;
+  flex: 0 1 auto;
+  align-self: center;
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
   place-items: end center;
   container-type: size;
   min-height: 11rem;
@@ -57,7 +64,7 @@
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
   gap: 2px;
-  width: min(100cqw, 100cqh, 20rem);
+  width: min(100cqw, 100cqh);
   aspect-ratio: 1;
   container-type: inline-size;
 }

@@ -3,9 +3,10 @@ import { test } from "node:test";
 
 import { drills, themes } from "../src/endgames/catalog.ts";
 import {
-  createDrillPicker, drillExample, drillGame, drillPosition, drillResult, exampleStep, variantCount,
+  createDrillPicker, drillGame, drillPosition, drillResult, variantCount,
 } from "../src/endgames/drills.ts";
 import { claimDraw, createGame, lastMoveText, uci } from "../src/rules/index.ts";
+import { drillExample } from "./endgame-lines.mjs";
 import { play } from "./fixtures.mjs";
 
 function session(name, index = 0, variant = 0) {
@@ -87,7 +88,7 @@ test("pawn races require an answer to every reply including counterpromotion", (
   const race = session("Intermediate Wins");
   const win = play(drillGame(race), "d6d7", "g3g2", "d7d8q");
   assert.equal(drillResult(race, win), undefined);
-  assert.equal(drillResult(race, win, drillExample(race).at(-1)), "Complete");
+  assert.equal(drillResult(race, win, true), "Complete");
   const tied = play(createGame("8/4P2k/8/8/8/8/6p1/K7 w - - 0 1"), "e7e8q");
   assert.equal(drillResult(race, tied), undefined);
 });
@@ -146,11 +147,11 @@ test("Lucena requires a win while Philidor accepts a claimed draw", () => {
     "e7d6", "e2d2", "d6e6", "d2e2", "e6d5", "e2d2", "f4d4");
   assert.equal(drillResult(lucena, bridge), undefined);
   const alternative = play(bridge, "g7h8", "d7d8q");
-  assert.equal(drillResult(lucena, alternative, drillExample(lucena).at(-1)), undefined);
-  assert.equal(drillResult(lucena, alternative, alternative), "Complete");
+  assert.equal(drillResult(lucena, alternative), undefined);
+  assert.equal(drillResult(lucena, alternative, true), "Complete");
   const line = drillExample(lucena);
   assert.equal(line.at(-3).lastMove.promotion, "q");
-  assert.equal(drillResult(lucena, line.at(-3), line.at(-3)), undefined);
+  assert.equal(drillResult(lucena, line.at(-3), true), undefined);
   assert.equal(uci(line.at(-2).lastMove), "a8d8");
   assert.equal(drillResult(lucena, line.at(-1)), "Complete");
   const repeat = ["a3b3", "h2g2", "b3a3", "g2h2"];
@@ -163,15 +164,16 @@ test("Lucena requires a win while Philidor accepts a claimed draw", () => {
   assert.equal(drillResult(philidor, drawn.beforeClaim), undefined);
 });
 
-test("hints reflect the actual position, including underpromotions and different move histories", () => {
-  const promotion = drillExample(session("Winning King and Pawn", 4, 1));
-  assert.equal(lastMoveText(exampleStep(promotion, promotion[0], 0)), "f8=R");
-  const line = drillExample(session("Winning King and Pawn", 1));
-  const alternative = play(line[0], "e6d6");
-  assert.equal(exampleStep(line, alternative, 1), undefined);
-  const transposition = play(line[0], "e6d6", "e8f8", "d6e6", "f8e8");
-  assert.equal(transposition.key, line[0].key);
-  assert.equal(exampleStep(line, transposition, 4), undefined);
+test("opposition requires protecting the promotion square, and mirroring preserves underpromotion", () => {
+  const mirrored = drillExample(session("Winning King and Pawn", 4, 1));
+  assert.equal(lastMoveText(mirrored[1]), "f8=R");
+  const selection = session("Winning King and Pawn", 1);
+  const line = drillExample(selection);
+  assert.deepEqual(line.slice(1).map(lastMoveText), ["Kf6", "Kf8", "e6", "Ke8", "e7", "Kd7", "Kf7", "Kd6", "e8=Q"]);
+  const premature = play(line[6], "e7e8q");
+  assert.equal(drillResult(selection, premature), undefined);
+  assert.equal(drillResult(selection, play(premature, "d7e8")), "Try again");
+  assert.equal(drillResult(selection, line.at(-1)), "Complete");
 });
 
 function originalSquares(game, variant) {
@@ -182,7 +184,7 @@ function originalSquares(game, variant) {
   return rows;
 }
 
-test("every randomized board has a playable White line of verified hints and replies to its goal", () => {
+test("every randomized board has a playable reference line to its goal", () => {
   assert.deepEqual(themes.map(group => drills.filter(item => item.group === group).length), [6, 6, 5, 3, 4, 5]);
   assert.equal(new Set(drills.map(drill => drill.name)).size, 29);
   const keys = new Set();
@@ -193,35 +195,23 @@ test("every randomized board has a playable White line of verified hints and rep
       if (/Drawn|Draws|Defending/.test(drill.name)) assert.equal(goal, "Draw or win", drill.name);
       const original = drillExample({ drill, index, variant: 0 });
       assert.equal(original[0].key, placement + " w - -");
-      assert.equal(original.slice(1).map(game => uci(game.lastMove)).join(" "), drill.positions[index].moves);
       for (let variant = 0; variant < variantCount(placement); variant++) {
         const selection = { drill, index, variant };
         const line = drillExample(selection);
         const end = line.at(-1);
-        let game = drillGame(selection);
-        assert.equal(game.position.turn, "white");
-        assert.ok(!keys.has(game.key), game.key);
-        keys.add(game.key);
-        assert.ok(line.length > 1);
-        for (let ply = 0; ply < line.length - 1; ply++) {
-          assert.equal(game.key, line[ply].key);
+        assert.equal(line[0].position.turn, "white");
+        assert.ok(!keys.has(line[0].key), line[0].key);
+        keys.add(line[0].key);
+        assert.equal(line.length, original.length);
+        for (const [ply, game] of line.entries()) {
           assert.deepEqual(originalSquares(game, variant), original[ply].position.squares);
           assert.equal(game.moves.length, original[ply].moves.length);
-          assert.equal(drillResult(selection, game, end), undefined, game.key);
-          const step = exampleStep(line, game, ply);
-          assert.equal(step.previous, game);
-          assert.equal(uci(step.lastMove), uci(line[ply + 1].lastMove));
-          game = step;
+          if (game !== end) assert.equal(drillResult(selection, game), undefined, game.key);
         }
-        assert.deepEqual(originalSquares(game, variant), original.at(-1).position.squares);
-        if (end.beforeClaim) {
-          const claim = exampleStep(line, game, line.length - 1);
-          assert.equal(claim.beforeClaim, game);
-          game = claim;
-        }
-        assert.equal(drillResult(selection, game, end), "Complete", drill.name);
-        if (goal === "Checkmate") assert.equal(game.result, "Checkmate");
-        if (goal === "Draw or win") assert.ok(game.result && game.result !== "Checkmate");
+        // Model a forced mate report at the independently verified winning endpoint.
+        assert.equal(drillResult(selection, end, true), "Complete", drill.name);
+        if (goal === "Checkmate") assert.equal(end.result, "Checkmate");
+        if (goal === "Draw or win") assert.ok(end.result && end.result !== "Checkmate");
       }
     }
   }

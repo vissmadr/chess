@@ -12,11 +12,11 @@ type Shape = {
   detail?: string;
 };
 
-function makeShape({ name, layers, detail }: Shape) {
+function makeShape(svg: Shape) {
   return {
-    name,
-    layers: layers.map(([body, shade]) => ({ body: new Path2D(body), shade: new Path2D(shade) })),
-    detail: new Path2D(detail),
+    svg,
+    layers: svg.layers.map(([body, shade]) => ({ body: new Path2D(body), shade: new Path2D(shade) })),
+    detail: new Path2D(svg.detail),
   };
 }
 
@@ -116,7 +116,11 @@ export type PiecePalette = typeof originalPalette;
 export function describe(piece: Piece | null) {
   if (!piece) return "Empty";
   const color = colorOf(piece) === "white" ? "White" : "Black";
-  return color + " " + shapes[piece].name;
+  return color + " " + shapes[piece].svg.name;
+}
+
+export function pieceArtwork(piece: Piece) {
+  return { svg: shapes[piece].svg, colors: originalPalette[colorOf(piece)] };
 }
 
 export function drawPiece(context: CanvasRenderingContext2D, piece: Piece, palette = originalPalette) {

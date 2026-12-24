@@ -1,9 +1,9 @@
-import { applyMove, drawClaim, resetsHalfmoveClock, uci } from "../rules/index.ts";
+import { applyMove, claimDraw, drawClaim, resetsHalfmoveClock, uci } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import { legalMove, startSearch } from "./uci.ts";
 import type { Evaluation, SearchLimits } from "./uci.ts";
 import { searchWorker } from "./search-worker.ts";
-import type { Analyze, Candidate, EngineReply, EngineSearch } from "./types.ts";
+import type { Analyze, Candidate, EndgameSearch, EngineReply, EngineSearch } from "./types.ts";
 
 export type Difficulty = SearchLimits & Readonly<{
   variation?: Readonly<{ chance: number; lines: number; maxLossCp: number }>;
@@ -34,6 +34,16 @@ function selectAlternative(report: readonly Evaluation[], rank: number, resets: 
   return candidate.move;
 }
 
+function shouldClaim(game: Game, primary: Evaluation | undefined) {
+  return primary && !primary.lowerBound && primary.score <= 0 && drawClaim(game);
+}
+
+// Lozza checks its fifty-move cutoff before checkmate in the search tree.
+function mateBeforeClaim(game: Game) {
+  if (game.position.halfmoves < 99) return;
+  return game.moves.find(candidate => applyMove(game, candidate)?.result === "Checkmate");
+}
+
 export function startPlay(
   game: Game,
   difficulty: Difficulty,
@@ -45,16 +55,29 @@ export function startPlay(
   // Pick a rank up front so most searches only need one line.
   const rank = resets.length ? Math.min(12, game.moves.length) : chooseRank(game, variation, random);
   return startSearch<EngineReply>(game, difficulty, rank, send, (move, report) => {
-    // Lozza checks its fifty-move cutoff before checkmate in the search tree.
-    if (game.position.halfmoves >= 99) {
-      const mate = game.moves.find(candidate => applyMove(game, candidate)?.result === "Checkmate");
-      if (mate) return { move: mate };
-    }
-    const primary = report[0];
-    if (primary && !primary.lowerBound && primary.score <= 0 && drawClaim(game)) return { claim: true };
+    const mate = mateBeforeClaim(game);
+    if (mate) return { move: mate };
+    if (shouldClaim(game, report[0])) return { claim: true };
     const alternative = selectAlternative(report, rank, resets, variation);
     return { move: alternative ? legalMove(game, alternative) : move };
   });
+}
+
+// Search one line without Play's variation or alternative move selection.
+export function createBestMoveSearch(createWorker: () => Worker, limits: SearchLimits): EndgameSearch {
+  return (game, signal) => searchWorker(
+    createWorker,
+    signal,
+    send => startSearch(game, limits, 1, send, (move, report) => {
+      const best = report[0];
+      const mate = mateBeforeClaim(game);
+      const claim = !mate && shouldClaim(game, best);
+      const next = claim ? claimDraw(game) : applyMove(game, mate ?? move);
+      if (!next) throw new Error("Illegal endgame reply.");
+      const forcedLoss = !next.result && !!best?.mate && !best.lowerBound && best.score < 0 && best.move === uci(move);
+      return { next, forcedLoss };
+    }),
+  );
 }
 
 export function createPlaySearch(createWorker: () => Worker, difficulty: Difficulty): EngineSearch {

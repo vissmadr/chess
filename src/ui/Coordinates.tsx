@@ -238,13 +238,13 @@ export function createCoordinates(save?: SaveResult) {
           <div><small>Correct</small><strong class={styles.correct}>{correct()}</strong></div>
           <div><small>Missed</small><strong class={styles.missed}>{missed()}</strong></div>
         </div>
-        <div class={game.row}>
+        <div class={game.pair}>
           <button class={game.primary} disabled={!targets().length} aria-keyshortcuts="S" onClick={toggleTimer}>
             {running() ? "Pause" : elapsed() ? "Resume" : "Start"}
           </button>
           <button disabled={!running() && !elapsed()} onClick={reset}>Reset</button>
         </div>
-        <div class={game.choices} role="group" aria-label="Training side">
+        <div class={`${game.choices} ${styles.side}`} role="group" aria-label="Training side">
           <For each={sides}>{item => (
             <button aria-pressed={choice() === item} disabled={running()} onClick={() => chooseSide(item)}>
               {item === "white" ? "White" : item === "black" ? "Black" : "Both"}

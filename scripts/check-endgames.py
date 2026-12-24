@@ -1,4 +1,4 @@
-"""Audit the base positions, hints, goals and defense with independent chess tables."""
+"""Audit the base positions, goals and test lines with independent chess tables."""
 
 import argparse
 import json
@@ -13,7 +13,8 @@ import chess.syzygy
 
 EXPORT = """
 import { drills } from "./src/endgames/catalog.ts";
-import { drillExample, drillResult } from "./src/endgames/drills.ts";
+import { drillExample } from "./tests/endgame-lines.mjs";
+import { drillResult } from "./src/endgames/drills.ts";
 import { lastMoveText, toFen, uci } from "./src/rules/index.ts";
 
 for (const drill of drills) {
@@ -22,7 +23,7 @@ for (const drill of drills) {
     const games = drillExample(selection);
     const end = games.at(-1);
     const line = games.map(g => {
-      if (drillResult(selection, g, end) !== (g === end ? "Complete" : undefined)) {
+      if (drillResult(selection, g, g === end) !== (g === end ? "Complete" : undefined)) {
         throw new Error("Wrong completion at " + g.key);
       }
       return [toFen(g.position), g.lastMove && uci(g.lastMove), lastMoveText(g)];

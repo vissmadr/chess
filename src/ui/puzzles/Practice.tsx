@@ -166,7 +166,7 @@ export function createPractice(
         <Show when={!filtering()} fallback={
           <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={free.apply} close={() => setFiltering(false)} />
         }>
-          <div class={styles.row}>
+          <div class={styles.pair}>
             <button onClick={() => setFiltering(true)}>Filters</button>
             <button class={free.skipped() ? styles.errorBorder : styles.primary} disabled={!free.remaining() && !free.failed()}
               aria-keyshortcuts={canStart() ? "S" : undefined}

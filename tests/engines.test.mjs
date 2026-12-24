@@ -364,7 +364,38 @@ test("Lozza keeps the same budget at every level and limits deliberate losses", 
   }
 });
 
-test("Stockfish uses the chosen budget and limits skill only in Play", async t => {
+test("Lozza uses the configured time without variation in Endgames and takes mate before a draw", async t => {
+  const worker = fakeWorker();
+  const original = globalThis.Worker;
+  globalThis.Worker = function Worker(url) {
+    assert.equal(url, "/chess/lozza/lozza12_256.js");
+    return worker;
+  };
+  t.after(() => {
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+  t.mock.method(Math, "random", () => assert.fail("Unexpected move variation"));
+  const { endgameSearch } = createEngines("/chess/")[0].configure(350);
+  const signal = new AbortController().signal;
+  const pending = endgameSearch(createGame("4k3/8/4K3/4P3/8/8/8/8 w - - 0 1"), signal);
+  worker.onmessage({ data: "uciok" });
+  worker.onmessage({ data: "readyok" });
+  assert.equal(worker.commands.at(-1), "go movetime 350");
+  assert.ok(!worker.commands.some(command => /MultiPV|Skill Level/.test(command)));
+  worker.onmessage({ data: "info depth 10 score cp 150 pv e6f6" });
+  worker.onmessage({ data: "bestmove e6f6" });
+  assert.equal(uci((await pending).next.lastMove), "e6f6");
+
+  const mate = endgameSearch(createGame("2K5/k7/8/8/8/8/8/7Q w - - 99 51"), signal);
+  worker.onmessage({ data: "uciok" });
+  worker.onmessage({ data: "readyok" });
+  worker.onmessage({ data: "info depth 1 score cp 0 pv h1e4" });
+  worker.onmessage({ data: "bestmove h1e4" });
+  assert.equal((await mate).next.result, "Checkmate");
+});
+
+test("Stockfish limits skill only in Play and always uses its top move in Endgames", async t => {
   const worker = fakeWorker();
   const original = globalThis.Worker;
   globalThis.Worker = function Worker(url) {
@@ -396,5 +427,39 @@ test("Stockfish uses the chosen budget and limits skill only in Play", async t =
     worker.onmessage({ data: "info depth 5 multipv 1 score cp 15 pv e2e4" });
     worker.onmessage({ data: "bestmove e2e4 ponder e7e5" });
     await pending;
+  }
+
+  const search = engine.configure(1350).endgameSearch;
+  const ending = createGame("8/7P/8/3k4/8/8/6K1/R7 w - - 98 50");
+  worker.commands.length = 0;
+  const pending = search(ending, signal);
+  worker.onmessage({ data: "uciok" });
+  worker.onmessage({ data: "readyok" });
+  assert.ok(worker.commands.includes("setoption name Skill Level value 20"));
+  assert.ok(!worker.commands.some(command => command.includes("MultiPV")));
+  assert.equal(worker.commands.at(-1), "go movetime 1350");
+  worker.onmessage({ data: "info depth 5 multipv 1 score cp 500 pv h7h8q" });
+  worker.onmessage({ data: "info depth 5 multipv 2 score cp 400 pv h7h8r" });
+  worker.onmessage({ data: "bestmove h7h8q" });
+  const promotion = await pending;
+  assert.equal(uci(promotion.next.lastMove), "h7h8q");
+  assert.equal(promotion.forcedLoss, false);
+
+  const claim = search(createGame("8/8/8/3k4/8/8/6K1/RR6 b - - 99 50"), signal);
+  worker.onmessage({ data: "uciok" });
+  worker.onmessage({ data: "readyok" });
+  worker.onmessage({ data: "info depth 5 score cp 0 pv d5e5" });
+  worker.onmessage({ data: "bestmove d5e5" });
+  assert.equal((await claim).next.result, "Fifty-move rule");
+
+  const defend = createGame("3Q3k/8/8/8/8/8/6p1/K7 b - - 0 1");
+  for (const [score, forcedLoss] of [["cp -900", false], ["mate 3", false],
+    ["mate -5 lowerbound", false], ["mate -5", true]]) {
+    const reply = search(defend, signal);
+    worker.onmessage({ data: "uciok" });
+    worker.onmessage({ data: "readyok" });
+    worker.onmessage({ data: "info depth 14 score " + score + " pv h8h7" });
+    worker.onmessage({ data: "bestmove h8h7" });
+    assert.equal((await reply).forcedLoss, forcedLoss);
   }
 });

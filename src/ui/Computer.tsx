@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, onCleanup, untrack } from "solid-js";
-import type { ComputerOptions, EngineSearch } from "../engines/types.ts";
+import type { EngineSearch } from "../engines/types.ts";
 import { applyMove, claimDraw } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
 import styles from "./GameView.module.css";
@@ -7,17 +7,11 @@ import styles from "./GameView.module.css";
 const selfPlayPauseMs = 1000;
 
 export function createComputer(
-  options: () => ComputerOptions,
+  playSearch: () => EngineSearch,
   game: () => Game,
   canRequest: () => boolean,
   record: (next: Game) => void,
 ) {
-  const [difficulty, setDifficulty] = createSignal(options().defaultIndex);
-  const preset = createMemo(() => {
-    const option = options().presets[difficulty()];
-    if (!option) throw new Error("Missing computer difficulty.");
-    return option;
-  });
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
   const [once, setOnce] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -75,7 +69,7 @@ export function createComputer(
   createEffect(() => {
     if (!searching()) return;
     const current = game();
-    const search = preset().search;
+    const search = playSearch();
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     const start = () => playTurn(current, search, controller.signal);
@@ -88,18 +82,6 @@ export function createComputer(
     const timer = window.setTimeout(start, selfPlayPauseMs);
     onCleanup(() => window.clearTimeout(timer));
   });
-
-  function Difficulty() {
-    return (
-      <label class={styles.slider}>
-        Difficulty
-        <strong>{preset().label}</strong>
-        <input type="range" min="0" max={options().presets.length - 1} value={difficulty()}
-          aria-label="Difficulty" aria-valuetext={preset().label}
-          onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
-      </label>
-    );
-  }
 
   function Controls() {
     return (
@@ -114,7 +96,6 @@ export function createComputer(
           )}</For>
         </div>
         <span class={styles.spoken} role="alert">{failed() ? "Computer unavailable" : ""}</span>
-        <Difficulty />
       </>
     );
   }

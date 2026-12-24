@@ -1,6 +1,4 @@
-import {
-  applyMove, applyUciMove, claimDraw, colorOf, createGame, drawClaim, files, pieceAt, squareName, toFen, writeSquare,
-} from "../rules/index.ts";
+import { colorOf, createGame, drawClaim, pieceAt, toFen, writeSquare } from "../rules/index.ts";
 import type { BoardSquares, Game } from "../rules/index.ts";
 import type { Drill } from "./catalog.ts";
 
@@ -78,45 +76,7 @@ export function drillGame(selection: DrillSession) {
   return createGame(toFen({ ...game.position, squares }));
 }
 
-export function drillExample(selection: DrillSession): readonly [Game, ...Game[]] {
-  const { drill, variant } = selection;
-  let game = drillGame(selection);
-  const line: [Game, ...Game[]] = [game];
-  const { goal, moves } = drillPosition(selection);
-  for (const move of moves.split(" ")) {
-    const uci = move.replace(/[a-h][1-8]/g, name => {
-      const square = (8 - Number(name[1])) * 8 + files.indexOf(name.charAt(0));
-      return squareName(transform(square, variant));
-    });
-    const next = applyUciMove(game, uci);
-    if (!next) throw new Error("Invalid example move " + uci + " in " + drill.name);
-    game = next;
-    line.push(game);
-  }
-  if (goal === "Draw or win" && !game.result) {
-    const draw = claimDraw(game);
-    if (!draw) throw new Error("Missing draw in " + drill.name);
-    line[line.length - 1] = draw;
-  }
-  return line;
-}
-
-export function exampleStep(example: readonly Game[], game: Game, cursor: number) {
-  // A transposition can have different repetition or fifty-move rights.
-  let position: Game | null = game;
-  for (let i = cursor; i >= 0; i--) {
-    if (!position || example[i]?.key !== position.key) return;
-    position = position.previous;
-  }
-  if (example[cursor]?.beforeClaim) return claimDraw(game);
-  const next = example[cursor + 1];
-  if (!next?.lastMove) return;
-  const step = applyMove(game, next.lastMove);
-  if (!step) throw new Error("Invalid endgame continuation.");
-  return step;
-}
-
-function wonEnding(game: Game, verified: Game | undefined) {
+function wonEnding(game: Game, forcedMate: boolean) {
   if (game.position.turn !== "black" || drawClaim(game)) return false;
   const board = game.position.squares.flat();
   const bareKing = board.every(piece => !piece || piece === "k" || colorOf(piece) === "white");
@@ -125,15 +85,15 @@ function wonEnding(game: Game, verified: Game | undefined) {
       && !game.moves.some(move => move.capture === square));
   }
   const promotion = game.lastMove;
-  return game.key === verified?.key && (promotion?.promotion === "q" || promotion?.promotion === "r")
+  return forcedMate && (promotion?.promotion === "q" || promotion?.promotion === "r")
     && !game.moves.some(move => move.capture === promotion.to);
 }
 
-export function drillResult(selection: DrillSession, game: Game, verifiedWin?: Game) {
+export function drillResult(selection: DrillSession, game: Game, forcedMate = false) {
   const { goal } = drillPosition(selection);
   if (game.result) {
     const success = game.result === "Checkmate" ? game.position.turn === "black" : goal === "Draw or win";
     return success ? "Complete" : "Try again";
   }
-  if (goal === "Win" && wonEnding(game, verifiedWin)) return "Complete";
+  if (goal === "Win" && wonEnding(game, forcedMate)) return "Complete";
 }

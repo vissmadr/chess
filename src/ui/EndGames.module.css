@@ -11,6 +11,9 @@
 }
 
 .goal {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
   color: var(--gold);
   font-size: 1.25rem;
   font-weight: 700;
@@ -21,46 +24,42 @@
   gap: .5rem;
 }
 
-.heading, .row {
-  height: clamp(2.6rem, 9cqh, 4.5rem);
-  padding-block: 0;
-  line-height: 1.15;
-}
-
-.heading {
-  display: grid;
-  grid-template-columns: 2rem 1fr 2rem;
-  place-items: center;
-  padding-inline: 0;
-  gap: 0;
-  text-align: center;
-  font-size: 1.05rem;
-}
-
-.heading > svg {
-  color: var(--muted);
-}
-
 .row {
+  height: clamp(2.6rem, 9cqh, 4.5rem);
+  padding: 0 1rem;
+  line-height: 1.15;
   justify-content: flex-start;
   text-align: left;
   gap: .8rem;
-  padding-inline: 1rem;
 }
 
-.row svg {
+.row > svg:last-child {
   margin-left: auto;
   flex: none;
   color: var(--muted);
 }
 
-.row canvas {
+.pieces, .back {
   width: 2.4rem;
   flex: none;
 }
 
+.back {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.pieces {
+  filter: brightness(var(--piece-brightness, 100%));
+}
+
+.dark {
+  filter: brightness(2);
+}
+
 @container (height < 34rem) {
-  .row canvas {
+  .pieces, .back {
     width: 2rem;
   }
 }
