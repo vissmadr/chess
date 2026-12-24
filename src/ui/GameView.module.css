@@ -243,6 +243,13 @@
   color: var(--gold);
 }
 
+.navigation .spinner {
+  top: .125rem;
+  right: 0;
+  width: .625rem;
+  height: .625rem;
+}
+
 .navigation button[aria-keyshortcuts] svg {
   transform: translateY(-.35rem);
 }
@@ -380,7 +387,7 @@
 }
 
 .panel:has([aria-busy="true"]) h2 .spinner,
-.panel:has([aria-busy="true"]) .modes [aria-pressed="true"] .spinner {
+.panel:has([aria-busy="true"]) [aria-pressed="true"] .spinner {
   opacity: 1;
   visibility: visible;
 }

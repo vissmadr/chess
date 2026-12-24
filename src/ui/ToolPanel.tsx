@@ -29,7 +29,6 @@ const keys = {
 
 const PanelsContext = createContext<{
   selected: () => Tool;
-  grouped: () => boolean;
   active: () => boolean;
   register: (key: string, button: HTMLButtonElement, run?: () => void) => void;
 }>();
@@ -87,7 +86,7 @@ export function createPanelShortcuts() {
     const grouped = () => current().views.length > 1;
 
     return (
-      <PanelsContext.Provider value={{ active, register, grouped, selected: () => props.selected }}>
+      <PanelsContext.Provider value={{ active, register, selected: () => props.selected }}>
         <div class={styles.panels} inert={props.inert} aria-keyshortcuts="W">
           <span class={styles.spoken} role="status">{active() ? "Panel shortcuts on" : "Panel shortcuts off"}</span>
           <ErrorStack>
@@ -160,6 +159,7 @@ function ToolButton(props: {
       onFocus={event => setPreview(event.currentTarget.matches(":focus-visible"))}
       onBlur={() => setPreview(false)} onClick={open}>
       <Icon name={props.icon} />
+      <Show when={props.title === "Play" || props.title === "Drills"}><PanelSpinner /></Show>
       <Show when={panels.active()}><span>{letters}</span></Show>
     </button>
   );
@@ -174,12 +174,11 @@ export function useTool(title: Tool) {
   return createMemo(() => panels.selected() === title);
 }
 
-export function ToolPanel(props: { title: Tool; detail?: JSX.Element; children: JSX.Element }) {
+export function ToolPanel(props: { title: Tool; children: JSX.Element }) {
   const panels = usePanels();
   return (
     <Show when={panels.selected() === props.title}>
       <section class={styles.tool} aria-label={props.title}>
-        <Show when={!panels.grouped()}><h2>{props.title}{props.detail}</h2></Show>
         {props.children}
       </section>
     </Show>

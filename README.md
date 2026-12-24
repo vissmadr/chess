@@ -91,17 +91,17 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does. Scores in the suggestion boxes are in pawns from White’s perspective. **−M2** means Black can force mate in two.
 
-The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Hover to see all three percentages. Before the first move, Analysis shows suggestions and the bar for the starting position.
+The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. While a new evaluation runs, the bar keeps its previous proportions and hides the percentages. Before the first move, the analysis layout stays empty. The graph reserves space for at least ten individual moves.
 
 Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board.
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. Bronze dots on the center line sit outside the evaluation curve. Selecting one evaluates that position for the bar. At a deviation, the engine evaluates both sides of the move to measure its cost.
+Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. Unscored book moves appear as dots on the center line. Selecting one evaluates that position for the bar. At a deviation, the engine evaluates both sides of the move to measure its cost.
 
-Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The three slots above the graph show choices from the position before the selected move. Book moves show up to three approved moves in order of popularity. Best and Good show the engine’s top choices. Inaccuracy, Mistake and Blunder show only better moves. The suggestions show scores from White’s perspective and leave the game unchanged. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The three slots above the graph show choices from the position before the selected move. Book moves show up to three approved moves in order of popularity. The engine’s first choice appears in green. Other suggestions appear in blue only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, suggestions must also improve on the played move. The suggestions show scores from White’s perspective and leave the game unchanged. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. A progress bar counts completed moves. The color-coded move list, suggestions and graph appear together when the review finishes.
+Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
 **Play → Analysis time** ranges from 250 to 3000 ms in 50 ms steps, independently of Difficulty. It defaults to 1 second per position. Changing it clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 

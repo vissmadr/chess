@@ -35,7 +35,7 @@ import { createPractice } from "./puzzles/Practice";
 import { createProgress } from "./progress";
 import { createSettings } from "./Settings";
 import { StatsPanel } from "./stats/Stats";
-import { createPanelShortcuts, PanelSpinner, ToolPanel } from "./ToolPanel";
+import { createPanelShortcuts, ToolPanel } from "./ToolPanel";
 import type { Tool } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
@@ -416,7 +416,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         <ToolPanel title="Editor">
           <editor.Controls />
         </ToolPanel>
-        <ToolPanel title="Play" detail={<PanelSpinner />}>
+        <ToolPanel title="Play">
           <computer.Controls />
           <SearchTime milliseconds={searchMs()} setMilliseconds={setSearchMs} />
           <ClaimDraw />
@@ -437,7 +437,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             <practice.ProgramControls />
           </ToolPanel>
         </Show>
-        <ToolPanel title="Drills" detail={<PanelSpinner />}>
+        <ToolPanel title="Drills">
           <div class={styles.stack} aria-busy={opponentTurn() && computer.searching()}>
             <drills.Controls />
             <Show when={activeDrill()}>

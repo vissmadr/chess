@@ -1,4 +1,5 @@
 .bar {
+  background: #181c1e;
   height: 1.75rem;
   border-radius: var(--control-radius);
   flex: none;
@@ -11,6 +12,7 @@
 }
 
 .bar div {
+  min-width: 0;
   background: #657079;
   display: grid;
   place-items: center;

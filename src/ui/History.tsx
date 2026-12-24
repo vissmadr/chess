@@ -35,7 +35,7 @@ export function MoveList(props: HistoryProps & {
     onCleanup(() => observer.disconnect());
   });
 
-  // Wait for Solid to insert the selected move and its score before measuring.
+  // Wait for Solid to insert the selected move before measuring.
   createEffect(on([() => props.cursor, () => props.analysis?.length], () => {
     const frame = requestAnimationFrame(reveal);
     onCleanup(() => cancelAnimationFrame(frame));
@@ -56,7 +56,7 @@ export function MoveList(props: HistoryProps & {
                 <span>{String(fullmove)}.</span>
                 <Show when={turn === "black"}><span>…</span></Show>
               </Show>
-              <button data-quality={result()?.quality} aria-description={result()?.quality}
+              <button data-quality={result()?.quality} aria-description={result()?.quality ?? (props.analysis ? "Pending" : undefined)}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
                 {lastMoveText(game)}
               </button>

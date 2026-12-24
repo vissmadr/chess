@@ -20,33 +20,35 @@ export function Analysis(props: HistoryProps & {
   const [results, setResults] = createSignal(new WeakMap<Game, readonly Candidate[]>(), { equals: false });
   const [failed, setFailed] = createSignal<Game>();
   const count = () => props.line.length - 1;
-  const loading = () => open() && props.book === undefined;
+  const active = () => open() && count() > 0 && props.book !== undefined;
   const review = createMemo(() => {
-    const line = open() && count() && !loading() ? props.line : [];
+    const line = active() ? props.line : [];
     return reviewLine(line, results(), props.book);
   });
   const selected = () => props.line[props.cursor];
+  const best = () => {
+    const game = selected();
+    return game && results().get(game)?.[0];
+  };
   const alternatives = createMemo(() => {
     const game = selected();
     const position = review().positions[props.cursor];
-    if (!game) return [];
-    if (!count()) return reviewSuggestions(game, { quality: undefined }, results().get(game) ?? []);
-    if (!position) return [];
+    if (!game || !position || (props.cursor > 0 && !position.quality)) return;
     return reviewSuggestions(game, position, results().get(game.previous ?? game) ?? [], props.book);
   });
   const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
   // Book positions need an engine result only while displayed in the outcome bar.
   const pending = createMemo(() => {
-    if (!open() || loading()) return [];
-    if (review().pending.size) return Array.from(review().pending);
+    if (!active()) return [];
+    const queue = Array.from(review().pending);
     const game = selected();
-    return game && !game.result && !results().has(game) ? [game] : [];
+    if (game && !game.result && !results().has(game) && !review().pending.has(game)) queue.push(game);
+    return queue;
   });
   const hasError = () => {
     const game = failed();
     return !!game && pending().includes(game);
   };
-  const analyzing = () => (count() ? review().pending.size : pending().length) > 0 && !hasError();
   const searches = () => hasError() ? [] : pending().slice(0, limit);
 
   createEffect(on(() => props.milliseconds, () => setResults(new WeakMap()), { defer: true }));
@@ -78,35 +80,27 @@ export function Analysis(props: HistoryProps & {
 
   return (
     <ToolPanel title="Analysis">
-      <Show when={!loading() && !analyzing()} fallback={
-        <div class={styles.loading} aria-busy="true">
-          <label>
-            Analyzing…
-            <Show when={count()}><span>{review().completed} / {count()}</span></Show>
-            <progress max={count() || 1} value={review().completed} />
-          </label>
-        </div>
-      }>
-        <Show when={(!hasError() || review().positions.length > 0) && selected()}>{game => (
-          <div class={styles.review}>
-            <Show when={count()}>
-              <MoveList line={props.line} cursor={props.cursor} go={props.go} analysis={review().positions} />
-            </Show>
-            <div class={styles.alternatives} aria-label="Move suggestions" role="list">
-              <For each={alternatives()}>{option => (
-                <div role="listitem" data-quality={option.score === "Book" ? "Book" : undefined}>
-                  <strong>{option.label}</strong>
-                  <small>{option.score}</small>
-                </div>
-              )}</For>
+      <div class={styles.review}>
+        <MoveList line={props.line} cursor={props.cursor} go={props.go} analysis={review().positions} />
+        <div class={styles.alternatives} aria-label="Move suggestions" role="list">
+          <Show when={!alternatives()}>
+            <div aria-hidden="true" />
+            <div aria-hidden="true" />
+            <div aria-hidden="true" />
+          </Show>
+          <For each={alternatives()}>{option => (
+            <div role="listitem" data-quality={option.quality}>
+              <strong>{option.label}</strong>
+              <small>{option.score}</small>
             </div>
-            <Show when={count() && review().positions.length}>
-              <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go} positions={review().positions} />
-            </Show>
-            <OutcomeBar game={game()} best={results().get(game())?.[0]} />
-          </div>
-        )}</Show>
-      </Show>
+          )}</For>
+        </div>
+        <Show when={count()} fallback={<div class={styles.graph} />}>
+          <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go}
+            positions={review().positions} lastBook={review().lastBook} />
+        </Show>
+        <OutcomeBar game={count() ? selected() : undefined} best={best()} />
+      </div>
       <Show when={hasError()}>
         <ErrorNotice message="Analysis unavailable." action={{ label: "Retry analysis", run: () => setFailed(undefined) }} />
       </Show>
