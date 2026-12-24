@@ -59,7 +59,6 @@ function emptyStats(today: Date): Stats {
 
 export function StatsPanel(props: { progress: Progress }) {
   const { profile, today, synced, unsaved, flush, stale, setStale } = props.progress;
-  const [open, setOpen] = createSignal(window.matchMedia("(min-width: 75rem) and (min-height: 41rem)").matches);
   const [period, setPeriod] = createSignal<Period>(defaultPeriod);
   const [selected, setSelected] = createSignal<Date>();
   const date = () => selected() ?? today();
@@ -95,7 +94,7 @@ export function StatsPanel(props: { progress: Progress }) {
   }
 
   createEffect(() => {
-    if (!profile || !open() || stale()) return;
+    if (!profile || stale()) return;
     props.progress.revision();
     retry();
     const controller = new AbortController();
@@ -139,7 +138,7 @@ export function StatsPanel(props: { progress: Progress }) {
   });
 
   return (
-    <StatsFrame enabled={open()} onToggle={() => setOpen(!open())}
+    <StatsFrame
       detail={<>
         <PanelSpinner />
         <small class={styles.name} title={profile?.name}>{profile?.name}</small>

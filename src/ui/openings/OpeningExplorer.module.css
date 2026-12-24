@@ -51,7 +51,7 @@
 }
 
 .list button > span[data-book="true"] {
-  color: #d7a982;
+  color: var(--book-color);
 }
 
 .results {

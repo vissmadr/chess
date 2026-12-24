@@ -1,4 +1,4 @@
-import { createContext, createMemo, createSignal, For, onCleanup, Show, useContext } from "solid-js";
+import { createContext, createMemo, createSignal, For, Show, useContext } from "solid-js";
 import type { JSX } from "solid-js";
 import { ErrorStack } from "./ErrorNotice";
 import { Icon } from "./Icon";
@@ -22,48 +22,31 @@ type SelectTool = (tool: Tool) => void;
 
 const modeLabels: Partial<Record<Tool, string>> = { Puzzles: "Practice" };
 
-const keys = {
-  Editor: "E", Play: "M C", Puzzles: "P", Programs: "G", Drills: "D", Explore: "X",
-  Repertoire: "R", Coordinates: "O", Analysis: "A", Workout: "K", Settings: "N",
-};
+const toolKeys = "1234567890";
+const PanelsContext = createContext<() => Tool>();
 
-const PanelsContext = createContext<{
-  selected: () => Tool;
-  active: () => boolean;
-  register: (key: string, button: HTMLButtonElement, run?: () => void) => void;
-}>();
-
-function usePanels() {
-  const panels = useContext(PanelsContext);
-  if (!panels) throw new Error("Missing game panels.");
-  return panels;
+function useSelectedTool() {
+  const selected = useContext(PanelsContext);
+  if (!selected) throw new Error("Missing game panels.");
+  return selected;
 }
 
 export function createPanelShortcuts() {
-  const [active, setActive] = createSignal(false);
-  const shortcuts = new Map<string, () => void>();
+  let navigation!: HTMLElement;
 
-  function register(key: string, button: HTMLButtonElement, run = () => button.click()) {
-    if (shortcuts.has(key)) throw new Error("Duplicate panel shortcut " + key);
-    shortcuts.set(key, () => {
-      button.scrollIntoView({ block: "nearest" });
-      run();
-    });
-    onCleanup(() => shortcuts.delete(key));
-  }
-
-  function handleShortcut(event: KeyboardEvent, key: string, promoting: boolean) {
-    if (key === "w" && (!promoting || active())) {
-      event.preventDefault();
-      if (!event.repeat) setActive(value => !value);
-      return;
-    }
-    if (!active() || promoting) return;
-    const run = shortcuts.get(key.toUpperCase());
-    if (!run) return;
+  function handleShortcut(event: KeyboardEvent) {
+    if (event.shiftKey || event.key.length !== 1) return;
+    const index = toolKeys.indexOf(event.key);
+    if (index < 0) return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox") return;
+    if (target instanceof HTMLElement && target.isContentEditable) return;
+    const button = navigation.children[index];
+    if (!(button instanceof HTMLButtonElement)) return;
     event.preventDefault();
     if (event.repeat) return;
-    run();
+    button.scrollIntoView({ block: "nearest" });
+    if (button.getAttribute("aria-pressed") !== "true") button.click();
   }
 
   function Panels(props: {
@@ -86,16 +69,15 @@ export function createPanelShortcuts() {
     const grouped = () => current().views.length > 1;
 
     return (
-      <PanelsContext.Provider value={{ active, register, selected: () => props.selected }}>
-        <div class={styles.panels} inert={props.inert} aria-keyshortcuts="W">
-          <span class={styles.spoken} role="status">{active() ? "Panel shortcuts on" : "Panel shortcuts off"}</span>
+      <PanelsContext.Provider value={() => props.selected}>
+        <div class={styles.panels} inert={props.inert}>
           <ErrorStack>
             {props.progress}
             <aside class={styles.tools} aria-label="Game tools">
               <div class={styles.panel}>
-                <nav class={styles.navigation} aria-label="Select tool">
-                  <For each={available}>{group => (
-                    <ToolButton title={group.title} icon={group.icon} views={group.views}
+                <nav ref={navigation} class={styles.navigation} aria-label="Select tool">
+                  <For each={available}>{(group, index) => (
+                    <ToolButton title={group.title} icon={group.icon} views={group.views} shortcut={toolKeys[index()]}
                       selected={current() === group} select={props.select} />
                   )}</For>
                 </nav>
@@ -119,48 +101,37 @@ export function createPanelShortcuts() {
     );
   }
 
-  return { active, handleShortcut, Panels };
+  return { handleShortcut, Panels };
 }
 
 function ToolButton(props: {
   title: string;
   icon: typeof groups[number]["icon"];
   views: readonly Tool[];
+  shortcut: string | undefined;
   selected: boolean;
   select: SelectTool;
 }) {
-  const panels = usePanels();
+  const selected = useSelectedTool();
   const [preview, setPreview] = createSignal(false);
-  const lastView = createMemo<Tool | undefined>(previous => props.selected ? panels.selected() : previous);
-  const letters = props.views.map(view => keys[view]).join(" ");
-
-  function select(view: Tool) {
-    setPreview(false);
-    props.select(view);
-  }
-
-  function register(button: HTMLButtonElement) {
-    for (const view of props.views) {
-      for (const key of keys[view].split(" ")) panels.register(key, button, () => select(view));
-    }
-  }
+  const lastView = createMemo<Tool | undefined>(previous => props.selected ? selected() : previous);
 
   function open() {
     const view = lastView() ?? props.views[0];
     if (!view) throw new Error("Missing panel view.");
-    select(view);
+    setPreview(false);
+    props.select(view);
   }
 
   return (
-    <button ref={register} aria-label={props.title} aria-pressed={props.selected}
-      aria-keyshortcuts={panels.active() ? letters : undefined} data-preview={preview()}
+    <button aria-label={props.title} aria-pressed={props.selected}
+      aria-keyshortcuts={props.shortcut} data-preview={preview()}
       onPointerEnter={event => setPreview(event.pointerType !== "touch")}
       onPointerLeave={() => setPreview(false)}
       onFocus={event => setPreview(event.currentTarget.matches(":focus-visible"))}
       onBlur={() => setPreview(false)} onClick={open}>
       <Icon name={props.icon} />
       <Show when={props.title === "Play" || props.title === "Drills"}><PanelSpinner /></Show>
-      <Show when={panels.active()}><span>{letters}</span></Show>
     </button>
   );
 }
@@ -170,14 +141,14 @@ export function PanelSpinner() {
 }
 
 export function useTool(title: Tool) {
-  const panels = usePanels();
-  return createMemo(() => panels.selected() === title);
+  const selected = useSelectedTool();
+  return createMemo(() => selected() === title);
 }
 
 export function ToolPanel(props: { title: Tool; children: JSX.Element }) {
-  const panels = usePanels();
+  const selected = useSelectedTool();
   return (
-    <Show when={panels.selected() === props.title}>
+    <Show when={selected() === props.title}>
       <section class={styles.tool} aria-label={props.title}>
         {props.children}
       </section>
@@ -188,23 +159,17 @@ export function ToolPanel(props: { title: Tool; children: JSX.Element }) {
 export function StatsFrame(props: {
   detail: JSX.Element;
   action: JSX.Element;
-  enabled: boolean;
-  onToggle: () => void;
   children: JSX.Element;
 }) {
-  const panels = usePanels();
   return (
     <section class={styles.panel} aria-label="Stats">
       <h2>
-        <button ref={button => panels.register("T", button)} class={styles.toggle} aria-label="Stats"
-          aria-expanded={props.enabled} aria-keyshortcuts={panels.active() ? "T" : undefined} onClick={props.onToggle}>
-          <Icon name="trophy" />
-          <span>S<span class={styles.shortcut}>t</span>ats</span>
-          {props.detail}
-        </button>
+        <Icon name="trophy" />
+        <span>Stats</span>
+        {props.detail}
         {props.action}
       </h2>
-      <Show when={props.enabled}>{props.children}</Show>
+      {props.children}
     </section>
   );
 }

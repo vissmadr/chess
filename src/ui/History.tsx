@@ -1,7 +1,8 @@
 import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
-import { moveMark, type AnalyzedPosition } from "./analysis/game-analysis";
+import type { AnalyzedPosition } from "./analysis/game-analysis";
+import { MoveGradeIcon } from "./analysis/MoveGradeIcon";
 import { Icon } from "./Icon";
 import styles from "./GameView.module.css";
 
@@ -58,7 +59,8 @@ export function MoveList(props: HistoryProps & {
               </Show>
               <button data-quality={result()?.quality} aria-description={result()?.quality ?? (props.analysis ? "Pending" : undefined)}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
-                {lastMoveText(game)}<span aria-hidden="true">{moveMark(result()?.quality)}</span>
+                {lastMoveText(game)}
+                <Show when={result()?.quality}>{quality => <MoveGradeIcon quality={quality()} />}</Show>
               </button>
             </>
           );

@@ -92,12 +92,13 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const [tool, setTool] = createSignal<Tool>("Play");
   const [previewMove, setPreviewMove] = createSignal<Move>();
-  const [flipped, setFlipped] = createSignal(false);
+  const [gameFlipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
   const [feedback, setFeedback] = createSignal<"success" | "failure">();
   const progress = createProgress(props.profile);
+  const trainer = createCoordinates(progress.save);
+  const flipped = () => trainer.enabled() ? trainer.side() === "black" : gameFlipped();
   const bottom = () => flipped() ? "black" : "white";
-  const trainer = createCoordinates(bottom, progress.save);
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
   const puzzlesVisible = () => tool() === "Puzzles";
@@ -154,7 +155,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const canPlay = () => inPlayMode() && boardInput() === "enabled";
   const keyboard = createMoveInput(game,
-    () => !shortcuts.active() && inPlayMode() && (!game().result || practicing()),
+    () => inPlayMode() && (!game().result || practicing()),
     () => boardInput() === "disabled",
     () => boardInput() === "select" || !!scheduledReply(), flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
@@ -169,8 +170,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
 
   function flip() {
+    if (trainer.enabled()) return trainer.flip();
     setFlipped(value => !value);
-    trainer.flipped();
   }
 
   function coordinates(): CoordinateMode {
@@ -271,7 +272,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       if (!event.repeat) location.reload();
       return;
     }
-    shortcuts.handleShortcut(event, key, promoting());
+    if (!promoting()) shortcuts.handleShortcut(event);
     if (event.defaultPrevented || editor.unlocked()) return;
     if (key === "s" && !promoting()) {
       if (tool() === "Workout" && !event.shiftKey) {

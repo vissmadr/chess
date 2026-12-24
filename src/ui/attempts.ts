@@ -61,6 +61,8 @@ export function coordinateRun(save?: SaveResult) {
   let run: { side: Color; start: number; correct: number; missed: number } | undefined;
 
   function begin(side: Color, targets: number) {
+    if (targets === 64 && run?.side === side) return;
+    finish();
     if (save && targets === 64) run = { side, start: performance.now(), correct: 0, missed: 0 };
   }
 

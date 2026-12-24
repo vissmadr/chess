@@ -91,6 +91,11 @@
   text-shadow: 0 .025em .06em #0009, 0 0 .02em #0007;
 }
 
+.prompt[data-black="true"] {
+  color: black;
+  text-shadow: 0 .025em .06em #fff9, 0 0 .02em #fff7;
+}
+
 .prompt span {
   animation: fadePrompt .85s ease-in-out forwards;
 }

@@ -1,5 +1,6 @@
 .game {
   --gold: #f0bf78;
+  --book-color: #d5a47d;
   --muted: #aab2b8;
   --edge: #343a3e;
   --panel-radius: .75rem;
@@ -87,7 +88,7 @@
   container-type: inline-size;
 }
 
-.progress > .panel:has(.toggle[aria-expanded="true"]) {
+.progress > .panel {
   container-type: size;
   height: var(--panel-height, 48rem);
 }
@@ -141,35 +142,6 @@
 
 .stack[inert] {
   opacity: .5;
-}
-
-.toggle {
-  flex: 1;
-  justify-content: flex-start;
-  gap: .5rem;
-  margin: calc(-1 * var(--panel-padding));
-  padding: var(--panel-padding);
-  border: none;
-  border-radius: var(--panel-radius);
-  background: transparent;
-  font: inherit;
-  letter-spacing: inherit;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.toggle:enabled:hover {
-  border-color: transparent;
-  filter: none;
-}
-
-.toggle:not(:last-child) {
-  margin-right: 0;
-  padding-right: 0;
-}
-
-.progress .toggle[aria-expanded="true"] {
-  margin-bottom: -.5rem;
-  padding-bottom: .5rem;
 }
 
 .tools > .panel {
@@ -236,22 +208,12 @@
   height: 1.25rem;
 }
 
-.navigation span {
-  position: absolute;
-  bottom: 0;
-  font-size: .65rem;
-  color: var(--gold);
-}
-
 .navigation .spinner {
+  position: absolute;
   top: .125rem;
   right: 0;
   width: .625rem;
   height: .625rem;
-}
-
-.navigation button[aria-keyshortcuts] svg {
-  transform: translateY(-.35rem);
 }
 
 .modes {
@@ -301,10 +263,6 @@
     padding-block: .625rem;
     gap: .5rem;
   }
-}
-
-.toggle[aria-keyshortcuts] .shortcut {
-  color: var(--gold);
 }
 
 .pair {

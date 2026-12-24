@@ -405,8 +405,10 @@ export function Board(props: {
         </Index>
       </div>
       <Show when={training()}>
-        <div class={styles.prompt} role="status">
-          <Show when={props.training?.target} keyed>{target => <span>{target.label}</span>}</Show>
+        <div class={styles.prompt} role="status" data-black={props.flipped}>
+          <Show when={props.training?.target} keyed>{target => (
+            <span aria-label={`${props.flipped ? "Black" : "White"} ${target.label}`}>{target.label}</span>
+          )}</Show>
         </div>
       </Show>
       <Show when={pending()}>{move => (

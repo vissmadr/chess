@@ -224,6 +224,27 @@ test("a repertoire line scores once per start, on either side, across retries an
   assert.deepEqual(calendar.activity.map(row => [row.day, row.repertoire]), [[1, 1], [7, 1], [8, 1]]);
 });
 
+test("mixed coordinate prompts keep consecutive answers together until the side changes", t => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const results = [];
+  const run = coordinateRun(result => results.push(result));
+  run.begin("black", 64);
+  run.answer(true);
+  now = 500;
+  run.begin("black", 64);
+  run.answer(false);
+  now = 1200;
+  run.begin("white", 64);
+  run.answer(true);
+  now = 2000;
+  run.finish();
+  assert.deepEqual(results.map(({ side, correct, missed, elapsedMs }) => [side, correct, missed, elapsedMs]), [
+    ["black", 1, 1, 1200],
+    ["white", 1, 0, 800],
+  ]);
+});
+
 test("only full squares count, splitting by side and ignoring short runs for personal bests", t => {
   const db = database(t);
   let now = 0;

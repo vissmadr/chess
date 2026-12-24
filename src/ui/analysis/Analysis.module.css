@@ -38,7 +38,7 @@
 }
 
 .review [data-quality="Book"] {
-  --quality: #d7a982;
+  --quality: var(--book-color);
 }
 
 .review [role="group"] {
@@ -55,23 +55,23 @@
 }
 
 .review [data-quality="Best"] {
-  --quality: #8ed488;
+  --quality: #81b64c;
 }
 
 .review [data-quality="Good"] {
-  --quality: #88c4ea;
+  --quality: #95b776;
 }
 
 .review [data-quality="Inaccuracy"] {
-  --quality: #f3d16f;
+  --quality: #f7c631;
 }
 
 .review [data-quality="Mistake"] {
-  --quality: #ffa666;
+  --quality: #ffa459;
 }
 
 .review [data-quality="Blunder"] {
-  --quality: #ff807c;
+  --quality: #fa412d;
 }
 
 .review button:not([data-quality]) {
@@ -84,6 +84,7 @@
 
 .review button[aria-current="true"] {
   border-color: var(--gold);
+  background: #211e19;
 }
 
 .graph {

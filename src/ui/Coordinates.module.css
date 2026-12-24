@@ -47,7 +47,7 @@
 .heatMap {
   display: grid;
   flex: 1;
-  place-items: center;
+  place-items: end center;
   container-type: size;
   min-height: 11rem;
 }

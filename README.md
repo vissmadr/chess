@@ -20,7 +20,7 @@ The control panel starts on **Play**, with computer controls above the move list
 | Workout | Practice missed chances |
 | Settings | Board and piece appearance, night light |
 
-Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** opens and closes independently.
+Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
 
 Open **Settings** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
 
@@ -28,15 +28,7 @@ Raise **Night light** to warm the entire page, including the board, panels and b
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
-Press **W** to show shortcuts on the icons. Press a highlighted letter to select a tool or toggle Stats. Press **W** again to leave this mode. Entering panel mode clears the move field and disables move entry until you leave. Then press **I** to type a move.
-
-| Key | Panel | Key | Panel | Key | Panel |
-| --- | --- | --- | --- | --- | --- |
-| E | Editor | C | Play | P | Puzzle practice |
-| D | Drills | R | Repertoire | O | Coordinates |
-| K | Workout | X | Explore | A | Game analysis |
-| M | Play | T | Stats (local) | G | Programs (local profile) |
-| N | Settings | | | | |
+Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
 In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 
@@ -101,9 +93,9 @@ Bronze marks **Book**. These moves come from strong games or the personal repert
 
 Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. Book moves skip engine analysis. Their dots stay on the center line and the bar shows three equal sections without percentages. The first move out of book gets an approximate grade against an even position and shows only the played card because the alternatives have no engine scores. Later grades compare successive evaluations.
 
-Two special grades can highlight the engine’s first choice in the move list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
+Each graded move in the Analysis list has a colored icon. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
-Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. The other two slots show available alternatives from the same starting position. Book alternatives follow popularity. Engine alternatives must be better than the played result or within 0.30 pawns of it from the mover’s perspective. The engine’s first choice appears in green. Other suggestions appear in blue only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, engine suggestions must also improve on the played move. Each alternative shows its grade. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. The other two slots show available alternatives from the same starting position. Book alternatives follow popularity. Engine alternatives must be better than the played result or within 0.30 pawns of it from the mover’s perspective. The engine’s first choice appears in green. Other suggestions appear in lighter green only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, engine suggestions must also improve on the played move. Each alternative shows its grade. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
 Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
@@ -111,7 +103,7 @@ Analysis evaluates up to eight positions at once, depending on how many processo
 
 ## Workout
 
-Open **Workout** or use **W**, **K**, **W**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The most frequent name is selected initially. Repeated game links count once.
+Open **Workout**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The most frequent name is selected initially. Repeated game links count once.
 
 Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Workout open until the analysis finishes. Closing setup cancels a running search. For imported games **Save report** downloads a JSON file with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Workout never contacts a chess site or updates profile Stats.
 
@@ -168,7 +160,9 @@ The board border flashes green when you meet the goal and red when you miss it.
 
 ## Coordinates
 
-Turn on **Coordinates** and choose a mode.
+Choose **White** (the default) or **Black** to practice with that side at the bottom. The prompt text matches the side at the bottom. Pause to change sides or modes. Closing Coordinates restores the game’s orientation.
+
+**Both** alternates five answers as White with five as Black. Hits and misses both count. Pausing keeps your place. **Reset** starts over as White. Flipping the board manually starts a fresh set of five on the new side.
 
 - **Squares** starts selected. Click the exact square shown. Choosing files **c** and **f** with rank **4** gives you c4 and f4.
 - **Files** shows a letter. For **f**, click anywhere in the column from f1 to f8.
@@ -182,7 +176,7 @@ Press **S** to start, pause or resume. Starting shows the target in the center o
 
 A hit flashes green and gives you the next target immediately. A miss flashes red and outlines the correct target in gold. In **Files** and **Ranks**, the highlights cover the whole column or row. After a miss, the board ignores clicks until the next target appears.
 
-The heat map follows the board orientation. A correct answer turns the target green. Consecutive hits on that target deepen the green. A miss turns the requested square, file or rank red until you get it right. Unselected targets are dimmed.
+The heat map follows the board orientation and combines answers from both sides. A correct answer turns the target green. Consecutive hits on that target deepen the green. A miss turns the requested square, file or rank red until you get it right. Unselected targets are dimmed.
 
 After a miss, the target gets five times the usual weight in each eligible draw. Its weight falls to three, then two, then one with each correct answer on that target. Each mode tracks its own targets for this session.
 
@@ -241,7 +235,7 @@ Only one program runs at a time. After four passes, **New program** reuses the p
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** opens to the left of the board and the controls sit to the right. The two panels share the same width and height and line up with the player strips. Long lists scroll inside the control panel. In narrower or shorter windows, Stats starts collapsed above the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
+Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** sits to the left of the board and the controls sit to the right. The two panels share the same width and height and line up with the player strips. Long lists scroll inside the control panel. In narrower or shorter windows, Stats stays at full height above the controls. Scroll down to reach the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
 
 **Stats** defaults to **7 days** (including today). You can also select **Today**, **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 
