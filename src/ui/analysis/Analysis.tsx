@@ -48,7 +48,7 @@ export function Analysis(props: HistoryProps & {
     const game = failed();
     return !!game && pending().includes(game);
   };
-  const searches = () => hasError() ? [] : pending().slice(0, limit);
+  const searches = createMemo(() => hasError() ? [] : pending().slice(0, limit));
 
   createEffect(on([() => props.analyze, () => props.milliseconds], () => setResults(new WeakMap()), { defer: true }));
 
@@ -80,7 +80,8 @@ export function Analysis(props: HistoryProps & {
   return (
     <ToolPanel title="Analysis">
       <div class={styles.review}>
-        <MoveList line={props.line} cursor={props.cursor} go={props.go} analysis={review().positions} />
+        <MoveList line={props.line} cursor={props.cursor} go={props.go}
+          analysis={review().positions} searches={searches()} />
         <div class={styles.alternatives} aria-label="Move suggestions" role="list">
           <Show when={!cards()?.length}>
             <div aria-hidden="true" />

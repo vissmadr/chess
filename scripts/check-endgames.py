@@ -1,4 +1,4 @@
-"""Audit the app's Learn snapshots, notation, goals and defense with independent chess tables."""
+"""Audit the base positions, hints, goals and defense with independent chess tables."""
 
 import argparse
 import json
@@ -18,18 +18,16 @@ import { lastMoveText, toFen, uci } from "./src/rules/index.ts";
 
 for (const drill of drills) {
   for (const [index, { goal }] of drill.positions.entries()) {
-    for (const side of ["white", "black"]) {
-      const selection = { drill, index, side };
-      const games = drillExample(selection);
-      const end = games.at(-1);
-      const line = games.map(g => {
-        if (drillResult(selection, g, end) !== (g === end ? "Complete" : undefined)) {
-          throw new Error("Wrong completion at " + g.key);
-        }
-        return [toFen(g.position), g.lastMove && uci(g.lastMove), lastMoveText(g)];
-      });
-      console.log(JSON.stringify([drill.name, index + 1, goal, side, line]));
-    }
+    const selection = { drill, index, variant: 0 };
+    const games = drillExample(selection);
+    const end = games.at(-1);
+    const line = games.map(g => {
+      if (drillResult(selection, g, end) !== (g === end ? "Complete" : undefined)) {
+        throw new Error("Wrong completion at " + g.key);
+      }
+      return [toFen(g.position), g.lastMove && uci(g.lastMove), lastMoveText(g)];
+    });
+    console.log(JSON.stringify([drill.name, index + 1, goal, line]));
   }
 }
 """
@@ -45,12 +43,11 @@ def mainline(board, cache):
     return json.loads(path.read_text())
 
 
-def verify(goal, side, line, mates, results, cache):
+def verify(goal, line, mates, results, cache):
     board = chess.Board(line[0][0])
-    white = side == "white"
     expected = 0 if goal == "Draw or win" else 2
     proof = None
-    if board.turn != white:
+    if board.turn != chess.WHITE:
         raise ValueError("Wrong side to move")
     for ply, (fen, move, san) in enumerate(line):
         previous_count = len(board.piece_map())
@@ -65,15 +62,13 @@ def verify(goal, side, line, mates, results, cache):
         if expected and board.can_claim_draw():
             raise ValueError(f"Draw available at {fen}")
         if previous_count > 5:
-            # Use one canonical probe for both orientations of each larger start.
             if not proof:
-                proof = mainline(board if white else board.mirror(), cache)
+                proof = mainline(board, cache)
                 if proof["winner"] != "w" or proof["dtz"] <= 0 or expected != 2:
                     raise ValueError(f"Unexpected result at {fen}")
             if ply:
                 step = proof["mainline"][ply - 1]
-                canonical = move if white else move.translate(str.maketrans("12345678", "87654321"))
-                if step["uci"] != canonical or step["dtz"] * expected <= 0:
+                if step["uci"] != move or step["dtz"] * expected <= 0:
                     raise ValueError(f"Unverified move {san} at {fen}")
             if len(board.piece_map()) > 5:
                 continue
@@ -107,14 +102,14 @@ def main():
     starts = plies = 0
     with chess.gaviota.open_tablebase(args.gaviota) as mates, chess.syzygy.open_tablebase(args.syzygy) as results:
         for record in output.splitlines():
-            name, number, goal, side, line = json.loads(record)
+            name, number, goal, line = json.loads(record)
             try:
-                verify(goal, side, line, mates, results, args.cache)
+                verify(goal, line, mates, results, args.cache)
             except Exception as error:
-                raise ValueError(f"{name} {number} ({side})") from error
+                raise ValueError(f"{name} {number}") from error
             starts += 1
             plies += len(line) - 1
-    print(f"Verified {starts} starts and {plies} half-moves across both colors.")
+    print(f"Verified {starts} starts and {plies} half-moves for White.")
 
 
 if __name__ == "__main__":

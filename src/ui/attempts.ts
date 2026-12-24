@@ -48,8 +48,8 @@ function completion(save: SaveResult | undefined, result: Completion & { side: C
   };
 }
 
-export function drillAttempt({ drill, index, side }: DrillSession, save?: SaveResult) {
-  return completion(save, { kind: "drill", name: drill.name, position: index, side });
+export function drillAttempt({ drill, index }: DrillSession, save?: SaveResult) {
+  return completion(save, { kind: "drill", name: drill.name, position: index, side: "white" });
 }
 
 export function repertoireAttempt(side: Color, save?: SaveResult) {

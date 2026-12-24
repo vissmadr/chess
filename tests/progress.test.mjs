@@ -161,10 +161,12 @@ test("attempt and review writes roll back together", t => {
 
 test("each drill start records only its first completion", t => {
   const db = database(t);
-  const selection = { drill: drills[0], index: 2, side: "black" };
+  const selection = { drill: drills[0], index: 2, variant: 1 };
   const save = result => {
     assert.ok(isResult(result));
     assert.equal(result.kind, "drill");
+    assert.equal(result.side, "white");
+    assert.equal(result.position, 2);
     saveResult(db, result);
     saveResult(db, result);
   };

@@ -369,6 +369,7 @@
   border-radius: 50%;
 }
 
+.moveGrade .spinner,
 .progress [aria-busy="true"] .spinner,
 .panel:has([aria-busy="true"]) [aria-pressed="true"] .spinner {
   opacity: 1;
@@ -451,6 +452,13 @@
   border-color: transparent;
   min-height: 2rem;
   padding: .25rem;
+}
+
+.moveGrade {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
 }
 
 .moves button[aria-current="true"] {

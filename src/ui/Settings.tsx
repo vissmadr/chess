@@ -34,7 +34,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   const [engine, setEngine] = createSignal(engines.find(item => item.id === savedEngine) ?? engines[0]);
   const time = Number(readSetting(timeKey));
   const [milliseconds, setMilliseconds] = createSignal(
-    time >= 250 && time <= 3000 && time % 50 === 0 ? time : 1000,
+    time >= 250 && time <= 3000 && time % 50 === 0 ? time : 500,
   );
   const computer = createMemo(() => engine().configure(milliseconds()));
 

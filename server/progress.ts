@@ -19,9 +19,10 @@ export function isResult(value: unknown): value is Result {
 
   if (value.kind === "repertoire") return true;
   if (value.kind === "drill") {
-    return "name" in value && typeof value.name === "string"
-      && (previousDrills.has(value.name) || drills.some(item => item.name === value.name))
-      && "position" in value && isCount(value.position) && value.position < 5 && !("complete" in value);
+    if (!("name" in value) || typeof value.name !== "string" || "complete" in value) return false;
+    const topic = drills.find(item => item.name === value.name);
+    const count = topic?.positions.length ?? (previousDrills.has(value.name) ? 5 : 0);
+    return "position" in value && isCount(value.position) && value.position < count;
   }
   if (value.kind === "coordinates") {
     return "elapsedMs" in value && isCount(value.elapsedMs) && value.elapsedMs > 0

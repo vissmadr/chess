@@ -13,14 +13,14 @@ The control panel starts on **Play**, with computer controls above the move list
 | Editor | Pieces and FEN |
 | Play | Computer, moves, Undo and Previous board |
 | Puzzles | Practice and, with a local profile, Programs |
-| End Games | Practice, timed challenges and examples |
+| End Games | Randomized practice as White with hints |
 | Openings | Explore and Repertoire |
 | Coordinates | Timed practice and the session heat map |
 | Analysis | Game review and position evaluation |
 | Workout | Practice missed chances |
 | Settings | Board and piece appearance, night light, engine and calculation time |
 
-Select the active icon again to return to **Play**. Switching tools pauses practice and ends a timed End Games challenge. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
+Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
 
 Open **Settings** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
 
@@ -32,9 +32,9 @@ Press **1** through **9** to select a tool by its position from left to right. *
 
 In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The End Games panel controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 1000 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
 
-**Play → Difficulty** defaults to Normal. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza limits search depth below Master and sometimes plays a lower-ranked move on Beginner, Easy and Normal. It can finish early at its depth limit. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Play → Difficulty** defaults to Normal. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -99,7 +99,7 @@ Each graded move in the Analysis list has a colored icon. Two special grades can
 
 Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. The other two slots show available alternatives from the same starting position. Book alternatives follow popularity. Engine alternatives must be better than the played result or within 0.30 pawns of it from the mover’s perspective. The engine’s first choice appears in green. Other suggestions appear in lighter green only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, engine suggestions must also improve on the played move. Each alternative shows its grade. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
+Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. A spinning ring marks each move whose resulting position the engine is evaluating. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
 Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
@@ -143,7 +143,7 @@ Press **S** to start a new line when the position is outside your repertoire or 
 
 ## End Games
 
-Open **End Games** with the crown icon or **4**. Choose a theme and topic, then select White or Black. **Start** or **S** loads the position with your side to move. Choosing Black swaps the colors and reverses the ranks.
+Open **End Games** with the crown icon or **4**. Choose a theme and topic to start a random position immediately. You always play White and move first.
 
 | Theme | Topics |
 | --- | --- |
@@ -154,16 +154,15 @@ Open **End Games** with the crown icon or **4**. Choose a theme and topic, then 
 | Queen | Basic, defensive and advanced queen endings, queen against pawns |
 | Imbalances | Rook against one or two minor pieces, queen against two rooks, basic and advanced imbalances |
 
-Each of the 29 topics has five positions. The goal symbol follows the selected position. In **Knight vs Pawns**, for example, you can force mate with a lone knight, stop a passed pawn or win with a pawn of your own. See the [position guide](docs/endgames.md) for examples and sources.
+The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring the files and rotating or reflecting pawnless positions gives 572 distinct starting boards. Each topic shuffles its exercises and cycles through each exercise’s layouts. The goal symbol follows the current position.
 
-- **Practice** lets you choose any position. **S** advances after success or retries after a miss. **Shift+S** restarts the current position. Use history to revisit a move and try another line.
-- **Challenge** times your turns across all five positions in order. A success loads the next position automatically. A missed goal ends the run. **Restart challenge** or **Shift+S** starts from position one. History is disabled during a run. Switching tools ends the timed run and leaves the board available for practice.
-- **Learn** shows a worked example. Use **Next move**, **S** or history to step through it. Examples earn no Stats credit.
-- **Leaderboard** shows your fastest completed run for each topic today or over the last 90 days. Times are local to this browser and shared across its profiles.
+- **Hint** shows a best move on the board and in notation, including the promotion piece. Press it again to hide the move. When claiming a draw is best, use **Claim draw**.
+- **Retry** or **Shift+S** restarts the same board. Use history to revisit a move and try another line.
+- **Next position** deals another board from the same topic. **S** advances after success or retries after a miss.
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. Promotion can also finish a verified winning line with defenders left. An immediately capturable promotion or an unresolved race stays in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-Practice and Challenge use solved positions. Difficulty, engine choice and calculation time have no effect. The examples and a three-piece table ship with the app. For other moves, including positions close to a fifty-move claim, the app may send the current board and halfmove clock to the [Lichess tablebase](https://github.com/lichess-org/lila-tablebase#http-api). If a result is unavailable, the board waits for **Retry lookup**. **Play → Previous board** restores the earlier game.
+Hints and replies use solved positions. Difficulty, engine choice and calculation time have no effect. The verified lines and a three-piece table ship with the app. For other moves, including positions close to a fifty-move claim, the app may send the current board and halfmove clock to the [Lichess tablebase](https://github.com/lichess-org/lila-tablebase#http-api). If a lookup fails, use **Retry lookup**. You can still play your own move if a hint is unavailable. **Play → Previous board** restores the earlier game.
 
 ## Coordinates
 
@@ -305,7 +304,7 @@ Rebuild any puzzle database created before the Personal Opening filter by rerunn
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The End Games catalog, demonstrations and goals live in `src/endgames/`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
+The End Games catalog, hints and goals live in `src/endgames/`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust skill and move variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

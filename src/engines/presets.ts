@@ -9,11 +9,11 @@ type Level = {
 };
 
 const levels: readonly Level[] = [
-  { label: "Beginner", lozza: { depth: 1, variation: { chance: 0.7, lines: 12 } }, stockfish: { skill: 0 } },
-  { label: "Easy", lozza: { depth: 2, variation: { chance: 0.35, lines: 6 } }, stockfish: { skill: 2 } },
-  { label: "Normal", lozza: { depth: 4, variation: { chance: 0.15, lines: 3 } }, stockfish: { skill: 5 } },
-  { label: "Hard", lozza: { depth: 7 }, stockfish: { skill: 9 } },
-  { label: "Expert", lozza: { depth: 11 }, stockfish: { skill: 15 } },
+  { label: "Beginner", lozza: { variation: { chance: 0.75, lines: 12, maxLossCp: 900 } }, stockfish: { skill: 0 } },
+  { label: "Easy", lozza: { variation: { chance: 0.55, lines: 8, maxLossCp: 500 } }, stockfish: { skill: 2 } },
+  { label: "Normal", lozza: { variation: { chance: 0.35, lines: 5, maxLossCp: 250 } }, stockfish: { skill: 5 } },
+  { label: "Hard", lozza: { variation: { chance: 0.2, lines: 3, maxLossCp: 120 } }, stockfish: { skill: 9 } },
+  { label: "Expert", lozza: { variation: { chance: 0.08, lines: 2, maxLossCp: 50 } }, stockfish: { skill: 15 } },
   { label: "Master", lozza: {}, stockfish: { skill: 20 } },
 ];
 

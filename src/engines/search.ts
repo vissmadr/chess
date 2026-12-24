@@ -6,7 +6,7 @@ import { searchWorker } from "./search-worker.ts";
 import type { Analyze, Candidate, EngineReply, EngineSearch } from "./types.ts";
 
 export type Difficulty = SearchLimits & Readonly<{
-  variation?: Readonly<{ chance: number; lines: number }>;
+  variation?: Readonly<{ chance: number; lines: number; maxLossCp: number }>;
 }>;
 
 function resetMoves(game: Game) {
@@ -21,15 +21,17 @@ function chooseRank(game: Game, variation: Difficulty["variation"], random: () =
   return 2 + Math.floor(random() * (lines - 1));
 }
 
-function selectAlternative(report: readonly Evaluation[], rank: number, resets: readonly string[]) {
+function selectAlternative(report: readonly Evaluation[], rank: number, resets: readonly string[],
+  variation: Difficulty["variation"]) {
   const best = report[0];
   if (!best || (best.mate && best.score === 1)) return;
   if (resets.length) {
     return report.find(line => line.move && line.score > 0 && resets.includes(line.move))?.move;
   }
-  if (rank === 1 || (best.mate && best.score > 0)) return;
+  if (!variation || rank === 1 || best.mate) return;
   const candidate = report[rank - 1];
-  return candidate?.mate ? undefined : candidate?.move;
+  if (!candidate || candidate.mate || best.score - candidate.score > variation.maxLossCp) return;
+  return candidate.move;
 }
 
 export function startPlay(
@@ -50,7 +52,7 @@ export function startPlay(
     }
     const primary = report[0];
     if (primary && !primary.lowerBound && primary.score <= 0 && drawClaim(game)) return { claim: true };
-    const alternative = selectAlternative(report, rank, resets);
+    const alternative = selectAlternative(report, rank, resets, variation);
     return { move: alternative ? legalMove(game, alternative) : move };
   });
 }

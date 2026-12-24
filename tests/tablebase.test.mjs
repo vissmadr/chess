@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { drills } from "../src/endgames/catalog.ts";
-import { drillExample, drillResult } from "../src/endgames/drills.ts";
+import { drillExample, drillResult, variantCount } from "../src/endgames/drills.ts";
 import { probe, tablebaseReply } from "../src/endgames/tablebase.ts";
 import { createGame, lastMoveText, uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
@@ -22,7 +22,7 @@ function offline(t) {
 test("sixth-rank opposition wins even against Ke8, but immediate promotion gives up the win", async t => {
   const lookup = offline(t);
   const drill = drills.find(item => item.name === "Winning King and Pawn");
-  const selection = { drill, index: 1, side: "white" };
+  const selection = { drill, index: 1, variant: 0 };
   const line = drillExample(selection);
   assert.equal(line[0].key, "4k3/8/4K3/4P3/8/8/8/8 w - -");
   assert.deepEqual(line.slice(1).map(lastMoveText), ["Kf6", "Kf8", "e6", "Ke8", "e7", "Kd7", "Kf7", "Kd6", "e8=Q"]);
@@ -38,15 +38,15 @@ test("sixth-rank opposition wins even against Ke8, but immediate promotion gives
   assert.equal(drillResult(selection, line.at(-1)), "Complete");
 });
 
-test("the offline table preserves every three-piece example result in both orientations", async t => {
+test("the offline table preserves every three-piece example result in all variants", async t => {
   const lookup = offline(t);
   let count = 0;
   for (const drill of drills) {
     for (const [index, position] of drill.positions.entries()) {
-      for (const side of ["white", "black"]) {
-        for (const game of drillExample({ drill, index, side })) {
+      for (let variant = 0; variant < variantCount(position.placement); variant++) {
+        for (const game of drillExample({ drill, index, variant })) {
           if (game.result || game.position.squares.flat().filter(Boolean).length !== 3) continue;
-          const expected = position.goal === "Draw or win" ? "draw" : game.position.turn === side ? "win" : "loss";
+          const expected = position.goal === "Draw or win" ? "draw" : game.position.turn === "white" ? "win" : "loss";
           const reply = await lookup(game);
           assert.equal(reply.outcome, expected, game.key);
           assert.ok((reply.next.beforeClaim ?? reply.next.previous) === game);

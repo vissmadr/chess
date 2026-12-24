@@ -3,6 +3,7 @@ import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import type { AnalyzedPosition } from "./analysis/game-analysis";
 import { MoveGradeIcon } from "./analysis/MoveGradeIcon";
+import { PanelSpinner } from "./ToolPanel";
 import { Icon } from "./Icon";
 import styles from "./GameView.module.css";
 
@@ -14,6 +15,7 @@ export type HistoryProps = {
 
 export function MoveList(props: HistoryProps & {
   analysis?: readonly AnalyzedPosition[];
+  searches?: readonly Game[];
 }) {
   let list!: HTMLDivElement;
 
@@ -50,17 +52,24 @@ export function MoveList(props: HistoryProps & {
           if (!previous) throw new Error("Missing move history.");
           const { turn, fullmove } = previous.position;
           const ply = () => index() + 1;
-          const result = () => props.analysis?.[ply()];
+          const quality = () => props.analysis?.[ply()]?.quality;
+          const analyzing = () => props.searches?.includes(game);
+          const status = () => analyzing() ? "Analyzing" : "Pending";
           return (
             <>
               <Show when={turn === "white" || index() === 0}>
                 <span>{String(fullmove)}.</span>
                 <Show when={turn === "black"}><span>…</span></Show>
               </Show>
-              <button data-quality={result()?.quality} aria-description={result()?.quality ?? (props.analysis ? "Pending" : undefined)}
+              <button data-quality={quality()} aria-description={props.analysis ? quality() ?? status() : undefined}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
                 {lastMoveText(game)}
-                <Show when={result()?.quality}>{quality => <MoveGradeIcon quality={quality()} />}</Show>
+                <Show when={props.analysis}>
+                  <span class={styles.moveGrade}>
+                    <Show when={analyzing()}><PanelSpinner /></Show>
+                    <Show when={quality()}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
+                  </span>
+                </Show>
               </button>
             </>
           );

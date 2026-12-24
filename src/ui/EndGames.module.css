@@ -28,6 +28,18 @@
   position: relative;
 }
 
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1.7fr;
+  gap: .5rem;
+}
+
+.actions button {
+  min-width: 0;
+  padding-inline: .25rem;
+  font-size: .9rem;
+}
+
 .goal {
   position: absolute;
   right: 0;
@@ -39,29 +51,6 @@
   color: var(--gold);
   font-size: 1.25rem;
   font-weight: 700;
-}
-
-.steps {
-  display: flex;
-  gap: .5rem;
-}
-
-.steps span {
-  flex: 1;
-  text-align: center;
-  padding-block: .4rem;
-  color: var(--muted);
-  border-bottom: 3px solid var(--edge);
-}
-
-.steps [aria-current="step"] {
-  color: var(--gold);
-  border-color: currentColor;
-}
-
-.steps [data-solved="true"] {
-  color: #90cd9b;
-  border-color: currentColor;
 }
 
 .heading {
@@ -93,15 +82,10 @@
   padding: .3rem 1rem;
 }
 
-.list svg, .list strong {
+.list svg {
   margin-left: auto;
   flex: none;
   color: var(--muted);
-}
-
-.list strong, .timer {
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
 }
 
 .symbol {
@@ -139,41 +123,6 @@
 
 .hero .symbol {
   width: clamp(3rem, 12cqh, 5rem);
-}
-
-.modes {
-  display: flex;
-  gap: .25rem;
-  padding: .2rem;
-  border-radius: var(--control-radius);
-  background: #15191b;
-}
-
-.modes button {
-  flex: 1;
-  min-height: 2.1rem;
-  padding: .25rem;
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
-  font-size: .85rem;
-}
-
-.timer, .timer span {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: .4rem;
-}
-
-.timer strong {
-  font-size: 1.4rem;
-}
-
-.empty {
-  color: var(--muted);
-  font-size: .875rem;
-  text-align: center;
 }
 
 @container (height < 40rem) {

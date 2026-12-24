@@ -11,7 +11,7 @@ type Example = Readonly<{
 export type Drill = Readonly<{
   group: Theme;
   name: string;
-  positions: readonly [Example, Example, Example, Example, Example];
+  positions: readonly [Example, ...Example[]];
 }>;
 
 export const drills: readonly Drill[] = [

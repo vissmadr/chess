@@ -1,7 +1,7 @@
 import { findUciMove, uci } from "../rules/index.ts";
 import type { Game, LegalMove } from "../rules/index.ts";
 
-export type SearchLimits = Readonly<{ milliseconds: number; depth?: number; skill?: number }>;
+export type SearchLimits = Readonly<{ milliseconds: number; skill?: number }>;
 
 function positionCommand(game: Game) {
   const moves = [];
@@ -65,7 +65,7 @@ function createReport() {
 
 export function startSearch<T>(
   game: Game,
-  { depth, milliseconds, skill }: SearchLimits,
+  { milliseconds, skill }: SearchLimits,
   rank: number,
   send: (command: string) => void,
   finish: (best: LegalMove, report: readonly Evaluation[]) => T,
@@ -91,7 +91,7 @@ export function startSearch<T>(
       if (line === "readyok") {
         phase = "search";
         send(positionCommand(game));
-        send("go movetime " + milliseconds + (depth ? " depth " + depth : ""));
+        send("go movetime " + milliseconds);
       }
       return;
     }

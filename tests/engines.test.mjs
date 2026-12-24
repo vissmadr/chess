@@ -9,7 +9,7 @@ import { searchWorker } from "../src/engines/search-worker.ts";
 import { applyMove, createGame, drawClaim, toFen, uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
 
-const easy = { depth: 2, milliseconds: 150, variation: { chance: 0.35, lines: 6 } };
+const easy = { milliseconds: 150, variation: { chance: 0.55, lines: 8, maxLossCp: 500 } };
 
 function uciSession(game, difficulty = { milliseconds: 500 }, random = Math.random) {
   const commands = [];
@@ -162,7 +162,7 @@ test("variation selects the requested rank from the latest report", () => {
   read("uciok");
   read("readyok");
   assert.ok(commands.includes("setoption name MultiPV value 3"));
-  assert.equal(commands.at(-1), "go movetime 150 depth 2");
+  assert.equal(commands.at(-1), "go movetime 150");
   read("info depth 1 multipv 3 score cp 20 pv c2c4");
   read("info depth 2 multipv 1 score cp 34 pv d2d4 g8f6");
   read("info depth 2 multipv 2 score cp 33 pv e2e4 g8f6");
@@ -333,6 +333,35 @@ test("a worker terminates on success, malformed replies, or cancellation", async
   await assert.rejects(searchWorker(() => assert.fail("Worker started after cancellation"), controller.signal, start), {
     name: "AbortError",
   });
+});
+
+test("Lozza keeps the same budget at every level and limits deliberate losses", async t => {
+  const worker = fakeWorker();
+  const original = globalThis.Worker;
+  globalThis.Worker = function Worker() { return worker; };
+  t.after(() => {
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+  t.mock.method(Math, "random", () => 0);
+  const { presets } = createEngines("/chess/")[0].configure(850);
+  const game = createGame();
+  for (const [index, preset] of presets.entries()) {
+    const limit = [900, 500, 250, 120, 50, 0][index];
+    for (const loss of [limit, limit + 1]) {
+      worker.commands.length = 0;
+      const pending = preset.search(game, new AbortController().signal);
+      worker.onmessage({ data: "uciok" });
+      worker.onmessage({ data: "readyok" });
+      assert.equal(worker.commands.at(-1), "go movetime 850");
+      assert.equal(worker.commands.includes("setoption name MultiPV value 2"), limit > 0);
+      worker.onmessage({ data: "info multipv 1 score cp 20 pv e2e4" });
+      worker.onmessage({ data: `info multipv 2 score cp ${20 - loss} pv d2d4` });
+      worker.onmessage({ data: "bestmove e2e4" });
+      const expected = limit > 0 && loss <= limit ? "d2d4" : "e2e4";
+      assert.equal(uci((await pending).move), expected, preset.label);
+    }
+  }
 });
 
 test("Stockfish uses the chosen budget and limits skill only in Play", async t => {
