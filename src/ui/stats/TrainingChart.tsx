@@ -24,16 +24,23 @@ const compact = new Intl.NumberFormat("en", { notation: "compact", maximumSignif
 const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
 const weekday = new Intl.DateTimeFormat("en", { weekday: "short" });
 
-function describe(bar: TrainingBar, kind: ChartKind) {
+const hour = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+
+function describe(bar: TrainingBar, kind: ChartKind, period: Period, index: number) {
   const start = new Date(bar.from * 1000);
   const end = new Date((bar.to - 1) * 1000);
-  const label = date.formatRange(start, end);
-  const day = weekday.format(start);
+  const label = period === "Today"
+    ? shortDate.format(start) + "\n" + hour.format(start) + "–" + hour.format(end)
+    : date.formatRange(start, end);
+  let tick = "";
+  if (period === "7 days") tick = weekday.format(start);
+  if (period === "Today" && index % 4 === 2) tick = hour.format(start);
   if (kind === "drills" || kind === "repertoire") {
     const total = bar[kind];
     const unit = kind === "drills" ? "drill" : "line";
     const result = total + " " + unit + (total === 1 ? "" : "s") + " completed";
-    return { label, day, total, result, description: label + ", " + result };
+    return { label, tick, total, result, description: label + ", " + result };
   }
   const correct = kind === "coordinates" ? bar.correct : bar.solved;
   const misses = kind === "coordinates" ? bar.missed : bar.attempts - bar.solved;
@@ -42,22 +49,22 @@ function describe(bar: TrainingBar, kind: ChartKind) {
   const missedLabel = misses === 1 ? "1 miss" : misses + " misses";
   const score = total ? accuracy(correct, total) + " accuracy" : undefined;
   return {
-    label, day, total, result, correct, misses, missedLabel, score,
+    label, tick, total, result, correct, misses, missedLabel, score,
     description: [label, result, missedLabel, score].filter(Boolean).join(", "),
   };
 }
 
 export function TrainingChart(props: { bars: TrainingBar[]; period: Period; kind: ChartKind }) {
-  const bars = createMemo(() => props.bars.map(bar => describe(bar, props.kind)));
+  const bars = createMemo(() => props.bars.map((bar, index) => describe(bar, props.kind, props.period, index)));
   const allTime = () => props.period === "All time";
   const emptyScale = () => props.kind === "puzzles" ? 150 : 5;
   const axis = createMemo(() => scale(Math.max(...bars().map(bar => bar.total)) || emptyScale()));
-  const interval = () => allTime() ? "All-time" : "Daily";
+  const interval = () => allTime() ? "All-time" : props.period === "Today" ? "Hourly" : "Daily";
   const title = () => interval() + " " + chartTitles[props.kind];
   const popup = createStatsPopup<ReturnType<typeof describe>>();
 
   return (
-    <section class={styles.chart} data-kind={props.kind} role="group" aria-label={title()}>
+    <section class={styles.chart} data-kind={props.kind} data-hourly={props.period === "Today"} role="group" aria-label={title()}>
       <For each={axis().ticks}>{tick => (
         <span class={styles.tick} aria-hidden="true" style={{ bottom: tick / axis().max * 100 + "%" }}>
           {tick < 1000 ? tick : compact.format(tick)}
@@ -74,8 +81,8 @@ export function TrainingChart(props: { bars: TrainingBar[]; period: Period; kind
                   <Show when={bar.misses}><i style={{ flex: bar.misses, background: "var(--misses)" }} /></Show>
                 </span>
               </Show>
-              <Show when={!allTime()}>
-                <span class={styles.label}>{bar.day}</span>
+              <Show when={bar.tick}>
+                <span class={styles.label}>{bar.tick}</span>
               </Show>
               <Show when={visible()}>
                 <span class={popupStyles.popup} data-left={index() >= Math.floor(bars().length / 2)} aria-hidden="true">

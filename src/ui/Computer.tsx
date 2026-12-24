@@ -76,7 +76,7 @@ export function createComputer(
   createEffect(() => {
     if (!searching()) return;
     const current = game();
-    const search = preset().search;
+    const search = drillReply() ? options.drillSearch : preset().search;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     const start = () => playTurn(current, search, controller.signal);
@@ -121,7 +121,7 @@ export function createComputer(
   }
 
   return {
-    Controls, Difficulty, stop, manualMove, searching, failed,
+    Controls, stop, manualMove, searching, failed,
     retry: () => setFailed(false),
     replied: () => game().previous === awaitingReply,
   };

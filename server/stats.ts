@@ -1,21 +1,18 @@
 import type { DatabaseSync } from "node:sqlite";
-import { maxChartBars } from "../src/progress.ts";
-import type { Period, SummaryPeriod } from "../src/progress.ts";
+import { currentHourStart, maxChartBars } from "../src/progress.ts";
+import type { Period } from "../src/progress.ts";
 
-function monthActivity(db: DatabaseSync, now: Date) {
-  const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;
-  const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() / 1000;
-  const counts: number[] = Array(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()).fill(0);
-  const rows = db.prepare(`
-    SELECT CAST(strftime('%d', at, 'unixepoch', 'localtime') AS INTEGER) AS day, count(*) AS puzzles
-    FROM puzzle_attempts WHERE at >= ? AND at < ? GROUP BY day
-  `);
-  for (const row of rows.iterate(from, to)) counts[Number(row.day) - 1] = Number(row.puzzles);
-  return { counts };
-}
+function chartIntervals(db: DatabaseSync, period: Period, now: Date) {
+  if (period === "Today") {
+    const hours = maxChartBars.Today;
+    const start = currentHourStart(now) / 1000 - (hours - 1) * 3600;
+    return Array.from({ length: hours }, (_, index) => {
+      const from = start + index * 3600;
+      return { from, to: from + 3600 };
+    });
+  }
 
-function trainingChart(db: DatabaseSync, period: SummaryPeriod, now: Date) {
-  let { from, to } = periodBounds(period === "All time" ? "Today" : "7 days", now);
+  let { from, to } = periodBounds(period === "All time" ? "Today" : period, now);
   if (period === "All time") {
     const bounds = db.prepare(`
       SELECT min(at) AS first, max(at) AS last FROM (
@@ -38,29 +35,17 @@ function trainingChart(db: DatabaseSync, period: SummaryPeriod, now: Date) {
   // Round the span for DST, then step by local dates so each boundary stays at midnight.
   const days = Math.round((to - from) / 86400);
   const daysPerBar = Math.ceil(days / maxChartBars[period]);
-  const counts = db.prepare(`
-    SELECT (SELECT count(*) FROM completed_drills WHERE at >= :start AND at < :end) AS drills,
-      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire,
-      attempts, solved, correct, missed
-    FROM (
-      SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved
-      FROM puzzle_attempts WHERE at >= :start AND at < :end
-    ) CROSS JOIN (
-      SELECT coalesce(sum(correct), 0) AS correct, coalesce(sum(missed), 0) AS missed
-      FROM coordinates WHERE at >= :start AND at < :end
-    )
-  `);
   const bars = [];
   const date = new Date(from * 1000);
   while (from < to) {
     const next = Math.min(to, date.setDate(date.getDate() + daysPerBar) / 1000);
-    bars.push({ from, to: next, ...counts.get({ start: from, end: next }) });
+    bars.push({ from, to: next });
     from = next;
   }
   return bars;
 }
 
-export function periodBounds(period: SummaryPeriod, now: Date) {
+export function periodBounds(period: Period, now: Date) {
   if (period === "All time") return { from: 0, to: Number.MAX_SAFE_INTEGER };
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -73,9 +58,22 @@ export function periodBounds(period: SummaryPeriod, now: Date) {
 }
 
 export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
-  if (period === "Calendar") return monthActivity(db, now);
   const { from, to } = periodBounds(period, now);
-  const chart = trainingChart(db, period, now);
+  const counts = db.prepare(`
+    SELECT (SELECT count(*) FROM completed_drills WHERE at >= :start AND at < :end) AS drills,
+      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire,
+      attempts, solved, correct, missed
+    FROM (
+      SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved
+      FROM puzzle_attempts WHERE at >= :start AND at < :end
+    ) CROSS JOIN (
+      SELECT coalesce(sum(correct), 0) AS correct, coalesce(sum(missed), 0) AS missed
+      FROM coordinates WHERE at >= :start AND at < :end
+    )
+  `);
+  const chart = chartIntervals(db, period, now).map(({ from, to }) => ({
+    from, to, ...counts.get({ start: from, end: to }),
+  }));
   const puzzles = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
       count(*) FILTER (WHERE repeated) AS repeats,

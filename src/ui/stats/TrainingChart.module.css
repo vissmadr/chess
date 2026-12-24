@@ -91,6 +91,14 @@
   min-height: 2px;
 }
 
+.chart[data-hourly="true"] .bar {
+  width: 68%;
+}
+
+.chart[data-hourly="true"] .label {
+  font-size: .65rem;
+}
+
 .bar i {
   min-height: 1px;
 }

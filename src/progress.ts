@@ -43,11 +43,15 @@ export function isPuzzleProgress(value: unknown): value is PuzzleProgress {
     && "mistaken" in value && typeof value.mistaken === "boolean";
 }
 
-export const periods = ["Today", "7 days", "All time", "Calendar"] as const;
+export const periods = ["Today", "7 days", "All time"] as const;
 export type Period = typeof periods[number];
 
-export type SummaryPeriod = Exclude<Period, "Calendar">;
-export const maxChartBars = { Today: 7, "7 days": 7, "All time": 10 };
+export const maxChartBars = { Today: 24, "7 days": 7, "All time": 10 };
+
+export function currentHourStart(now: Date) {
+  return now.getTime() - now.getMinutes() * 60000 - now.getSeconds() * 1000 - now.getMilliseconds();
+}
+
 export type TrainingBar = {
   from: number;
   to: number;

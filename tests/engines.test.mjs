@@ -98,6 +98,26 @@ test("a gap closes the current report until a new principal line arrives", () =>
   assert.deepEqual(read("bestmove e2e4").map(line => uci(line.move)), ["e2e4", "d2d4"]);
 });
 
+test("drills request the best move without a depth cap or randomized alternative", async t => {
+  const worker = fakeWorker();
+  const original = globalThis.Worker;
+  globalThis.Worker = function Worker() { return worker; };
+  t.after(() => {
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+  t.mock.method(Math, "random", () => 0);
+  const { drillSearch } = createComputerOptions("/chess/");
+  const game = createGame("4k3/8/4K3/4P3/8/8/8/8 b - - 0 1");
+  const pending = drillSearch(game, new AbortController().signal);
+  worker.onmessage({ data: "uciok" });
+  worker.onmessage({ data: "readyok" });
+  assert.equal(worker.commands.at(-1), "go movetime 500");
+  assert.ok(!worker.commands.some(command => command.includes("MultiPV")));
+  worker.onmessage({ data: "bestmove e8d8" });
+  assert.equal(uci((await pending).move), "e8d8");
+});
+
 test("a forced defense uses the evaluation after the move, keeping the original move and White's perspective", async t => {
   const worker = fakeWorker();
   const original = globalThis.Worker;

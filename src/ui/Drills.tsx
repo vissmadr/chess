@@ -47,7 +47,6 @@ export function createDrills(
   }
 
   function Controls() {
-    const [hint, setHint] = createSignal(false);
     const drill = () => selected().drill;
     const complete = () => result() === "Complete";
     const missed = () => result() === "Try again";
@@ -78,11 +77,7 @@ export function createDrills(
             </button>
           )}</For>
         </div>
-        <div class={styles.objective}>
-          <strong role="status">{result() ?? drill().goal}</strong>
-          <button aria-expanded={hint()} onClick={() => setHint(value => !value)}>Hint</button>
-        </div>
-        <Show when={hint()}><small>{drill().hint}</small></Show>
+        <span class={styles.spoken} role="status">{result() ?? drill().goal}</span>
         <Show when={session()} fallback={
           <button class={styles.primary} aria-keyshortcuts="S" title="Start (S)" onClick={startOrAdvance}>Start</button>
         }>

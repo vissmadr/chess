@@ -150,7 +150,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (trainingCoordinates()) return trainer.canAnswer() ? "enabled" : "disabled";
     if (editor.unlocked()) return "enabled";
     if (activeWorkout() && (cursor() || workout.solved())) return "disabled";
-    if (game().result || (activeOpening() && openingBook.book() === undefined)) return "disabled";
+    if (game().result || drills.result() || (activeOpening() && openingBook.book() === undefined)) return "disabled";
     if (opponentTurn() || scheduledReply()) return "select";
     return "enabled";
   });
@@ -163,7 +163,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const boardPreview = createMemo(() => trainingCoordinates() ? undefined : keyboard.preview() ?? previewMove());
   const computer = createComputer(props.computerOptions, game,
     () => !promoting() && inPlayMode() && !!game().moves.length,
-    () => opponentTurn() && atEnd(), next => record(next, true));
+    () => opponentTurn() && !drills.result() && atEnd(), next => record(next, true));
   const players = createMemo(() => material(game()));
   const claim = createMemo(() => {
     if (activeDrill()) return opponentTurn() ? null : drawClaim(game());
@@ -374,10 +374,15 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     );
   }
 
+  function completedSide() {
+    if (openings.step()?.status === "complete") return activeOpening()?.side;
+    if (!game().result && drills.result() === "Complete") return activeDrill()?.side;
+  }
+
   function playerStrip(color: Color) {
     return (
       <PlayerStrip color={color} game={game()} players={players()} playing={inPlayMode()}
-        completed={openings.step()?.status === "complete" ? activeOpening()?.side : undefined}>
+        completed={completedSide()}>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
             <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>
@@ -450,7 +455,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
                 <ErrorNotice message="Computer unavailable." action={{ label: "Retry computer move", run: computer.retry }} />
               </Show>
             </Show>
-            <computer.Difficulty />
           </div>
           <Show when={activeDrill()}><LineHistory /></Show>
         </ToolPanel>

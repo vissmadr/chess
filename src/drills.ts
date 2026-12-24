@@ -1,11 +1,10 @@
-import { createGame } from "./rules/index.ts";
+import { applyMove, colorOf, createGame, pieceAt } from "./rules/index.ts";
 import type { Color, Game } from "./rules/index.ts";
 
 type Drill = Readonly<{
   group: "Checkmates" | "Pawn endgames" | "Rook endgames" | "Minor piece endgames";
   name: string;
   goal: "Checkmate" | "Win" | "Draw or win";
-  hint: string;
   // FEN placements with the trainee playing White and moving first.
   positions: readonly [string, string, string, string, string];
 }>;
@@ -15,7 +14,6 @@ export const drills: readonly Drill[] = [
     group: "Checkmates",
     name: "Queen",
     goal: "Checkmate",
-    hint: "Keep the queen a knight’s move from the enemy king to restrict it. At the edge, leave an escape square while your king approaches.",
     positions: [
       "6k1/8/5K2/8/3Q4/8/8/8",
       "8/8/1k6/8/4Q3/8/8/6K1",
@@ -28,7 +26,6 @@ export const drills: readonly Drill[] = [
     group: "Checkmates",
     name: "Rook",
     goal: "Checkmate",
-    hint: "Cut off a rank or file. Bring your king across from theirs, then check with the rook to force the king back.",
     positions: [
       "3k4/8/3K4/8/8/8/8/R7",
       "8/5k2/8/8/2K5/8/8/7R",
@@ -41,7 +38,6 @@ export const drills: readonly Drill[] = [
     group: "Checkmates",
     name: "Two rooks",
     goal: "Checkmate",
-    hint: "Build a ladder. One rook holds the barrier while the other checks. Switch wings when the king attacks a rook.",
     positions: [
       "8/4k3/R7/1R6/8/8/8/7K",
       "8/8/3k4/8/8/8/6K1/RR6",
@@ -54,7 +50,6 @@ export const drills: readonly Drill[] = [
     group: "Checkmates",
     name: "Two bishops",
     goal: "Checkmate",
-    hint: "Use adjacent diagonals to fence the enemy king in. Advance your king with the bishops and cover the escape squares beside a corner.",
     positions: [
       "7k/8/5K2/4BB2/8/8/8/8",
       "1k6/8/3K4/8/2B5/2B5/8/8",
@@ -67,7 +62,6 @@ export const drills: readonly Drill[] = [
     group: "Checkmates",
     name: "Bishop and knight",
     goal: "Checkmate",
-    hint: "Aim for a corner the bishop controls. Use your king to block the center and the knight to cover the opposite color along the edge.",
     positions: [
       "7k/4N3/3B2K1/8/8/8/8/8",
       "2k5/8/2K5/2N5/8/8/8/5B2",
@@ -80,7 +74,6 @@ export const drills: readonly Drill[] = [
     group: "Pawn endgames",
     name: "King and pawn · Key squares",
     goal: "Win",
-    hint: "If the king blocks promotion, lead with your own king. For a pawn on your fourth rank or earlier, aim two ranks ahead on its file or a neighboring file.",
     positions: [
       "6k1/4P3/3K4/8/8/8/8/8",
       "4k3/8/4K3/4P3/8/8/8/8",
@@ -93,7 +86,6 @@ export const drills: readonly Drill[] = [
     group: "Pawn endgames",
     name: "Defend with opposition",
     goal: "Draw or win",
-    hint: "Stay in front of the pawn. Meet the attacking king head-on with one square between the kings and your opponent to move.",
     positions: [
       "8/8/8/4p3/4k3/8/8/4K3",
       "8/8/2p5/2k5/8/8/1K6/8",
@@ -106,7 +98,6 @@ export const drills: readonly Drill[] = [
     group: "Pawn endgames",
     name: "Catch the pawn",
     goal: "Draw or win",
-    hint: "Imagine a square from the pawn to its promotion rank. Step inside it now, then take the shortest diagonal route to intercept.",
     positions: [
       "7k/8/8/1p4K1/8/8/8/8",
       "k7/8/8/8/2K3p1/8/8/8",
@@ -119,7 +110,6 @@ export const drills: readonly Drill[] = [
     group: "Pawn endgames",
     name: "Pawn races",
     goal: "Win",
-    hint: "Count moves to promotion on both sides. Look for a promotion with check or a queen move that stops the other pawn.",
     positions: [
       "7k/8/3P4/8/8/6p1/8/K7",
       "8/7k/P7/8/6p1/8/8/1K6",
@@ -132,7 +122,6 @@ export const drills: readonly Drill[] = [
     group: "Rook endgames",
     name: "Lucena",
     goal: "Win",
-    hint: "Drive the defending king away. Build a bridge with your rook on your fourth rank so it can block checks as your king steps out.",
     positions: [
       "3K4/3P1k2/8/8/8/8/2r5/4R3",
       "2K5/2P1k3/8/8/8/1r6/8/3R4",
@@ -145,7 +134,6 @@ export const drills: readonly Drill[] = [
     group: "Rook endgames",
     name: "Philidor",
     goal: "Draw or win",
-    hint: "Keep your king in front of the pawn. Guard your third rank with the rook until the pawn advances there, then check from behind.",
     positions: [
       "8/8/8/8/4pk2/R7/7r/4K3",
       "8/8/8/8/1kp5/7R/r7/2K5",
@@ -158,7 +146,6 @@ export const drills: readonly Drill[] = [
     group: "Rook endgames",
     name: "Rook against a pawn",
     goal: "Win",
-    hint: "Get the rook behind the pawn or cut off its king. Bring your own king over before taking the pawn so you keep the rook.",
     positions: [
       "8/8/8/1k6/1p6/4K3/8/7R",
       "8/8/8/4k3/5p2/8/2K5/R7",
@@ -171,7 +158,6 @@ export const drills: readonly Drill[] = [
     group: "Minor piece endgames",
     name: "Bishop and rook pawn",
     goal: "Win",
-    hint: "Your bishop controls the promotion corner. Use it to drive the king out, then escort the pawn with your king.",
     positions: [
       "k7/8/PK6/8/2B5/8/8/8",
       "7k/8/8/6KP/8/8/7B/8",
@@ -184,7 +170,6 @@ export const drills: readonly Drill[] = [
     group: "Minor piece endgames",
     name: "Wrong bishop and rook pawn",
     goal: "Draw or win",
-    hint: "Reach the promotion corner. The bishop cannot attack it, so stay there or return as soon as the king forces you out.",
     positions: [
       "8/8/8/8/pk6/5b2/8/1K6",
       "8/8/8/4b2p/5k2/8/5K2/8",
@@ -206,8 +191,62 @@ export function drillGame({ drill, index, side }: DrillSession) {
   return createGame(reversed + " b - - 0 1");
 }
 
+function safeMajor(game: Game, side: Color) {
+  return game.position.squares.flat().some((piece, square) => {
+    if (!piece || colorOf(piece) !== side) return false;
+    const kind = piece.toLowerCase();
+    return (kind === "q" || kind === "r") && !game.moves.some(move => move.capture === square);
+  });
+}
+
+// A queen in front of the pawn blocks it. From behind, it needs a clear
+// file and a defending king too far away to protect the promotion square.
+function stopsPawn(game: Game, side: Color, queen: number) {
+  const { squares } = game.position;
+  if (pieceAt(squares, queen) !== (side === "white" ? "Q" : "q")) return false;
+  if (game.moves.some(move => move.capture === queen)) return false;
+  const board = squares.flat();
+  const pawn = board.indexOf(side === "white" ? "p" : "P");
+  if (pawn < 0 || pawn % 8 !== queen % 8) return false;
+  const step = side === "white" ? 8 : -8;
+  if (pawn + step === queen) return true;
+  if ((pawn - queen) * step < 0) return false;
+  for (let square = queen + step; square !== pawn; square += step) {
+    if (board[square]) return false;
+  }
+  const king = board.indexOf(side === "white" ? "k" : "K");
+  const promotionRow = side === "white" ? 7 : 0;
+  return Math.abs(Math.floor(king / 8) - promotionRow) >= 3;
+}
+
+function wonEnding(game: Game, side: Color) {
+  if (game.position.turn === side) return false;
+  const defenders = game.position.squares.flat().filter(piece =>
+    piece && colorOf(piece) !== side && piece.toLowerCase() !== "k");
+  if (!defenders.length) return safeMajor(game, side);
+
+  // In races and Lucena, check every reply before awarding a promotion.
+  const promotion = game.lastMove;
+  if (promotion?.promotion !== "q" && promotion?.promotion !== "r") return false;
+  if (defenders.length !== 1 || game.moves.some(move => move.capture === promotion.to)) return false;
+  const pawn = defenders[0]?.toLowerCase() === "p";
+  return game.moves.every(reply => {
+    const next = applyMove(game, reply);
+    if (!next || next.result) return false;
+    return next.moves.some(move => {
+      if (move.capture === undefined && !(pawn && move.from === promotion.to)) return false;
+      const ending = applyMove(next, move);
+      if (!ending) return false;
+      if (ending.result) return ending.result === "Checkmate";
+      return move.capture !== undefined ? safeMajor(ending, side) : stopsPawn(ending, side, move.to);
+    });
+  });
+}
+
 export function drillResult({ drill, side }: DrillSession, game: Game) {
-  if (!game.result) return;
-  const success = game.result === "Checkmate" ? game.position.turn !== side : drill.goal === "Draw or win";
-  return success ? "Complete" : "Try again";
+  if (game.result) {
+    const success = game.result === "Checkmate" ? game.position.turn !== side : drill.goal === "Draw or win";
+    return success ? "Complete" : "Try again";
+  }
+  if (drill.goal === "Win" && wonEnding(game, side)) return "Complete";
 }

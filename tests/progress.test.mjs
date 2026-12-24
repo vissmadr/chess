@@ -124,8 +124,8 @@ test("a free practice hint followed by a later finish counts once on the hint da
   saveResult(db, { ...attempt, solved: false }, day(1));
   saveResult(db, attempt, day(2));
   saveResult(db, attempt, day(3));
-  const stats = readStats(db, "Calendar", new Date(day(2) * 1000));
-  assert.deepEqual(stats.counts.slice(0, 3), [1, 0, 0]);
+  const stats = readStats(db, "7 days", new Date(day(3) * 1000));
+  assert.deepEqual(stats.chart.slice(-3).map(bar => bar.attempts), [1, 0, 0]);
   assert.equal(db.prepare("SELECT due FROM reviews").get().due, "2026-01-03");
 });
 
@@ -209,7 +209,8 @@ test("a repertoire line scores once per start, on either side, across retries an
   const week = readStats(db, "7 days", now);
   assert.equal(today.repertoire, 1);
   assert.equal(week.repertoire, 2);
-  assert.deepEqual(today.chart, week.chart);
+  assert.equal(today.chart.at(-1).repertoire, 1);
+  assert.equal(today.chart.reduce((sum, bar) => sum + bar.repertoire, 0), 1);
   assert.deepEqual(week.chart.map(bar => bar.repertoire), [0, 0, 0, 0, 0, 1, 1]);
   const all = readStats(db, "All time", now);
   assert.equal(all.drills, 0);

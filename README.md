@@ -139,7 +139,7 @@ Press **S** to start a new line when the position is outside your repertoire or 
 
 ## Drills
 
-Open **Drills** and choose a technique, your color and one of five positions. **Start** or **S** loads the board with your side to move. Choosing Black swaps the colors and reverses the ranks so you practice the same idea. **Difficulty** shares the setting in Play. Try Expert for a stronger opponent.
+Open **Drills** and choose a technique, your color and one of five positions. **Start** or **S** loads the board with your side to move. Choosing Black swaps the colors and reverses the ranks so you practice the same idea. Drills gives the local engine 500 ms per move with no depth cap or deliberate mistakes. **Play → Difficulty** only affects Play. The engine can still miss a winning or drawing line.
 
 | Group | Techniques |
 | --- | --- |
@@ -148,7 +148,9 @@ Open **Drills** and choose a technique, your color and one of five positions. **
 | Rook endgames | Lucena, Philidor, rook against a pawn |
 | Minor piece endgames | Bishop and rook pawn, defending against the wrong bishop |
 
-**Hint** reveals the technique. Play any legal continuation against the local engine. For example, in **Lucena** try to shelter your king from checks and promote. Play on through checkmate to complete a winning drill. In **Philidor**, defend the pawn’s promotion square and aim for a draw. A win also counts. **Claim draw** appears in Drills when you can claim a repetition or a fifty-move draw.
+Checkmate drills require mate. In winning endgames, a safe queen or rook against a lone king finishes the drill immediately. That includes promoting or taking the last enemy pawn. If a pawn or rook remains after promotion, play continues unless you can neutralize it after every reply. Stalemate still counts as a miss.
+
+In defensive drills such as **Philidor**, a draw or win completes the drill. **Claim draw** appears in Drills when you can claim a repetition or a fifty-move draw.
 
 The board border flashes green when you meet the goal and red when you miss it.
 
@@ -235,7 +237,7 @@ Only one program runs at a time. After four passes, **New program** reuses the p
 
 Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** sits to the left of the board and the controls sit to the right. The two panels share the same width and height and line up with the player strips. Long lists scroll inside the control panel. In narrower or shorter windows, Stats stays at full height above the controls. Scroll down to reach the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
 
-**Stats** defaults to **7 days** (including today). You can also select **Today**, **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
+**Stats** defaults to **Weekly**, which covers the last seven days including today. Choose **Today**, **Weekly** or **All time** at the top left. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 
 ### Profile file
 
@@ -260,14 +262,15 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. The graph stacks green correct answers above red misses across both sides.
 
-**Today**, **7 days** and **All time** share one layout with separate graphs for puzzles, drills, repertoire lines and coordinates. All four use the same time intervals, each with its own vertical scale and four evenly spaced gridlines including zero.
+**Today**, **Weekly** and **All time** share one layout with separate graphs for puzzles, drills, repertoire lines and coordinates. All four use the same time intervals, each with its own vertical scale and four evenly spaced gridlines including zero.
 
-- **Today** and **7 days** share the same seven daily bars, ending today. The totals beside the headings cover the selected period.
+- **Today** shows the previous 23 hours and the current hour. The graph advances on the hour. Totals count only activity since local midnight.
+- **Weekly** shows seven daily bars ending today. Totals cover all seven days.
 - **All time** starts with the first puzzle attempt, completed drill, completed repertoire line or recorded coordinate run and groups longer histories into at most ten bars.
 
 Puzzle bars stack green solves above red misses. Gold bars count completed drills or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles and coordinates. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
 
-In **Calendar**, browse months to see daily puzzle attempts. Dates get brighter as attempts increase, reaching full brightness at 150 puzzles. Hover or focus a date to see its puzzle count. Click or tap to pin it. Select the same date again, click outside or press Escape to dismiss it. Stats keeps the last results visible during loading. If loading fails, use **Retry stats** or repeat the period or month selection. At local midnight the daily goal and today's results refresh automatically. A past month stays in view.
+Stats keeps the last results visible during loading. If loading fails, use **Retry stats** or repeat the period selection. At local midnight the daily goal and today's results refresh automatically.
 
 If a save fails, keep the tab open and choose **Retry save** when Vite is available. The tab holds pending results until saved. If you dismiss the message, the recovery button in the Stats header still offers the same action. File selection errors disappear after six seconds and leave the current profile in place.
 

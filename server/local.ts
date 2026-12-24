@@ -48,11 +48,6 @@ function updateProgram(db: DatabaseSync, action: unknown) {
   return true;
 }
 
-function calendarMonth(month: string | null) {
-  if (!month || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return null;
-  return new Date(month + "-01T00:00:00");
-}
-
 export async function serveProgress(
   selection: ReturnType<typeof profileSelection>,
   request: IncomingMessage,
@@ -110,9 +105,7 @@ export async function serveProgress(
     } else {
       const period = periods.find(item => item === params.get("period"));
       if (!period) return response.writeHead(400).end();
-      const date = period === "Calendar" ? calendarMonth(params.get("month")) : new Date();
-      if (!date) return response.writeHead(400).end();
-      data = readStats(db, period, date);
+      data = readStats(db, period);
     }
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data));
   } catch (error) {

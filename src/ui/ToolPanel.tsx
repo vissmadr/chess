@@ -155,21 +155,3 @@ export function ToolPanel(props: { title: Tool; children: JSX.Element }) {
     </Show>
   );
 }
-
-export function StatsFrame(props: {
-  detail: JSX.Element;
-  action: JSX.Element;
-  children: JSX.Element;
-}) {
-  return (
-    <section class={styles.panel} aria-label="Stats">
-      <h2>
-        <Icon name="trophy" />
-        <span>Stats</span>
-        {props.detail}
-        {props.action}
-      </h2>
-      {props.children}
-    </section>
-  );
-}

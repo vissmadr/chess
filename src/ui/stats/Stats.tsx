@@ -1,11 +1,11 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { accuracy, maxChartBars, periods } from "../../progress.ts";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { accuracy, currentHourStart, maxChartBars, periods } from "../../progress.ts";
 import type { Period, Stats } from "../../progress.ts";
-import { Calendar, sameMonth } from "./Calendar";
+import game from "../GameView.module.css";
 import { fetchStats, type LoadedStats, ProfileChanged, selectProfile } from "../local-progress";
 import type { Progress } from "../progress";
 import { Icon } from "../Icon";
-import { PanelSpinner, StatsFrame } from "../ToolPanel";
+import { PanelSpinner } from "../ToolPanel";
 import { TrainingChart } from "./TrainingChart";
 import { ErrorNotice } from "../ErrorNotice";
 import styles from "./Stats.module.css";
@@ -51,12 +51,9 @@ function emptyStats(today: Date): Stats {
 export function StatsPanel(props: { progress: Progress }) {
   const { profile, today, synced, unsaved, flush, stale, setStale } = props.progress;
   const [period, setPeriod] = createSignal<Period>(defaultPeriod);
-  const [selected, setSelected] = createSignal<Date>();
-  const date = () => selected() ?? today();
   const [stats, setStats] = createSignal<LoadedStats>();
   const [failed, setFailed] = createSignal(false);
   const displayedPeriod = () => stats()?.period ?? period();
-  const requestedMonth = () => period() === "Calendar" && !failed() ? date() : stats()?.date ?? today();
   const [retry, refresh] = createSignal(0);
   const [loading, setLoading] = createSignal(false);
   const [selecting, setSelecting] = createSignal(false);
@@ -64,37 +61,26 @@ export function StatsPanel(props: { progress: Progress }) {
   const canSelect = () => !stale() && synced() && !selecting();
 
   function selectPeriod(next: Period) {
-    batch(() => {
-      if (next === "Calendar" && displayedPeriod() !== next) setSelected(undefined);
-      if (next === period() && failed()) refresh(n => n + 1);
-      setPeriod(next);
-    });
-  }
-
-  function stepMonth(offset: number) {
-    const base = requestedMonth();
-    const next = new Date(base.getFullYear(), base.getMonth() + offset, 1);
-    if (failed() && period() === "Calendar" && sameMonth(next, date())) {
-      refresh(n => n + 1);
-      return;
-    }
-    batch(() => {
-      setSelected(sameMonth(next, today()) ? undefined : next);
-      setPeriod("Calendar");
-    });
+    if (next === period() && failed()) refresh(n => n + 1);
+    setPeriod(next);
   }
 
   createEffect(() => {
     if (!profile || stale()) return;
     props.progress.revision();
+    if (period() === "Today") {
+      const nextHour = currentHourStart(new Date()) + 3600000;
+      const timer = window.setTimeout(() => refresh(n => n + 1), nextHour - Date.now());
+      onCleanup(() => window.clearTimeout(timer));
+    } else {
+      today();
+    }
     retry();
     const controller = new AbortController();
     const { signal } = controller;
     setLoading(true);
     setFailed(false);
-    const requested = period();
-    const day = requested === "Calendar" ? date() : today();
-    fetchStats(requested, day, signal).then(data => {
+    fetchStats(period(), signal).then(data => {
       if (!signal.aborted) setStats(data);
     }).catch(error => {
       if (signal.aborted) return;
@@ -129,12 +115,16 @@ export function StatsPanel(props: { progress: Progress }) {
   });
 
   return (
-    <StatsFrame
-      detail={<>
+    <section class={game.panel} aria-label="Stats">
+      <header class={styles.header} aria-busy={loading() || selecting()}>
+        <div class={styles.periods} role="group" aria-label="Stats period">
+          <For each={periods}>{item => (
+            <button disabled={!profile} aria-pressed={displayedPeriod() === item}
+              onClick={() => selectPeriod(item)}>{item === "7 days" ? "Weekly" : item}</button>
+          )}</For>
+        </div>
         <PanelSpinner />
         <small class={styles.name} title={profile?.name}>{profile?.name}</small>
-      </>}
-      action={<>
         <Show when={recovery()} fallback={
           <button class={styles.load} aria-label="Open or create stats file" title="Open or create stats file"
             disabled={!canSelect()} onClick={choose}>
@@ -150,13 +140,7 @@ export function StatsPanel(props: { progress: Progress }) {
           </>
         )}</Show>
         <Show when={fileError()}><ErrorNotice message={fileError()} /></Show>
-      </>}>
-      <div class={styles.periods} aria-busy={loading() || selecting()}>
-        <For each={periods}>{item => (
-          <button disabled={!profile} aria-pressed={displayedPeriod() === item}
-            onClick={() => selectPeriod(item)}>{item}</button>
-        )}</For>
-      </div>
+      </header>
       <Show when={!stale() && failed()}>
         <ErrorNotice message="Could not load stats." action={{ label: "Retry stats", run: () => refresh(n => n + 1) }} />
       </Show>
@@ -165,11 +149,7 @@ export function StatsPanel(props: { progress: Progress }) {
           <Summary stats={emptyStats(today())} period={defaultPeriod} />
         </Show>
         <Show when={stats()?.data}>{data => <Summary stats={data()} period={displayedPeriod()} />}</Show>
-        <Show when={stats()?.counts}>{counts => (
-          <Calendar date={stats()?.date ?? today()} today={today()} counts={counts()}
-            canAdvance={!sameMonth(requestedMonth(), today())} stepMonth={stepMonth} />
-        )}</Show>
       </div>
-    </StatsFrame>
+    </section>
   );
 }

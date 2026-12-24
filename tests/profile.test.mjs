@@ -77,20 +77,21 @@ test("creating and opening remember the selected file and save subsequent result
   assert.equal(reopened.load().db.prepare("SELECT id FROM repertoire_lines").get().id, result.id);
 });
 
-test("Calendar reads the requested local month and rejects invalid months", async t => {
+test("Stats loads all three periods and rejects unknown periods", async t => {
   const { selection, dir, pick } = setup(t);
-  pick(join(dir, "calendar.json"));
+  pick(join(dir, "stats.json"));
   await selection.select();
   const token = selection.current().token;
   t.mock.method(globalThis, "fetch", async url => {
     const { status, body } = await request(selection, url.slice("/api/progress".length), null, token);
     return new Response(body, { status });
   });
-  const result = await fetchStats("Calendar", new Date(2024, 1, 29), new AbortController().signal);
-  assert.deepEqual(result.counts, Array(29).fill(0));
-  for (const month of ["", "2024-00", "2024-13", "2024-02-29"]) {
-    assert.equal((await request(selection, "?period=Calendar&month=" + month, null, token)).status, 400);
+  for (const period of ["Today", "7 days", "All time"]) {
+    const result = await fetchStats(period, new AbortController().signal);
+    assert.equal(result.period, period);
+    assert.equal(result.data.chart.length, period === "All time" ? 1 : period === "Today" ? 24 : 7);
   }
+  assert.equal((await request(selection, "?period=unknown", null, token)).status, 400);
 });
 
 test("typing an existing profile name without .json opens it without rewriting it", async t => {

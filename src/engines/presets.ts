@@ -11,6 +11,7 @@ export function createComputerOptions(baseUrl: string): ComputerOptions {
 
   return {
     analyze: createLozzaAnalysis(workerUrl),
+    drillSearch: createLozzaSearch(workerUrl, { milliseconds: 500 }),
     defaultIndex: 2,
     presets: [
       preset("Beginner", { depth: 1, milliseconds: 100, variation: { chance: 0.7, lines: 12 } }),

@@ -2,7 +2,7 @@ import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
 import { isPuzzle, isPuzzleId } from "../puzzles.ts";
 import { isCount, isResultId, isPuzzleProgress, maxChartBars } from "../progress.ts";
-import type { Period, PuzzleScore, Result, Stats, SummaryPeriod } from "../progress.ts";
+import type { Period, PuzzleScore, Result, Stats } from "../progress.ts";
 
 export function localPlay() {
   return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -50,7 +50,7 @@ function isScore(value: unknown): value is PuzzleScore {
     && "averageMs" in value && isCount(value.averageMs);
 }
 
-function isStats(value: unknown, period: SummaryPeriod): value is Stats {
+function isStats(value: unknown, period: Period): value is Stats {
   return !!value && typeof value === "object"
     && "chart" in value && Array.isArray(value.chart)
     && (period === "All time" ? value.chart.length > 0 && value.chart.length <= maxChartBars[period]
@@ -64,28 +64,16 @@ function isStats(value: unknown, period: SummaryPeriod): value is Stats {
 
 export class ProfileChanged extends Error {}
 
-export type LoadedStats =
-  | { period: "Calendar"; date: Date; counts: number[]; data?: never }
-  | { period: SummaryPeriod; date: Date; data: Stats; counts?: never };
+export type LoadedStats = { period: Period; data: Stats };
 
-export async function fetchStats(period: Period, date: Date, signal: AbortSignal): Promise<LoadedStats> {
+export async function fetchStats(period: Period, signal: AbortSignal): Promise<LoadedStats> {
   const params = new URLSearchParams({ period });
-  if (period === "Calendar") {
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    params.set("month", `${date.getFullYear()}-${month}`);
-  }
   const response = await fetch("/api/progress?" + params, { headers: localHeaders, signal });
   if (response.status === 412) throw new ProfileChanged();
   if (!response.ok) throw new Error(`Stats unavailable (HTTP ${response.status}).`);
   const data: unknown = await response.json();
-  if (period === "Calendar") {
-    const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    if (!data || typeof data !== "object" || !("counts" in data) || !Array.isArray(data.counts)
-      || data.counts.length !== days || !data.counts.every(isCount)) throw new Error("Invalid calendar counts.");
-    return { period, date, counts: data.counts };
-  }
   if (!isStats(data, period)) throw new Error("Invalid training stats.");
-  return { period, date, data };
+  return { period, data };
 }
 
 export async function postProgress(result: Result) {
