@@ -7,7 +7,7 @@ import type { Color, Game } from "../../rules/index.ts";
 import { ErrorNotice } from "../ErrorNotice";
 import { ToolPanel } from "../ToolPanel";
 import { buildReport, decisions, goals, workoutSet } from "./workout-report.ts";
-import type { Exercise, Report } from "./workout.ts";
+import type { Exercise, Report } from "./workout-report.ts";
 import common from "../GameView.module.css";
 import styles from "./Workout.module.css";
 
@@ -38,10 +38,14 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
 
   async function importFile(file: File) {
     setError(undefined);
+    const controller = new AbortController();
+    request = controller;
     setBusy("Reading PGN");
     try {
       if (file.size > 2000000) throw new Error("Choose a PGN under 2 MB.");
-      const games = readGames(await file.text());
+      const text = await file.text();
+      if (controller.signal.aborted) return;
+      const games = readGames(text);
       const names = new Map<string, number>();
       for (const { white, black } of games) {
         for (const name of [white, black]) {
@@ -52,9 +56,10 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
       setPlayer([...names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "");
       setTraining(undefined);
     } catch (reason) {
+      if (controller.signal.aborted) return;
       setError({ message: reason instanceof Error ? reason.message : "Could not read PGN." });
     } finally {
-      setBusy("");
+      if (request === controller) cancel();
     }
   }
 
@@ -227,5 +232,9 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
     );
   }
 
-  return { Panel, answer, advance, solved };
+  function shortcut() {
+    if (!active() || solved()) advance();
+  }
+
+  return { Panel, answer, shortcut, solved };
 }

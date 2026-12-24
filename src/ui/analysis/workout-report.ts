@@ -1,6 +1,6 @@
 import type { Analyze, Candidate } from "../../engines/types.ts";
 import type { RecordedGame } from "../../pgn.ts";
-import { lastMoveText, notation, uci } from "../../rules/index.ts";
+import { applyMove, lastMoveText, uci } from "../../rules/index.ts";
 import type { Color, Game } from "../../rules/index.ts";
 import { chances } from "./scores.ts";
 
@@ -88,12 +88,14 @@ export function summarize(input: ReturnType<typeof decisions>, scores: Map<Game,
     const loss = baseline - points(next, side, response);
     if (loss < 5 || next.result === "Checkmate" || uci(best.move) === uci(next.lastMove)) continue;
     const played = uci(next.lastMove);
+    const winningMate = best.mate && baseline === 100;
     const answers = candidates.filter(candidate => uci(candidate.move) !== played
-      && baseline - points(game, side, candidate) < 3);
+      && (!winningMate || candidate.mate) && baseline - points(game, side, candidate) < 3);
     row.misses++;
     row.loss += loss;
-    const reply = response ? notation(next, response.move) : next.result ?? "";
-    const winningMate = best.mate && baseline === 100;
+    const continuation = response && applyMove(next, response.move);
+    if (!continuation && !next.result) throw new Error("Missing workout reply.");
+    const reply = continuation ? lastMoveText(continuation) : next.result ?? "";
     const goal = winningMate ? "Find mate" : baseline >= 70 ? "Keep the advantage"
       : baseline < 40 || response?.mate ? "Defend" : "Improve the position";
     exercises.push({ game, phase, goal, played: lastMoveText(next), answers, loss, reply });

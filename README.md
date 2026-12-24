@@ -16,7 +16,7 @@ The control panel starts on **Play**, with computer controls above the move list
 | Drills | Endgame practice |
 | Openings | Explore and Repertoire |
 | Coordinates | Timed practice and the session heat map |
-| Analysis | Game review and Position evaluation |
+| Analysis | Game review, Position evaluation and Workout |
 | Settings | Board and piece appearance, night light |
 
 Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** opens and closes independently.
@@ -35,7 +35,7 @@ Press **W** to show shortcuts on the icons. Press a highlighted letter to select
 | D | Drills | R | Repertoire | O | Coordinates |
 | V | Position evaluation | X | Explore | A | Game analysis |
 | M | Play | T | Stats (local) | G | Programs (local profile) |
-| N | Settings | | | | |
+| N | Settings | K | Workout | | |
 
 In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 
@@ -103,6 +103,14 @@ Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** a
 Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can browse the full move list while the readout above the graph shows how many moves are ready. Scores, grades and the graph appear together when the review finishes.
 
 **Time** ranges from 250 to 3000 ms per position and starts at 750 ms. Changing it clears the results and starts a new review. Close the panel to pause and reopen it to resume with the scores already calculated.
+
+## Workout
+
+Open **Analysis → Workout** or use **W**, **K**, **W**. Choose a color for the current game, or use **Import PGN** to load a standard chess export from Chess.com or another site. One file can contain up to 40 games, 4,000 half-moves and 2 MB. Select your player name to follow both colors across games. The most frequent name is selected initially.
+
+**Build report** reviews the full lines locally. The bars show missed chances out of moves with a choice. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start workout** for up to five positions, starting with the focus phase. Short engine searches can miss good alternatives.
+
+Play on the board or type a move. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The report, imported games and solved count stay in the tab until replaced or reloaded. They do not update profile Stats.
 
 ## Explore
 

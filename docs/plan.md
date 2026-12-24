@@ -75,7 +75,7 @@ Board moves and typed moves that omit the promotion piece share a pending move i
 
 #### Tool panels
 
-`ToolPanel.tsx` defines one row of eight SVG buttons in this order — Editor, Play, Puzzles, Drills, Openings, Coordinates, Analysis and Settings. Hover or keyboard focus shows the accessible name immediately. Each group remembers the last view selected. Puzzles offers Practice and Programs with a local profile. Openings pairs Explore with Repertoire. Analysis pairs Game with Position. Its icon opens Position if the line has no moves after applying any editor changes. The A and V shortcuts always request Game and Position respectively. Only the selected view runs its searches or practice actions.
+`ToolPanel.tsx` defines one row of eight SVG buttons in this order — Editor, Play, Puzzles, Drills, Openings, Coordinates, Analysis and Settings. Hover or keyboard focus shows the accessible name immediately. Each group remembers the last view selected. Puzzles offers Practice and Programs with a local profile. Openings pairs Explore with Repertoire. Analysis offers Game, Position and Workout. Its icon opens Position if the line has no moves after applying any editor changes. The A and V shortcuts always request Game and Position respectively. Only the selected view runs its searches or practice actions.
 
 `GameView.tsx` starts on Play. Selecting the active icon returns to Play. Play combines computer controls, history, draw claims, Undo and Previous board. Position evaluation, Repertoire, active drills and free puzzle practice also show history. Explore and Game analysis use the available height for their lists. Stats has its own toggle and starts open only in the three-column layout.
 
@@ -149,6 +149,14 @@ Analysis runs independent `Analyze` requests in parallel. The limit is one less 
 The full move list is available during analysis. The graph readout counts book moves and moves with both positions scored, regardless of completion order. Once all required results are available, `reviewLine` grades the entire line and the graph and scores appear together. The graph draws separate areas for consecutive scores and puts unscored book markers on its center line. The list keeps the selected move in view. The position marker eases between selections and tracks a drag directly. On a time change the outgoing results fade out over 180 ms while the next searches start. Reduced motion makes these changes immediate.
 
 The graph plots White’s estimated win percentage minus Black’s using the same heuristic as Evaluation in `scores.ts`. Checkmate and the engine’s first choice earn Best. For other moves the player’s expected score is the win percentage plus half the draw percentage. Drops of at least 5, 10 and 20 percentage points give Inaccuracy, Mistake and Blunder respectively. Smaller losses and gains give Good. See [Analysis](../README.md#analysis) for controls and colors.
+
+### Workout
+
+[Workout](../README.md#workout) uses the current history or main lines replayed by `src/pgn.ts`. The reader validates SAN against legal moves, supports FEN starts and skips comments, annotations and nested variations. `workout-report.ts` selects decisions by player or color, excluding forced moves. Up to six concurrent 250 ms analyses evaluate both sides of each decision, including book positions. Closing setup cancels unfinished work.
+
+A missed chance costs at least five expected percentage points, excluding the top move and checkmate. Endgames have at most four pieces besides kings and pawns. Other positions through move ten count as openings. Phase ranking divides total missed points by all decisions in that phase. Within the focus phase and then the other phases, the largest losses come first. A set contains up to five distinct position keys. Goals prioritize forced mates, then advantages of at least 70% expected score, defense below 40% or against mate, then general improvement.
+
+`Workout.tsx` keeps the report and solved exercises in memory. The active step travels with history. A move must be an immediate mate or one of the returned candidates within three expected percentage points of the top move, excluding the original move. A forced mate exercise requires a mating line. An incorrect move leaves the position intact. Consecutive exercises preserve the original board and orientation for return.
 
 ### Explore and Repertoire
 

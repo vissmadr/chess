@@ -263,7 +263,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function handleShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target !== document.body && !(event.target instanceof Node && main.contains(event.target))) return;
-    if (event.target instanceof HTMLTextAreaElement) return;
+    if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
 
     const key = event.key.toLowerCase();
     if (key === "r" && event.shiftKey && !promoting()) {
@@ -276,7 +276,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (key === "s" && !promoting()) {
       if (tool() === "Workout" && !event.shiftKey) {
         event.preventDefault();
-        if (!event.repeat) batch(workout.advance);
+        if (!event.repeat) batch(workout.shortcut);
         return;
       }
       if (!trainer.enabled() && !practicing()) return;
