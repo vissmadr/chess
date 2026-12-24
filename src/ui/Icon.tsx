@@ -18,6 +18,7 @@ const paths = {
   next: "M9 5l7 7-7 7",
   last: "M18 5v14M6 5l7 7-7 7",
   undo: "M9 4L3 10l6 6M4 10h10q7 0 7 6v3",
+  workout: "M2 12h2m4 0h8m4 0h2M4 7h4v10H4zM16 7h4v10h-4zM8 5v14M16 5v14",
   analysis: "M3 4v16h18M6 14l5-6 4 4 6-8",
   moves: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
   settings: "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",

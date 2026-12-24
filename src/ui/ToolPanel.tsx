@@ -11,19 +11,20 @@ const groups = [
   { title: "Drills", icon: "target", views: ["Drills"] },
   { title: "Openings", icon: "book", views: ["Explore", "Repertoire"] },
   { title: "Coordinates", icon: "coordinates", views: ["Coordinates"] },
-  { title: "Analysis", icon: "analysis", views: ["Analysis", "Evaluation", "Workout"] },
+  { title: "Analysis", icon: "analysis", views: ["Analysis"] },
+  { title: "Workout", icon: "workout", views: ["Workout"] },
   { title: "Settings", icon: "settings", views: ["Settings"] },
 ] as const;
 
 export type Tool = typeof groups[number]["views"][number];
 
-type SelectTool = (tool: Tool, source?: "icon") => void;
+type SelectTool = (tool: Tool) => void;
 
-const modeLabels: Partial<Record<Tool, string>> = { Analysis: "Game", Evaluation: "Position", Puzzles: "Practice" };
+const modeLabels: Partial<Record<Tool, string>> = { Puzzles: "Practice" };
 
 const keys = {
   Editor: "E", Play: "M C", Puzzles: "P", Programs: "G", Drills: "D", Explore: "X",
-  Repertoire: "R", Coordinates: "O", Analysis: "A", Evaluation: "V", Workout: "K", Settings: "N",
+  Repertoire: "R", Coordinates: "O", Analysis: "A", Workout: "K", Settings: "N",
 };
 
 const PanelsContext = createContext<{
@@ -134,9 +135,9 @@ function ToolButton(props: {
   const lastView = createMemo<Tool | undefined>(previous => props.selected ? panels.selected() : previous);
   const letters = props.views.map(view => keys[view]).join(" ");
 
-  function select(view: Tool, source?: "icon") {
+  function select(view: Tool) {
     setPreview(false);
-    props.select(view, source);
+    props.select(view);
   }
 
   function register(button: HTMLButtonElement) {
@@ -148,7 +149,7 @@ function ToolButton(props: {
   function open() {
     const view = lastView() ?? props.views[0];
     if (!view) throw new Error("Missing panel view.");
-    select(view, "icon");
+    select(view);
   }
 
   return (

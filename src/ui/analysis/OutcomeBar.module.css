@@ -1,14 +1,7 @@
-.bar, .evaluationStatus {
+.bar {
   height: 1.75rem;
   border-radius: var(--control-radius);
-}
-
-:where(.evaluationStatus) {
-  background: #181c1e;
-  border: 1px solid transparent;
-}
-
-.bar {
+  flex: none;
   display: flex;
   overflow: hidden;
   font-size: .75rem;
@@ -33,7 +26,7 @@
   background: #090b0d;
 }
 
-.bar[aria-busy="true"] span, .candidate:disabled > * {
+.bar[aria-busy="true"] span {
   opacity: 0;
   visibility: hidden;
 }
@@ -50,23 +43,7 @@
     transition: flex-grow .35s ease-in-out;
   }
 
-  .bar span, .candidate > * {
+  .bar span {
     transition: opacity .18s ease-in-out, visibility .18s;
   }
-}
-
-[role="group"] .candidate {
-  height: 3.875rem;
-  flex-direction: column;
-  gap: .125rem;
-  font-size: 1rem;
-}
-
-.candidate:is(:enabled:hover, :focus-visible) {
-  color: var(--gold);
-  background: #42382b;
-}
-
-.candidate[aria-disabled="true"] {
-  cursor: default;
 }

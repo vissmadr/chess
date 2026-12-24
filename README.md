@@ -6,7 +6,7 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
-The control panel starts on **Play**, with computer controls above the move list. The eight icons run from left to right in one row. Hover over an icon or focus it to see its name.
+The control panel starts on **Play**, with computer controls above the move list. The nine icons run from left to right in one row. Hover over an icon or focus it to see its name.
 
 | Icon | Controls |
 | --- | --- |
@@ -16,7 +16,8 @@ The control panel starts on **Play**, with computer controls above the move list
 | Drills | Endgame practice |
 | Openings | Explore and Repertoire |
 | Coordinates | Timed practice and the session heat map |
-| Analysis | Game review, Position evaluation and Workout |
+| Analysis | Game review and position evaluation |
+| Workout | Practice missed chances |
 | Settings | Board and piece appearance, night light |
 
 Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** opens and closes independently.
@@ -33,13 +34,11 @@ Press **W** to show shortcuts on the icons. Press a highlighted letter to select
 | --- | --- | --- | --- | --- | --- |
 | E | Editor | C | Play | P | Puzzle practice |
 | D | Drills | R | Repertoire | O | Coordinates |
-| V | Position evaluation | X | Explore | A | Game analysis |
+| K | Workout | X | Explore | A | Game analysis |
 | M | Play | T | Stats (local) | G | Programs (local profile) |
-| N | Settings | K | Workout | | |
+| N | Settings | | | | |
 
 In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
-
-Open **Analysis → Position** to see estimated chances for White, a draw and Black in the bar. Hover over the bar to see all three percentages, including those too narrow to fit. Scores under the suggested moves are from White’s perspective. Hover over a move or focus it with the keyboard to preview it on the board. Click to play it. Empty slots are gray. Use **Time** to give the engine between 250 ms and 3000 ms per position in 50 ms steps. Longer searches can find deeper tactics. This setting is independent of **Difficulty**.
 
 All six levels use **Lozza 12**, loaded when you request a move or an evaluation. Beginner, Easy and Normal sometimes choose a lower-ranked move. Hard, Expert and Master play without random variation. Normal is the default. The levels have no calibrated ratings. For endgame practice, Expert and Master are more reliable at finishing a win against a lone king.
 
@@ -90,23 +89,25 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 ## Analysis
 
-Open **Analysis → Game** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right, with both scores in the middle. The graph grows upward when White gains ground and downward when Black does. Scores are in pawns from White’s perspective. **−M2** means Black can force mate in two.
+Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does. Scores in the suggestion boxes are in pawns from White’s perspective. **−M2** means Black can force mate in two.
 
-Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board. Hover over the graph to inspect another move without changing the board.
+The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Hover to see all three percentages. Before the first move, Analysis shows suggestions and the bar for the starting position.
 
-Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps. Analysis shows the most recent opening name and variation, including when you reach the position in a different move order.
+Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board.
 
-Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. Bronze dots on the center line without a score mark unevaluated positions. At a deviation, the engine evaluates both sides of the move to measure its cost.
+Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. Select a move to see its grade in words. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. Bronze dots on the center line sit outside the evaluation curve. Selecting one evaluates that position for the bar. At a deviation, the engine evaluates both sides of the move to measure its cost.
 
-Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can browse the full move list while the readout above the graph shows how many moves are ready. Scores, grades and the graph appear together when the review finishes.
+Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The three slots above the graph show choices from the position before the selected move. Book moves show up to three approved moves in order of popularity. Best and Good show the engine’s top choices. Inaccuracy, Mistake and Blunder show only better moves. The suggestions show scores from White’s perspective and leave the game unchanged. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-**Time** ranges from 250 to 3000 ms per position and starts at 750 ms. Changing it clears the results and starts a new review. Close the panel to pause and reopen it to resume with the scores already calculated.
+Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. A progress bar counts completed moves. The color-coded move list, suggestions and graph appear together when the review finishes.
+
+**Play → Analysis time** ranges from 250 to 3000 ms in 50 ms steps, independently of Difficulty. It defaults to 1 second per position. Changing it clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
 ## Workout
 
-Open **Analysis → Workout** or use **W**, **K**, **W**. Choose a color for the current game, or use **Import PGN** to load a standard chess export from Chess.com or another site. One file can contain up to 40 games, 4,000 half-moves and 2 MB. Select your player name to follow both colors across games. The most frequent name is selected initially.
+Open **Workout** or use **W**, **K**, **W**. Choose a color for the current game, or use **Import PGN** to load a standard chess export from Chess.com or another site. One file can contain up to 40 games, 4,000 half-moves and 2 MB. Select your player name to follow both colors across games. The most frequent name is selected initially.
 
 **Build report** reviews the full lines locally. The bars show missed chances out of moves with a choice. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start workout** for up to five positions, starting with the focus phase. Short engine searches can miss good alternatives.
 

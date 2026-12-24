@@ -11,11 +11,10 @@ function moveLabel(game: Game | undefined, index: number) {
   return String(fullmove) + (turn === "white" ? ". " : "… ") + lastMoveText(game);
 }
 
-export function AnalysisGraph(props: HistoryProps & { positions: readonly AnalyzedPosition[]; completed: number }) {
+export function AnalysisGraph(props: HistoryProps & { positions: readonly AnalyzedPosition[] }) {
   const [hover, setHover] = createSignal<number>();
   const last = () => props.line.length - 1;
   const index = () => Math.min(hover() ?? props.cursor, last());
-  const point = () => props.positions[index()];
   const x = (i: number) => 100 * i / last();
   const y = (advantage: number) => 50 - advantage * .44;
   const area = createMemo(() => {
@@ -48,44 +47,37 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
   }
 
   return (
-    <div>
-      <div class={styles.readout} data-quality={point()?.quality}>
-        <strong>{moveLabel(props.line[index()], index())}</strong>
-        <Show when={point()?.quality}>{quality => <span>{quality()}</span>}</Show>
-        <strong>{point() ? point()?.score : props.completed + " / " + last()}</strong>
-      </div>
-      <div class={styles.graph}>
-        <svg width="100%" height="100%" aria-hidden="true">
-          <Show when={area()}>{curve => (
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">
-              <g class={styles.area}>
-                <rect x={curve().start} width={105 - curve().start} height="100" fill="#40474d" />
-                <polygon points={curve().points} fill="#f3f2ea" />
-              </g>
-            </svg>
-          )}</Show>
-          <line x2="100%" y1="50%" y2="50%" stroke="#8f999f" stroke-dasharray="3 3" />
-          <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
-            fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />
-          <rect class={styles.marker} x={marker()} width="2" height="100%" fill="var(--gold)" transform="translate(-1)" />
-          <Index each={props.positions}>{(position, i) => (
-            <Show when={position().advantage !== undefined || position().quality === "Book"}>
-              <circle cx={x(i) + "%"} cy={y(position().advantage ?? 0) + "%"} data-quality={position().quality}
-                r={index() === i ? 5 : last() > 50 ? 2 : 3.5} />
-            </Show>
-          )}</Index>
-        </svg>
-        <input ref={range} type="range" min="0"
-          aria-label="Game analysis graph" aria-valuetext={describePosition()}
-          onPointerMove={event => {
-            if (event.pointerType !== "mouse") return;
-            const bounds = event.currentTarget.getBoundingClientRect();
-            const fraction = (event.clientX - bounds.left - 6) / (bounds.width - 12);
-            setHover(Math.max(0, Math.round(fraction * last())));
-          }}
-          onPointerLeave={() => setHover(undefined)} onKeyDown={() => setHover(undefined)}
-          onInput={event => props.go(event.currentTarget.valueAsNumber)} />
-      </div>
+    <div class={styles.graph}>
+      <svg width="100%" height="100%" aria-hidden="true">
+        <Show when={area()}>{curve => (
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">
+            <g class={styles.area}>
+              <rect x={curve().start} width={105 - curve().start} height="100" fill="#40474d" />
+              <polygon points={curve().points} fill="#f3f2ea" />
+            </g>
+          </svg>
+        )}</Show>
+        <line x2="100%" y1="50%" y2="50%" stroke="#8f999f" stroke-dasharray="3 3" />
+        <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
+          fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />
+        <rect class={styles.marker} x={marker()} width="2" height="100%" fill="var(--gold)" transform="translate(-1)" />
+        <Index each={props.positions}>{(position, i) => (
+          <Show when={position().advantage !== undefined || position().quality === "Book"}>
+            <circle cx={x(i) + "%"} cy={y(position().advantage ?? 0) + "%"} data-quality={position().quality}
+              r={index() === i ? 5 : last() > 50 ? 2 : 3.5} />
+          </Show>
+        )}</Index>
+      </svg>
+      <input ref={range} type="range" min="0"
+        aria-label="Game analysis graph" aria-valuetext={describePosition()}
+        onPointerMove={event => {
+          if (event.pointerType !== "mouse") return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const fraction = (event.clientX - bounds.left - 6) / (bounds.width - 12);
+          setHover(Math.max(0, Math.round(fraction * last())));
+        }}
+        onPointerLeave={() => setHover(undefined)} onKeyDown={() => setHover(undefined)}
+        onInput={event => props.go(event.currentTarget.valueAsNumber)} />
     </div>
   );
 }

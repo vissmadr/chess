@@ -1,7 +1,7 @@
 import type { Candidate } from "../../engines/types.ts";
 import { isBookMove } from "../../openings/index.ts";
 import type { OpeningBook } from "../../openings/index.ts";
-import { uci } from "../../rules/index.ts";
+import { findUciMove, notation, uci } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
 import { chances, scoreText } from "./scores.ts";
 
@@ -25,7 +25,40 @@ function grade(game: Game, best: Candidate, change: number): Quality {
   return "Good";
 }
 
-export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candidate>, book?: OpeningBook | null) {
+export function reviewSuggestions(
+  game: Game, position: AnalyzedPosition, candidates: readonly Candidate[], book?: OpeningBook | null,
+) {
+  const before = game.previous ?? game;
+  if (position.quality === "Book" || (!game.previous && !candidates.length)) {
+    const rows = book?.positions.get(before.key)?.moves ?? [];
+    return rows.filter(row => row.book).slice(0, 3).map(row => {
+      const move = findUciMove(before, row.uci);
+      if (!move) throw new Error("Illegal opening move " + row.uci);
+      return { label: notation(before, move), score: "Book" };
+    });
+  }
+
+  const moves = betterMoves(game, position, candidates);
+  return moves.map(candidate => ({ label: notation(before, candidate.move), score: scoreText(candidate) }));
+}
+
+function betterMoves(game: Game, position: AnalyzedPosition, candidates: readonly Candidate[]) {
+  const { quality, advantage } = position;
+  if (quality !== "Inaccuracy" && quality !== "Mistake" && quality !== "Blunder") return candidates.slice(0, 3);
+  if (!game.previous || !game.lastMove || advantage === undefined) throw new Error("Missing move analysis.");
+
+  const played = uci(game.lastMove);
+  const direction = game.previous.position.turn === "white" ? 1 : -1;
+  const alternatives: Candidate[] = [];
+  for (const candidate of candidates) {
+    if (uci(candidate.move) === played || alternatives.length === 3) break;
+    const [white, black] = chances(game.previous, candidate);
+    if ((white - black - advantage) * direction > 0) alternatives.push(candidate);
+  }
+  return alternatives;
+}
+
+export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonly Candidate[]>, book?: OpeningBook | null) {
   const positions: AnalyzedPosition[] = [];
   const pending = new Set<Game>();
   let lastBook = 0;
@@ -50,7 +83,7 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candida
 
   for (const [index, game] of line.entries()) {
     const known = index > 0 && index <= lastBook;
-    const best = results.get(game);
+    const best = results.get(game)?.[0];
     if (index < lastBook || lastBook === line.length - 1) {
       positions.push({ quality: known ? "Book" : undefined });
       continue;
@@ -62,7 +95,7 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candida
     if (known) quality = "Book";
     else if (index > 0) {
       const before = positions.at(-1)?.advantage;
-      const previous = game.previous && results.get(game.previous);
+      const previous = game.previous && results.get(game.previous)?.[0];
       if (before === undefined || !previous) throw new Error("Missing baseline for move analysis.");
       quality = grade(game, previous, advantage - before);
     }

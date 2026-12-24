@@ -56,15 +56,9 @@ export function MoveList(props: HistoryProps & {
                 <span>{String(fullmove)}.</span>
                 <Show when={turn === "black"}><span>…</span></Show>
               </Show>
-              <button data-side={turn} data-quality={result()?.quality} title={result()?.quality}
+              <button data-quality={result()?.quality} aria-description={result()?.quality}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
                 {lastMoveText(game)}
-                <Show when={result()}>{position => (
-                  <Show when={position().quality !== "Book"} fallback={<small>Book</small>}>
-                    <span class={styles.spoken}>{position().quality}</span>
-                    <small>{position().score}</small>
-                  </Show>
-                )}</Show>
               </button>
             </>
           );

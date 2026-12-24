@@ -19,7 +19,7 @@ import { createCoordinates } from "./Coordinates";
 import { createDrills } from "./Drills";
 import { createEditor } from "./Editor";
 import { ErrorNotice } from "./ErrorNotice";
-import { Evaluation } from "./analysis/Evaluation";
+import { defaultSearchMs, SearchTime } from "./analysis/SearchTime";
 import { History } from "./History";
 import { Icon } from "./Icon";
 import { localPlay } from "./local-progress";
@@ -70,6 +70,7 @@ type HistoryState = Readonly<{
 export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; computerOptions: ComputerOptions }) {
   let main!: HTMLElement;
   const shortcuts = createPanelShortcuts();
+  const [searchMs, setSearchMs] = createSignal(defaultSearchMs);
   const settings = createSettings(props.config);
   const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
     line: [createGame()], cursor: 0, played: false,
@@ -205,7 +206,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFlipped(saved.flipped);
   }
 
-  function selectTool(selected: Tool, source?: "icon") {
+  function selectTool(selected: Tool) {
     const next = selected === tool() ? "Play" : selected;
     if (next === tool()) return computer.stop();
     batch(() => {
@@ -214,7 +215,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       if (tool() === "Play") computer.stop();
       if (next === "Editor") editor.open();
       if (next === "Coordinates") trainer.open();
-      if (next === "Analysis" && source === "icon" && !moveCount()) return setTool("Evaluation");
       if (next === "Analysis") void openingBook.load();
       if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", true);
       setTool(next);
@@ -418,6 +418,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </ToolPanel>
         <ToolPanel title="Play" detail={<PanelSpinner />}>
           <computer.Controls />
+          <SearchTime milliseconds={searchMs()} setMilliseconds={setSearchMs} />
           <ClaimDraw />
           <LineHistory />
           <div class={styles.row}>
@@ -460,10 +461,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         <ToolPanel title="Coordinates">
           <trainer.Controls />
         </ToolPanel>
-        <Evaluation game={game()} analyze={props.computerOptions.analyze}
-          play={play} canPlay={canPlay()} preview={setPreviewMove}>
-          <LineHistory />
-        </Evaluation>
         <ToolPanel title="Explore">
           <openingBook.Status />
           <Show when={openingBook.book()} keyed>{book => (
@@ -472,7 +469,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           )}</Show>
         </ToolPanel>
         <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
-          book={openingBook.book()} />
+          milliseconds={searchMs()} book={openingBook.book()} />
         <workout.Panel />
         <settings.Panel />
       </shortcuts.Panels>

@@ -7,33 +7,54 @@
   font-variant-numeric: tabular-nums;
 }
 
-.opening {
-  overflow-wrap: anywhere;
+.loading {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.loading label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .5rem;
+}
+
+.loading progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+.alternatives {
+  flex: none;
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 3.875rem;
+  gap: .5rem;
+}
+
+.alternatives > div {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .125rem;
+  background: #181c1e;
+  border-radius: var(--control-radius);
+}
+
+.alternatives strong {
+  color: var(--quality, #8ed488);
 }
 
 .review [data-quality="Book"] {
   --quality: #d7a982;
 }
 
-.review button[data-quality="Book"] small {
-  color: inherit;
-}
-
 .review [role="group"] {
   grid-auto-rows: minmax(2rem, auto);
   scrollbar-gutter: stable;
-}
-
-.review button {
-  justify-content: space-between;
-  padding-inline: .4rem;
-  flex-wrap: wrap;
-  gap: 0 .25rem;
-  font-size: .9rem;
-}
-
-.review button[data-side="black"] {
-  flex-direction: row-reverse;
 }
 
 .review [data-quality="Best"] {
@@ -64,24 +85,8 @@
   border-color: var(--gold);
 }
 
-.readout {
-  display: flex;
-  align-items: baseline;
-  gap: .6rem;
-  margin-bottom: .4rem;
-  font-size: .875rem;
-  overflow-wrap: anywhere;
-}
-
-.readout span {
-  color: var(--quality);
-}
-
-.readout strong:last-child {
-  margin-left: auto;
-}
-
 .graph {
+  flex: none;
   position: relative;
   height: clamp(6rem, 21cqh, 11rem);
   background: #15191b;
@@ -132,8 +137,8 @@
     scroll-behavior: smooth;
   }
 
-  .review, .review [role="group"] > span, .review button, .review button small,
-  .readout > *, .area, .guide {
+  .review, .review [role="group"] > span, .review button,
+  .area, .guide {
     transition: opacity .18s ease-in-out;
   }
 
@@ -153,15 +158,9 @@
     transition: none;
   }
 
-  .review[data-clearing="true"] button small,
-  .review[data-clearing="true"] .readout > :not(:first-child),
-  .review[data-clearing="true"] :is(.area, circle) {
-    opacity: 0;
-  }
-
   @starting-style {
     .review, .review [role="group"] > span, .review button,
-    .review button small, .readout > *, .area, .graph circle {
+    .area, .graph circle {
       opacity: 0;
     }
 
