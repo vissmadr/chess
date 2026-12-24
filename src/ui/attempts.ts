@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import type { DrillSession } from "../drills.ts";
+import type { DrillSession } from "../endgames/drills.ts";
 import type { Completion, ProgramStep, PuzzleProgress, SaveResult } from "../progress.ts";
 import type { Puzzle } from "../puzzles.ts";
 import type { Color } from "../rules/index.ts";

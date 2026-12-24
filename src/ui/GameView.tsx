@@ -1,8 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 
-import { drillGame } from "../drills.ts";
-import type { DrillSession } from "../drills.ts";
-import type { ComputerOptions } from "../engines/types.ts";
+import type { Engines } from "../engines/types.ts";
 import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
@@ -16,10 +14,10 @@ import type { CoordinateMode } from "./board/canvas";
 import type { BoardConfig } from "./board/config";
 import { createComputer } from "./Computer";
 import { createCoordinates } from "./Coordinates";
-import { createDrills } from "./Drills";
+import { createEndGames } from "./EndGames";
+import type { EndGame } from "./EndGames";
 import { createEditor } from "./Editor";
 import { ErrorNotice } from "./ErrorNotice";
-import { defaultSearchMs, SearchTime } from "./analysis/SearchTime";
 import { History } from "./History";
 import { Icon } from "./Icon";
 import { localPlay } from "./local-progress";
@@ -51,7 +49,7 @@ const sessionTools = {
   opening: "Repertoire",
   puzzle: "Puzzles",
   program: "Programs",
-  drill: "Drills",
+  drill: "End Games",
   explore: "Explore",
   workout: "Workout",
 } as const;
@@ -60,18 +58,17 @@ type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
   session?:
-    | { kind: "drill"; selection: DrillSession; finish: () => void }
+    | { kind: "drill"; selection: EndGame; finish: () => void }
     | { kind: "puzzle" | "program"; solution: Solution }
     | { kind: "opening"; training: TrainingLine; finish: () => void }
     | { kind: "workout"; step: WorkoutStep }
     | { kind: "explore" };
 }>;
 
-export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; computerOptions: ComputerOptions }) {
+export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; engines: Engines }) {
   let main!: HTMLElement;
   const shortcuts = createPanelShortcuts();
-  const [searchMs, setSearchMs] = createSignal(defaultSearchMs);
-  const settings = createSettings(props.config);
+  const settings = createSettings(props.config, props.engines);
   const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
     line: [createGame()], cursor: 0, played: false,
   });
@@ -111,12 +108,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFlipped(first.position.turn === "black");
   });
   const openingsVisible = () => tool() === "Repertoire";
-  const drillsVisible = () => tool() === "Drills";
+  const drillsVisible = () => tool() === "End Games";
   const activeWorkout = createMemo(() => {
     const current = session();
     if (tool() === "Workout" && current?.kind === "workout") return current.step;
   });
-  const workout = createWorkout(props.computerOptions.analyze, line, bottom, activeWorkout, step => {
+  const workout = createWorkout(() => settings.engine().analyze, line, bottom, activeWorkout, step => {
     start({ line: [step.item.game], cursor: 0, session: { kind: "workout", step } });
     setFlipped(step.item.game.position.turn === "black");
   }, () => {
@@ -124,19 +121,25 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setTool("Workout");
   });
   const practicing = () => !!activeWorkout() || puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
-  const activeDrill = createMemo(() => {
+  const endGame = createMemo(() => {
     const current = session();
-    if (drillsVisible() && current?.kind === "drill") return current.selection;
+    if (!drillsVisible() || current?.kind !== "drill") return;
+    // A branch made in Play no longer matches the read-only example.
+    const selection = current.selection;
+    if (selection.learn && line() !== selection.example) return { ...selection, learn: false };
+    return selection;
   });
-  const drills = createDrills(activeDrill, game, selection => {
+  const drills = createEndGames(endGame, game, cursor, selection => {
     const finish = drillAttempt(selection, progress.save);
-    start({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection, finish } });
+    const line = selection.learn ? selection.example : [selection.example[0]];
+    start({ line, cursor: 0, session: { kind: "drill", selection, finish } });
     setFlipped(selection.side === "black");
-  });
+  }, setCursor);
+  const activeDrill = drills.active;
 
   function isDrillOpponent(color: Color) {
     const drill = activeDrill();
-    return !!drill && drill.side !== color;
+    return !!drill && !drill.learn && drill.side !== color;
   }
 
   const opponentTurn = () => isDrillOpponent(game().position.turn);
@@ -150,6 +153,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (trainingCoordinates()) return trainer.canAnswer() ? "enabled" : "disabled";
     if (editor.unlocked()) return "enabled";
     if (activeWorkout() && (cursor() || workout.solved())) return "disabled";
+    if (drillsVisible() && (!activeDrill() || activeDrill()?.learn)) return "disabled";
     if (game().result || drills.result() || (activeOpening() && openingBook.book() === undefined)) return "disabled";
     if (opponentTurn() || scheduledReply()) return "select";
     return "enabled";
@@ -161,12 +165,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     () => boardInput() === "select", flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainingCoordinates() ? undefined : keyboard.preview() ?? previewMove());
-  const computer = createComputer(props.computerOptions, game,
+  const computer = createComputer(settings.computer, game,
     () => !promoting() && inPlayMode() && !!game().moves.length,
-    () => opponentTurn() && !drills.result() && atEnd(), next => record(next, true));
+    () => opponentTurn() && !drills.result() && !drills.reply() && atEnd(), next => record(next, true));
   const players = createMemo(() => material(game()));
   const claim = createMemo(() => {
-    if (activeDrill()) return opponentTurn() ? null : drawClaim(game());
+    if (activeDrill()) return opponentTurn() || activeDrill()?.learn ? null : drawClaim(game());
     return tool() === "Play" ? drawClaim(game()) : null;
   });
 
@@ -214,6 +218,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     batch(() => {
       if (editor.unlocked()) editor.close();
       if (tool() === "Play" || drillsVisible()) computer.stop();
+      if (drillsVisible()) drills.leave();
       if (next === "Editor") editor.open();
       if (next === "Analysis") void openingBook.load();
       if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", true);
@@ -244,7 +249,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const result = previousResult ? undefined : practiceResult();
     setFeedback(result);
     if (!result) return;
-    if (current?.kind === "drill" && result === "success") current.finish();
+    if (current?.kind === "drill" && !activeDrill()?.learn && result === "success") current.finish();
     if (!engine) practice.solution()?.attempt?.record(result);
   }
 
@@ -257,19 +262,19 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   function setCursor(index: number) {
-    navigate({ ...history(), cursor: index });
+    if (!drills.challenge()) navigate({ ...history(), cursor: index });
   }
 
   const advance: Partial<Record<Tool, () => void>> = {
     Coordinates: trainer.toggleTimer,
-    Drills: drills.startOrAdvance,
+    "End Games": drills.startOrAdvance,
     Puzzles: practice.startOrAdvance,
     Programs: practice.startOrAdvance,
     Repertoire: openings.startOrAdvance,
     Workout: workout.shortcut,
   };
   const retry: Partial<Record<Tool, () => void>> = {
-    Drills: drills.retry,
+    "End Games": drills.retry,
     Puzzles: practice.retry,
     Programs: practice.retry,
   };
@@ -341,7 +346,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   function scheduledReply() {
     if (!atEnd() || game().result) return;
-    return openings.reply() ?? practice.reply();
+    return drills.reply() ?? openings.reply() ?? practice.reply();
   }
 
   createEffect(() => {
@@ -351,7 +356,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const timer = window.setTimeout(() => {
       const next = applyMove(game(), move);
       if (!next) throw new Error("Invalid practice reply.");
-      record(next);
+      record(next, !!activeDrill());
     }, 450);
     onCleanup(() => window.clearTimeout(timer));
   });
@@ -427,7 +432,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </ToolPanel>
         <ToolPanel title="Play">
           <computer.Controls />
-          <SearchTime milliseconds={searchMs()} setMilliseconds={setSearchMs} />
           <ClaimDraw />
           <LineHistory />
           <div class={styles.row}>
@@ -446,7 +450,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             <practice.ProgramControls />
           </ToolPanel>
         </Show>
-        <ToolPanel title="Drills">
+        <ToolPanel title="End Games">
           <div class={styles.stack} aria-busy={opponentTurn() && computer.searching()}>
             <drills.Controls />
             <Show when={activeDrill()}>
@@ -456,7 +460,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
               </Show>
             </Show>
           </div>
-          <Show when={activeDrill()}><LineHistory /></Show>
+          <Show when={activeDrill() && !drills.challenge()}><LineHistory /></Show>
         </ToolPanel>
         <Show when={(openingsVisible() || tool() === "Explore") && openingBook.book() === null}>
           <ErrorNotice message="Openings unavailable." action={{ label: "Retry loading openings", run: openingBook.load }} />
@@ -476,8 +480,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
               cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} />
           )}</Show>
         </ToolPanel>
-        <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
-          milliseconds={searchMs()} book={openingBook.book()} />
+        <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={settings.engine().analyze}
+          milliseconds={settings.milliseconds()} book={openingBook.book()} />
         <workout.Panel />
         <settings.Panel />
       </shortcuts.Panels>

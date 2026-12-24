@@ -1,0 +1,203 @@
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 1.35rem;
+}
+
+.promotion {
+  position: relative;
+  width: clamp(3rem, 10cqh, 5rem);
+  aspect-ratio: 1;
+}
+
+.promotion canvas {
+  display: block;
+  width: 100%;
+  transform: translateX(12%);
+}
+
+.promotion canvas + canvas {
+  position: absolute;
+  width: 70%;
+  left: -20%;
+  bottom: 0;
+}
+
+.topic {
+  position: relative;
+}
+
+.goal {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  color: var(--gold);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.steps {
+  display: flex;
+  gap: .5rem;
+}
+
+.steps span {
+  flex: 1;
+  text-align: center;
+  padding-block: .4rem;
+  color: var(--muted);
+  border-bottom: 3px solid var(--edge);
+}
+
+.steps [aria-current="step"] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+
+.steps [data-solved="true"] {
+  color: #90cd9b;
+  border-color: currentColor;
+}
+
+.heading {
+  display: grid;
+  grid-template-columns: 2rem 1fr 2rem;
+  align-items: center;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.heading button {
+  min-height: 2rem;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.list {
+  display: grid;
+  gap: .5rem;
+}
+
+.list button {
+  min-height: clamp(2.8rem, 9cqh, 4.5rem);
+  justify-content: flex-start;
+  text-align: left;
+  gap: .8rem;
+  padding: .3rem 1rem;
+}
+
+.list svg, .list strong {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted);
+}
+
+.list strong, .timer {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol {
+  position: relative;
+  display: inline-flex;
+  width: 2.4rem;
+  aspect-ratio: 1;
+  flex: none;
+}
+
+.symbol canvas {
+  width: 100%;
+}
+
+.symbol[data-theme="Checkmates"] {
+  transform: rotate(75deg);
+}
+
+.symbol[data-theme="Imbalances"] canvas {
+  position: absolute;
+  width: 80%;
+  bottom: 0;
+  left: -.1em;
+}
+
+.symbol[data-theme="Imbalances"] canvas + canvas {
+  left: 32%;
+  bottom: 16%;
+}
+
+.hero {
+  text-align: center;
+  line-height: 0;
+}
+
+.hero .symbol {
+  width: clamp(3rem, 12cqh, 5rem);
+}
+
+.modes {
+  display: flex;
+  gap: .25rem;
+  padding: .2rem;
+  border-radius: var(--control-radius);
+  background: #15191b;
+}
+
+.modes button {
+  flex: 1;
+  min-height: 2.1rem;
+  padding: .25rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.timer, .timer span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4rem;
+}
+
+.timer strong {
+  font-size: 1.4rem;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: .875rem;
+  text-align: center;
+}
+
+@container (height < 40rem) {
+  .title {
+    flex-direction: row;
+    justify-content: center;
+    gap: .75rem;
+    font-size: 1.15rem;
+  }
+
+  .promotion {
+    width: 3rem;
+  }
+}
+
+@container (height < 34rem) {
+  .hero, .title {
+    display: none;
+  }
+  .list button {
+    min-height: 2.6rem;
+    padding-block: .2rem;
+  }
+  .symbol {
+    width: 2rem;
+  }
+}

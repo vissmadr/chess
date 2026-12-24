@@ -16,3 +16,20 @@
   border-radius: .2rem;
   background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0);
 }
+
+.engine {
+  display: grid;
+  gap: .75rem;
+  border-top: 1px solid var(--edge);
+  padding-top: .75rem;
+}
+
+.engine h2 {
+  margin: 0;
+  font-size: .9375rem;
+}
+
+.engine button {
+  padding-inline: .4rem;
+  font-size: .875rem;
+}

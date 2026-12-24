@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import type { Engines } from "../engines/types.ts";
 import { dim } from "./board/brightness";
 import type { BoardConfig } from "./board/config";
 import { ErrorNotice } from "./ErrorNotice";
@@ -6,6 +7,8 @@ import { ToolPanel } from "./ToolPanel";
 import layout from "./GameView.module.css";
 import styles from "./Settings.module.css";
 
+const engineKey = "chess.engine";
+const timeKey = "chess.calculationMs";
 const colorsKey = "chess.boardColors";
 const minBrightness = 60;
 
@@ -26,7 +29,15 @@ function createPercentage(key: string, min: number, fallback: number) {
   return { key, min, value, setValue };
 }
 
-export function createSettings(defaults: BoardConfig) {
+export function createSettings(defaults: BoardConfig, engines: Engines) {
+  const savedEngine = readSetting(engineKey);
+  const [engine, setEngine] = createSignal(engines.find(item => item.id === savedEngine) ?? engines[0]);
+  const time = Number(readSetting(timeKey));
+  const [milliseconds, setMilliseconds] = createSignal(
+    time >= 250 && time <= 3000 && time % 50 === 0 ? time : 1000,
+  );
+  const computer = createMemo(() => engine().configure(milliseconds()));
+
   const { lightSquareColor, darkSquareColor } = defaults.appearance;
   const original = { name: "Default", light: lightSquareColor, dark: darkSquareColor };
   const presets = [
@@ -94,10 +105,29 @@ export function createSettings(defaults: BoardConfig) {
         <PercentageSlider label="Board brightness" setting={board} />
         <PercentageSlider label="Piece brightness" setting={pieces} />
         <PercentageSlider label="Night light" setting={nightLight} />
+        <section class={styles.engine} aria-labelledby="engine-title">
+          <h2 id="engine-title">Engine</h2>
+          <div class={layout.pair}>
+            <For each={engines}>{item => (
+              <button aria-pressed={engine() === item} onClick={() => {
+                setEngine(item);
+                save(engineKey, item.id);
+              }}>{item.label}</button>
+            )}</For>
+          </div>
+          <label class={layout.slider}>
+            Calculation time
+            <strong>{milliseconds()} ms</strong>
+            <input type="range" min="250" max="3000" step="50" value={milliseconds()}
+              aria-label="Calculation time" aria-valuetext={milliseconds() + " ms"}
+              onInput={event => setMilliseconds(event.currentTarget.valueAsNumber)}
+              onChange={event => save(timeKey, event.currentTarget.value)} />
+          </label>
+        </section>
         <Show when={failed()}><ErrorNotice message="Could not save settings in this browser." /></Show>
       </ToolPanel>
     );
   }
 
-  return { config, pieceBrightness: pieces.value, nightLight: nightLight.value, Panel };
+  return { engine, milliseconds, computer, config, pieceBrightness: pieces.value, nightLight: nightLight.value, Panel };
 }

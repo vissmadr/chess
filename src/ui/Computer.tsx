@@ -7,15 +7,15 @@ import styles from "./GameView.module.css";
 const selfPlayPauseMs = 1000;
 
 export function createComputer(
-  options: ComputerOptions,
+  options: () => ComputerOptions,
   game: () => Game,
   canRequest: () => boolean,
   drillReply: () => boolean,
   record: (next: Game) => void,
 ) {
-  const [difficulty, setDifficulty] = createSignal(options.defaultIndex);
+  const [difficulty, setDifficulty] = createSignal(options().defaultIndex);
   const preset = createMemo(() => {
-    const option = options.presets[difficulty()];
+    const option = options().presets[difficulty()];
     if (!option) throw new Error("Missing computer difficulty.");
     return option;
   });
@@ -76,7 +76,7 @@ export function createComputer(
   createEffect(() => {
     if (!searching()) return;
     const current = game();
-    const search = drillReply() ? options.drillSearch : preset().search;
+    const search = drillReply() ? options().drillSearch : preset().search;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     const start = () => playTurn(current, search, controller.signal);
@@ -95,7 +95,7 @@ export function createComputer(
       <label class={styles.slider}>
         Difficulty
         <strong>{preset().label}</strong>
-        <input type="range" min="0" max={options.presets.length - 1} value={difficulty()}
+        <input type="range" min="0" max={options().presets.length - 1} value={difficulty()}
           aria-label="Difficulty" aria-valuetext={preset().label}
           onInput={event => setDifficulty(event.currentTarget.valueAsNumber)} />
       </label>

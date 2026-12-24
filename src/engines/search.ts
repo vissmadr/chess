@@ -1,7 +1,7 @@
 import { applyMove, drawClaim, resetsHalfmoveClock, uci } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
-import { legalMove, startSearch } from "./lozza-uci.ts";
-import type { Evaluation, SearchLimits } from "./lozza-uci.ts";
+import { legalMove, startSearch } from "./uci.ts";
+import type { Evaluation, SearchLimits } from "./uci.ts";
 import { searchWorker } from "./search-worker.ts";
 import type { Analyze, Candidate, EngineReply, EngineSearch } from "./types.ts";
 
@@ -32,7 +32,7 @@ function selectAlternative(report: readonly Evaluation[], rank: number, resets: 
   return candidate?.mate ? undefined : candidate?.move;
 }
 
-export function startLozza(
+export function startPlay(
   game: Game,
   difficulty: Difficulty,
   send: (command: string) => void,
@@ -55,11 +55,11 @@ export function startLozza(
   });
 }
 
-export function createLozzaSearch(workerUrl: string, difficulty: Difficulty): EngineSearch {
+export function createPlaySearch(createWorker: () => Worker, difficulty: Difficulty): EngineSearch {
   return (game, signal) => searchWorker(
-    () => new Worker(workerUrl),
+    createWorker,
     signal,
-    send => startLozza(game, difficulty, send),
+    send => startPlay(game, difficulty, send),
   );
 }
 
@@ -78,13 +78,13 @@ export function startAnalysis(game: Game, milliseconds: number, send: (command: 
   });
 }
 
-export function createLozzaAnalysis(workerUrl: string): Analyze {
+export function createAnalysis(createWorker: () => Worker): Analyze {
   return async function analyze(game, milliseconds, signal): Promise<readonly Candidate[]> {
     signal.throwIfAborted();
     const forced = game.moves.length === 1 ? game.moves[0] : undefined;
     if (!forced) {
       return searchWorker(
-        () => new Worker(workerUrl),
+        createWorker,
         signal,
         send => startAnalysis(game, milliseconds, send),
       );

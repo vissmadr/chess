@@ -7,7 +7,7 @@ import styles from "./TrainingChart.module.css";
 
 const chartTitles = {
   puzzles: "puzzle results",
-  drills: "drill completions",
+  drills: "endgame completions",
   repertoire: "repertoire lines",
   coordinates: "coordinate results",
 };
@@ -38,7 +38,7 @@ function describe(bar: TrainingBar, kind: ChartKind, period: Period, index: numb
   if (period === "Today" && index % 4 === 2) tick = hour.format(start);
   if (kind === "drills" || kind === "repertoire") {
     const total = bar[kind];
-    const unit = kind === "drills" ? "drill" : "line";
+    const unit = kind === "drills" ? "endgame" : "line";
     const result = total + " " + unit + (total === 1 ? "" : "s") + " completed";
     return { label, tick, total, result, description: label + ", " + result };
   }

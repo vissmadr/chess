@@ -18,8 +18,16 @@ export type EnginePreset = Readonly<{
 }>;
 
 export type ComputerOptions = Readonly<{
-  analyze: Analyze;
   drillSearch: EngineSearch;
   presets: readonly EnginePreset[];
   defaultIndex: number;
 }>;
+
+export type Engine = Readonly<{
+  id: string;
+  label: string;
+  analyze: Analyze;
+  configure: (milliseconds: number) => ComputerOptions;
+}>;
+
+export type Engines = readonly [Engine, ...Engine[]];

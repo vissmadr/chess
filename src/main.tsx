@@ -1,6 +1,6 @@
 import { render } from "solid-js/web";
 
-import { createComputerOptions } from "./engines/presets";
+import { createEngines } from "./engines/presets";
 import { GameView } from "./ui/GameView";
 import { loadBoardConfig } from "./ui/board/config";
 import { loadProfile } from "./ui/local-progress";
@@ -17,8 +17,8 @@ Promise.all([
     return undefined;
   }),
 ]).then(([config, profile]) => {
-  const computerOptions = createComputerOptions(baseUrl);
-  render(() => <GameView config={config} profile={profile} computerOptions={computerOptions} />, root);
+  const engines = createEngines(baseUrl);
+  render(() => <GameView config={config} profile={profile} engines={engines} />, root);
 }).catch((error: unknown) => {
   console.error("Chess could not start.", error);
   root.setAttribute("role", "alert");

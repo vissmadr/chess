@@ -1,6 +1,6 @@
 # Chess
 
-Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor, evaluation, analysis, openings and drills work on static hosting. Puzzle search uses a small Node.js API with SQLite.
+Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor, evaluation, analysis, openings and endgames work on static hosting. Puzzle search uses a small Node.js API with SQLite.
 
 ## Playing
 
@@ -13,14 +13,14 @@ The control panel starts on **Play**, with computer controls above the move list
 | Editor | Pieces and FEN |
 | Play | Computer, moves, Undo and Previous board |
 | Puzzles | Practice and, with a local profile, Programs |
-| Drills | Endgame practice |
+| End Games | Practice, timed challenges and examples |
 | Openings | Explore and Repertoire |
 | Coordinates | Timed practice and the session heat map |
 | Analysis | Game review and position evaluation |
 | Workout | Practice missed chances |
-| Settings | Board and piece appearance, night light |
+| Settings | Board and piece appearance, night light, engine and calculation time |
 
-Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
+Select the active icon again to return to **Play**. Switching tools pauses practice and ends a timed End Games challenge. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
 
 Open **Settings** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
 
@@ -30,9 +30,13 @@ Press **Shift+R** to reload the page, even with the move field focused. The shor
 
 Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
-In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
+In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The End Games panel controls its own replies.
 
-All six levels use **Lozza 12**, loaded when you request a move or an evaluation. Beginner, Easy and Normal sometimes choose a lower-ranked move. Hard, Expert and Master play without random variation. Normal is the default. The levels have no calibrated ratings. For endgame practice, Expert and Master are more reliable at finishing a win against a lone king.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Analysis and End Games from 250 to 3000 ms in 50 ms steps. It starts at 1000 ms. The browser remembers both settings. Workout uses the selected engine with its own report timing.
+
+**Play → Difficulty** defaults to Normal. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza limits search depth below Master and sometimes plays a lower-ranked move on Beginner, Easy and Normal. It can finish early at its depth limit. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+
+The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
 The app includes the unmodified [Lozza 12 release](https://github.com/op12no2/lozza/releases/tag/v12.0) file `lozza12_256.js` and its [license](public/lozza/LICENCE.txt). The 679 KB worker embeds the 256-wide network and uses WebAssembly SIMD.
 
@@ -54,7 +58,7 @@ Click any move to see the position after it. Use the four buttons under the reco
 
 The move field below the board shows six characters at a time and scrolls as you type up to eight. Press **I** or click the field to start typing. Only the focused field accepts typed moves. A single legal match previews on the board. Press **Enter** or **J** to play. If the entry is illegal, incomplete or ambiguous, **J** clears it and keeps the field focused. After you play a move, the field stays focused for the next one, including after automatic replies.
 
-You can start typing your next move while the opponent replies. In Puzzles, Programs, Drills and Repertoire, the field waits until your turn to check and preview the move. Press **Enter** or **J** on your turn to play it. Pressing either key early keeps your text without queuing a move.
+You can start typing your next move while the opponent replies. In Puzzles, Programs, End Games and Repertoire, the field waits until your turn to check and preview the move. Press **Enter** or **J** on your turn to play it. Pressing either key early keeps your text without queuing a move.
 
 As you type, the first character that rules out every legal move turns red, along with any characters after it. In the starting position, `8` turns red immediately. In `aa`, only the second `a` turns red because the first could still lead to `a3` or `a4`.
 
@@ -97,7 +101,7 @@ Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mi
 
 Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
-**Play → Analysis time** ranges from 250 to 3000 ms in 50 ms steps, independently of Difficulty. It defaults to 1 second per position. Changing it clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
+Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
 ## Workout
 
@@ -137,26 +141,29 @@ In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc),
 
 Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
-## Drills
+## End Games
 
-Open **Drills** and choose a technique, your color and one of five positions. **Start** or **S** loads the board with your side to move. Choosing Black swaps the colors and reverses the ranks so you practice the same idea. Drills gives the local engine 500 ms per move with no depth cap or deliberate mistakes. **Play → Difficulty** only affects Play. The engine can still miss a winning or drawing line.
+Open **End Games** with the crown icon or **4**. Choose a theme and topic, then select White or Black. **Start** or **S** loads the position with your side to move. Choosing Black swaps the colors and reverses the ranks.
 
-| Group | Techniques |
+| Theme | Topics |
 | --- | --- |
-| Checkmates | Queen, rook, two rooks, two bishops, bishop and knight |
-| Pawn endgames | King and pawn key squares, opposition, catching a pawn, pawn races |
-| Rook endgames | Lucena, Philidor, rook against a pawn |
-| Minor piece endgames | Bishop and rook pawn, defending against the wrong bishop |
+| Checkmates | Two rooks, queen, rook, two bishops, bishop and knight, queen against rook |
+| Pawn | Winning and drawn king and pawn endings, intermediate and advanced wins and draws |
+| Minor Piece | Bishop, knight, knight against bishop, knight or bishop against pawns |
+| Rook | Winning and drawn rook endings, rook against pawns |
+| Queen | Basic, defensive and advanced queen endings, queen against pawns |
+| Imbalances | Rook against one or two minor pieces, queen against two rooks, basic and advanced imbalances |
 
-Checkmate drills require mate. In winning endgames, a safe queen or rook against a lone king finishes the drill immediately. That includes promoting or taking the last enemy pawn. If a pawn or rook remains after promotion, play continues unless you can neutralize it after every reply. Stalemate still counts as a miss.
+Each of the 29 topics has five positions. The goal symbol follows the selected position. In **Knight vs Pawns**, for example, you can force mate with a lone knight, stop a passed pawn or win with a pawn of your own. See the [position guide](docs/endgames.md) for examples and sources.
 
-In defensive drills such as **Philidor**, a draw or win completes the drill. **Claim draw** appears in Drills when you can claim a repetition or a fifty-move draw.
+- **Practice** lets you choose any position. **S** advances after success or retries after a miss. **Shift+S** restarts the current position. Use history to revisit a move and try another line.
+- **Challenge** times your turns across all five positions in order. A success loads the next position automatically. A missed goal ends the run. **Restart challenge** or **Shift+S** starts from position one. History is disabled during a run. Switching tools ends the timed run and leaves the board available for practice.
+- **Learn** shows a worked example. Use **Next move**, **S** or history to step through it. Examples earn no Stats credit.
+- **Leaderboard** shows your fastest completed run for each topic today or over the last 90 days. Times are local to this browser and shared across its profiles.
 
-The board border flashes green when you meet the goal and red when you miss it.
+A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. Promotion can also finish a verified winning line with defenders left. An immediately capturable promotion or an unresolved race stays in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-**Retry** or **Shift+S** restores the exact starting position. **Next position** cycles through the five variations of the same technique. Once play starts, changing the technique, color or number loads that choice immediately. **S** advances after success or retries after a missed goal. During play it leaves your attempt alone.
-
-**Undo** returns to your turn. Use the history keys to review the recorded replies and play a different move on your turn. Closing Drills pauses the opponent. Reopen it to resume or choose **Play → Previous board** to recover your earlier game.
+The opponent follows the tablebase example while the position matches. On other lines it uses the engine and calculation time in **Settings** at full strength. **Play → Difficulty** has no effect. The time-limited engine can still miss a winning or drawing move. All practice runs locally. **Play → Previous board** restores the earlier game.
 
 ## Coordinates
 
@@ -258,17 +265,17 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. In Puzzles and Programs, the clock runs only while the matching panel is open and the page is visible and focused.
 - **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
-- **Drills** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
+- **End Games** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. The graph stacks green correct answers above red misses across both sides.
 
-**Today**, **Weekly** and **All time** share one layout with separate graphs for puzzles, drills, repertoire lines and coordinates. All four use the same time intervals, each with its own vertical scale and four evenly spaced gridlines including zero.
+**Today**, **Weekly** and **All time** share one layout with separate graphs for puzzles, endgames, repertoire lines and coordinates. All four use the same time intervals, each with its own vertical scale and four evenly spaced gridlines including zero.
 
 - **Today** shows the previous 23 hours and the current hour. The graph advances on the hour. Totals count only activity since local midnight.
 - **Weekly** shows seven daily bars ending today. Totals cover all seven days.
-- **All time** starts with the first puzzle attempt, completed drill, completed repertoire line or recorded coordinate run and groups longer histories into at most ten bars.
+- **All time** starts with the first puzzle attempt, completed endgame, completed repertoire line or recorded coordinate run and groups longer histories into at most ten bars.
 
-Puzzle bars stack green solves above red misses. Gold bars count completed drills or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles and coordinates. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
+Puzzle bars stack green solves above red misses. Gold bars count completed endgames or repertoire lines in their respective graphs. Hover or focus a bar to see its time range and results, including accuracy for puzzles and coordinates. Click or tap to keep the popup open. Select the same bar again, click outside or press Escape to dismiss it.
 
 Stats keeps the last results visible during loading. If loading fails, use **Retry stats** or repeat the period selection. At local midnight the daily goal and today's results refresh automatically.
 
@@ -298,7 +305,7 @@ Rebuild any puzzle database created before the Personal Opening filter by rerunn
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The drill catalog and goals live in `src/drills.ts`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
+The End Games catalog, demonstrations and goals live in `src/endgames/`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust search limits and variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

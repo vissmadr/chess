@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Script } from "node:vm";
 
-import { startAnalysis, startLozza } from "../src/engines/lozza.ts";
-import { createComputerOptions } from "../src/engines/presets.ts";
+import { startAnalysis, startPlay } from "../src/engines/search.ts";
+import { createEngines } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
 import { applyMove, createGame, drawClaim, toFen, uci } from "../src/rules/index.ts";
 import { play } from "./fixtures.mjs";
@@ -13,12 +13,12 @@ const easy = { depth: 2, milliseconds: 150, variation: { chance: 0.35, lines: 6 
 
 function uciSession(game, difficulty = { milliseconds: 500 }, random = Math.random) {
   const commands = [];
-  const read = startLozza(game, difficulty, command => commands.push(command), random);
+  const read = startPlay(game, difficulty, command => commands.push(command), random);
   return { commands, read };
 }
 
 test("the computer defaults to Normal", () => {
-  const { presets, defaultIndex } = createComputerOptions("/chess/");
+  const { presets, defaultIndex } = createEngines("/chess/")[0].configure(500);
   assert.deepEqual(presets.map(preset => preset.label), ["Beginner", "Easy", "Normal", "Hard", "Expert", "Master"]);
   assert.equal(presets[defaultIndex].label, "Normal");
 });
@@ -107,7 +107,7 @@ test("drills request the best move without a depth cap or randomized alternative
     else delete globalThis.Worker;
   });
   t.mock.method(Math, "random", () => 0);
-  const { drillSearch } = createComputerOptions("/chess/");
+  const { drillSearch } = createEngines("/chess/")[0].configure(500);
   const game = createGame("4k3/8/4K3/4P3/8/8/8/8 b - - 0 1");
   const pending = drillSearch(game, new AbortController().signal);
   worker.onmessage({ data: "uciok" });
@@ -129,7 +129,7 @@ test("a forced defense uses the evaluation after the move, keeping the original 
     if (original) globalThis.Worker = original;
     else delete globalThis.Worker;
   });
-  const { analyze } = createComputerOptions("/chess/");
+  const { analyze } = createEngines("/chess/")[0];
   const game = createGame("8/pR4p1/2p2N1k/4p2p/2B1Pn1N/1P6/P1P2PPP/3r2K1 w - - 0 2");
   const pending = analyze(game, 2500, new AbortController().signal);
   worker.onmessage({ data: "uciok" });
@@ -143,7 +143,7 @@ test("a forced defense uses the evaluation after the move, keeping the original 
 });
 
 test("a forced move ending the game needs no engine search", async () => {
-  const { analyze } = createComputerOptions("/chess/");
+  const { analyze } = createEngines("/chess/")[0];
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 149 1");
   const result = await analyze(game, 2500, new AbortController().signal);
   assert.deepEqual(result, [{ move: game.moves[0], mate: false, score: 0, forcedDraw: true }]);
@@ -327,7 +327,7 @@ function fakeWorker() {
 test("a worker terminates on success, malformed replies, or cancellation", async () => {
   const game = createGame();
   const controller = new AbortController();
-  const start = send => startLozza(game, easy, send, () => 0.9);
+  const start = send => startPlay(game, easy, send, () => 0.9);
 
   const worker = fakeWorker();
   const complete = searchWorker(() => worker, controller.signal, start);
@@ -353,4 +353,39 @@ test("a worker terminates on success, malformed replies, or cancellation", async
   await assert.rejects(searchWorker(() => assert.fail("Worker started after cancellation"), controller.signal, start), {
     name: "AbortError",
   });
+});
+
+test("Stockfish uses the chosen budget and limits skill only in Play", async t => {
+  const worker = fakeWorker();
+  const original = globalThis.Worker;
+  globalThis.Worker = function Worker(url) {
+    assert.equal(url, "/chess/stockfish/worker.js#" +
+      encodeURIComponent("https://example.org/chess/stockfish/stockfish-19-lite-single.wasm"));
+    return worker;
+  };
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { href: "https://example.org/" } });
+  t.after(() => {
+    delete globalThis.location;
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+
+  const engine = createEngines("/chess/")[1];
+  const { presets, drillSearch } = engine.configure(850);
+  const game = createGame();
+  const signal = new AbortController().signal;
+  for (const [index, search] of [...presets.map(preset => preset.search), drillSearch,
+    () => engine.analyze(game, 850, signal)].entries()) {
+    worker.commands.length = 0;
+    const pending = search(game, signal);
+    worker.onmessage({ data: "uciok" });
+    worker.onmessage({ data: "readyok" });
+    const skill = [0, 2, 5, 9, 15, 20][index];
+    assert.deepEqual(worker.commands.filter(command => command.includes("Skill Level")),
+      skill === undefined ? [] : ["setoption name Skill Level value " + skill]);
+    assert.equal(worker.commands.at(-1), "go movetime 850");
+    worker.onmessage({ data: "info depth 5 multipv 1 score cp 15 pv e2e4" });
+    worker.onmessage({ data: "bestmove e2e4 ponder e7e5" });
+    await pending;
+  }
 });

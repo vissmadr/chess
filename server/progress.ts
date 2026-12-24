@@ -1,9 +1,16 @@
 import { DatabaseSync } from "node:sqlite";
 import { passes } from "../src/program.ts";
-import { drills } from "../src/drills.ts";
+import { drills } from "../src/endgames/catalog.ts";
 import { isCount, isPuzzleProgress, isResultId } from "../src/progress.ts";
 import type { Result } from "../src/progress.ts";
 import { isPuzzleId, ratingLimits } from "../src/puzzles.ts";
+
+// Existing profiles store the names used before the End Games catalog.
+const previousDrills = new Set([
+  "Queen", "Rook", "Two rooks", "Two bishops", "Bishop and knight", "King and pawn · Key squares",
+  "Defend with opposition", "Catch the pawn", "Pawn races", "Lucena", "Philidor", "Rook against a pawn",
+  "Bishop and rook pawn", "Wrong bishop and rook pawn",
+]);
 
 export function isResult(value: unknown): value is Result {
   if (!value || typeof value !== "object" || !("kind" in value)
@@ -12,9 +19,9 @@ export function isResult(value: unknown): value is Result {
 
   if (value.kind === "repertoire") return true;
   if (value.kind === "drill") {
-    const drill = "name" in value && drills.find(item => item.name === value.name);
-    return !!drill && "position" in value && isCount(value.position) && !!drill.positions[value.position]
-      && !("complete" in value);
+    return "name" in value && typeof value.name === "string"
+      && (previousDrills.has(value.name) || drills.some(item => item.name === value.name))
+      && "position" in value && isCount(value.position) && value.position < 5 && !("complete" in value);
   }
   if (value.kind === "coordinates") {
     return "elapsedMs" in value && isCount(value.elapsedMs) && value.elapsedMs > 0

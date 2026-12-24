@@ -27,7 +27,7 @@ function download(archive: Archive, report: Report) {
 
 export type WorkoutStep = { training: Training; set: Exercise[]; index: number; item: Exercise };
 
-export function createWorkout(analyze: Analyze, line: () => readonly Game[], side: () => Color,
+export function createWorkout(analyze: () => Analyze, line: () => readonly Game[], side: () => Color,
   active: () => WorkoutStep | undefined, start: (step: WorkoutStep) => void, restore: () => void) {
   const [training, setTraining] = createSignal<Training>();
   const [source, setSource] = createSignal<{ games: RecordedGame[]; pgn: string }>();
@@ -112,7 +112,7 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
     request = controller;
     setError(undefined);
     try {
-      const report = await buildReport(input, analyze, controller.signal,
+      const report = await buildReport(input, analyze(), controller.signal,
         (done, total) => setBusy(`${done} / ${total} positions`), milliseconds());
       if (!controller.signal.aborted) openReport(report, archive);
     } catch {

@@ -10,7 +10,7 @@ import { serveProgress } from "../server/local.ts";
 import { coordinateRun, drillAttempt, puzzleAttempt, repertoireAttempt } from "../src/ui/attempts.ts";
 import { accuracy } from "../src/progress.ts";
 import { parseProfile, profileStore } from "../server/profile.ts";
-import { drills } from "../src/drills.ts";
+import { drills } from "../src/endgames/catalog.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
 import { clean, coordinateResult, database, day, drillResult } from "./progress-fixtures.mjs";
 
@@ -24,6 +24,8 @@ test("one JSON profile reopens with its history and editable name", t => {
   const result = clean();
   saveResult(user.db, result);
   saveResult(user.db, drillResult());
+  saveResult(user.db, { ...drillResult(), name: "Wrong bishop and rook pawn" });
+  saveResult(user.db, { ...drillResult(), name: "Advanced Imbalances" });
   saveResult(user.db, coordinateResult());
   saveResult(user.db, { id: crypto.randomUUID(), kind: "repertoire", side: "white" });
   store.save(user);

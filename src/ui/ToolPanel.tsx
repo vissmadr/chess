@@ -8,7 +8,7 @@ const groups = [
   { title: "Editor", icon: "editor", views: ["Editor"] },
   { title: "Play", icon: "moves", views: ["Play"] },
   { title: "Puzzles", icon: "puzzle", views: ["Puzzles", "Programs"] },
-  { title: "Drills", icon: "target", views: ["Drills"] },
+  { title: "End Games", icon: "endgame", views: ["End Games"] },
   { title: "Openings", icon: "book", views: ["Explore", "Repertoire"] },
   { title: "Coordinates", icon: "coordinates", views: ["Coordinates"] },
   { title: "Analysis", icon: "analysis", views: ["Analysis"] },
@@ -131,7 +131,7 @@ function ToolButton(props: {
       onFocus={event => setPreview(event.currentTarget.matches(":focus-visible"))}
       onBlur={() => setPreview(false)} onClick={open}>
       <Icon name={props.icon} />
-      <Show when={props.title === "Play" || props.title === "Drills"}><PanelSpinner /></Show>
+      <Show when={props.title === "Play" || props.title === "End Games"}><PanelSpinner /></Show>
     </button>
   );
 }

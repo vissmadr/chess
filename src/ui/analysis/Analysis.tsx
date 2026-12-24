@@ -50,7 +50,7 @@ export function Analysis(props: HistoryProps & {
   };
   const searches = () => hasError() ? [] : pending().slice(0, limit);
 
-  createEffect(on(() => props.milliseconds, () => setResults(new WeakMap()), { defer: true }));
+  createEffect(on([() => props.analyze, () => props.milliseconds], () => setResults(new WeakMap()), { defer: true }));
 
   function search(game: Game) {
     const controller = new AbortController();

@@ -22,7 +22,7 @@ function Summary(props: { stats: Stats; period: Period }) {
       <div>Accuracy <span>{accuracy(puzzles().solved, puzzles().attempts)}</span></div>
       <div>Average time <span>{puzzles().solved ? (puzzles().averageMs / 1000).toFixed(1) + " s" : "—"}</span></div>
       <TrainingChart bars={props.stats.chart} period={props.period} kind="puzzles" />
-      <strong>Drills <span>{props.stats.drills}</span></strong>
+      <strong>End Games <span>{props.stats.drills}</span></strong>
       <TrainingChart bars={props.stats.chart} period={props.period} kind="drills" />
       <strong>Repertoire <span>{props.stats.repertoire}</span></strong>
       <TrainingChart bars={props.stats.chart} period={props.period} kind="repertoire" />
