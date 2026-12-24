@@ -6,12 +6,12 @@ import {
   applyMove, applyUciMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, movePrefixLength,
   notation, squareName, toFen, uci,
 } from "../src/rules/index.ts";
-import { legalMoves } from "../src/rules/moves.ts";
+import { moveOptions } from "../src/rules/moves.ts";
 import { advance } from "../src/rules/position.ts";
 import { play } from "./fixtures.mjs";
 
 function perft(position, depth) {
-  const moves = legalMoves(position);
+  const { moves } = moveOptions(position);
   if (depth === 1) return moves.length;
   let count = 0;
   for (const move of moves) count += perft(advance(position, move), depth - 1);
@@ -169,6 +169,10 @@ test("cannot castle out of, across or into check", () => {
     const game = createGame(`${rank}/8/8/8/8/8/8/4K2R w K - 0 1`);
     assert.ok(!game.moves.map(uci).includes("e1g1"));
   }
+  const checked = createGame("r3k2r/8/8/8/8/8/8/4R1K1 b kq - 0 1");
+  assert.equal(checked.checkedKing, 4);
+  assert.ok(!checked.moves.some(move => move.castle));
+  assert.equal(createGame("k7/8/8/8/8/8/8/R6K b - - 0 1").checkedKing, 0);
 });
 
 test("pins, double check and attacks from a pinned knight", () => {

@@ -1,3 +1,4 @@
+import { colorOf } from "../../rules/index.ts";
 import type { Piece } from "../../rules/index.ts";
 import { dim } from "./brightness";
 
@@ -11,8 +12,16 @@ type Shape = {
   detail?: string;
 };
 
-const shapes = {
-  P: {
+function makeShape({ name, layers, detail }: Shape) {
+  return {
+    name,
+    layers: layers.map(([body, shade]) => ({ body: new Path2D(body), shade: new Path2D(shade) })),
+    detail: new Path2D(detail),
+  };
+}
+
+const white = {
+  P: makeShape({
     name: "pawn",
     layers: [
       [
@@ -24,8 +33,8 @@ const shapes = {
         "M53 22 Q65 36 50 47 Q56 49 57 53 H37 V56 H64 Q64 50 57 46 A13 13 0 0 0 53 22 Z",
       ],
     ],
-  },
-  R: {
+  }),
+  R: makeShape({
     name: "rook",
     layers: [
       [
@@ -38,8 +47,8 @@ const shapes = {
       ],
       [base, baseShadow],
     ],
-  },
-  N: {
+  }),
+  N: makeShape({
     name: "knight",
     layers: [
       [
@@ -49,8 +58,8 @@ const shapes = {
       [base, baseShadow],
     ],
     detail: "M33 35 Q36 28 41 31 Q41 36 33 35 M19 49 Q21 44 24 46 L22 50 Z",
-  },
-  B: {
+  }),
+  B: makeShape({
     name: "bishop",
     layers: [
       [
@@ -59,8 +68,8 @@ const shapes = {
       ],
       [base, baseShadow],
     ],
-  },
-  Q: {
+  }),
+  Q: makeShape({
     name: "queen",
     layers: [
       [
@@ -69,8 +78,8 @@ const shapes = {
       ],
       [base, baseShadow],
     ],
-  },
-  K: {
+  }),
+  K: makeShape({
     name: "king",
     layers: [
       [
@@ -83,8 +92,13 @@ const shapes = {
       ],
       [base, baseShadow],
     ],
-  },
-} satisfies Record<Uppercase<Piece>, Shape>;
+  }),
+};
+
+const shapes = {
+  ...white,
+  p: white.P, r: white.R, n: white.N, b: white.B, q: white.Q, k: white.K,
+};
 
 const ivory = { fill: "#fffdf3", shade: "#c5c4ba", edge: "#292b2c" };
 const ebony = { fill: "#46494e", shade: "#2c2e33", edge: "#121416" };
@@ -99,40 +113,15 @@ export function piecePalette(percent: number) {
 const originalPalette = piecePalette(100);
 export type PiecePalette = typeof originalPalette;
 
-function makePiece(shape: Shape, white: boolean) {
-  return {
-    label: `${white ? "White" : "Black"} ${shape.name}`,
-    white,
-    layers: shape.layers.map(([body, shade]) => ({
-      body: new Path2D(body),
-      shade: new Path2D(shade),
-    })),
-    detail: new Path2D(shape.detail),
-  };
-}
-
-const pieces = {
-  P: makePiece(shapes.P, true),
-  R: makePiece(shapes.R, true),
-  N: makePiece(shapes.N, true),
-  B: makePiece(shapes.B, true),
-  Q: makePiece(shapes.Q, true),
-  K: makePiece(shapes.K, true),
-  p: makePiece(shapes.P, false),
-  r: makePiece(shapes.R, false),
-  n: makePiece(shapes.N, false),
-  b: makePiece(shapes.B, false),
-  q: makePiece(shapes.Q, false),
-  k: makePiece(shapes.K, false),
-} satisfies Record<Piece, ReturnType<typeof makePiece>>;
-
 export function describe(piece: Piece | null) {
-  return piece ? pieces[piece].label : "Empty";
+  if (!piece) return "Empty";
+  const color = colorOf(piece) === "white" ? "White" : "Black";
+  return color + " " + shapes[piece].name;
 }
 
 export function drawPiece(context: CanvasRenderingContext2D, piece: Piece, palette = originalPalette) {
-  const { white, layers, detail } = pieces[piece];
-  const colors = white ? palette.white : palette.black;
+  const { layers, detail } = shapes[piece];
+  const colors = palette[colorOf(piece)];
   context.lineJoin = "round";
   context.lineWidth = 3.2;
   context.strokeStyle = colors.edge;

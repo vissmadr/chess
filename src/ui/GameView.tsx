@@ -96,11 +96,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
   const [feedback, setFeedback] = createSignal<"success" | "failure">();
   const progress = createProgress(props.profile);
+  const trainingCoordinates = () => tool() === "Coordinates";
   const trainer = createCoordinates(progress.save);
-  const flipped = () => trainer.enabled() ? trainer.side() === "black" : gameFlipped();
+  const flipped = () => trainingCoordinates() ? trainer.side() === "black" : gameFlipped();
   const bottom = () => flipped() ? "black" : "white";
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
-  const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
+  const inPlayMode = () => !editor.unlocked() && !trainingCoordinates();
   const puzzlesVisible = () => tool() === "Puzzles";
   const programsVisible = () => tool() === "Programs";
   const practice = createPractice(puzzle, line, cursor, puzzlesVisible, programsVisible, progress, puzzle => {
@@ -146,20 +147,20 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const openings = createOpenings(openingBook.book, game, activeOpening, atEnd, chooseSide);
   const boardInput = createMemo(() => {
-    if (trainer.enabled()) return trainer.canAnswer() ? "enabled" : "disabled";
+    if (trainingCoordinates()) return trainer.canAnswer() ? "enabled" : "disabled";
     if (editor.unlocked()) return "enabled";
     if (activeWorkout() && (cursor() || workout.solved())) return "disabled";
     if (game().result || (activeOpening() && openingBook.book() === undefined)) return "disabled";
-    if (opponentTurn() || openings.reply()) return "select";
+    if (opponentTurn() || scheduledReply()) return "select";
     return "enabled";
   });
   const canPlay = () => inPlayMode() && boardInput() === "enabled";
   const keyboard = createMoveInput(game,
     () => inPlayMode() && (!game().result || practicing()),
     () => boardInput() === "disabled",
-    () => boardInput() === "select" || !!scheduledReply(), flipped, play);
+    () => boardInput() === "select", flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
-  const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
+  const boardPreview = createMemo(() => trainingCoordinates() ? undefined : keyboard.preview() ?? previewMove());
   const computer = createComputer(props.computerOptions, game,
     () => !promoting() && inPlayMode() && !!game().moves.length,
     () => opponentTurn() && atEnd(), next => record(next, true));
@@ -170,12 +171,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
 
   function flip() {
-    if (trainer.enabled()) return trainer.flip();
+    if (trainingCoordinates()) return trainer.flip();
     setFlipped(value => !value);
   }
 
   function coordinates(): CoordinateMode {
-    if (trainer.enabled() && trainer.largeCoordinates()) return "all";
+    if (trainingCoordinates() && trainer.largeCoordinates()) return "all";
     return edgeCoordinates() ? "edges" : "none";
   }
 
@@ -212,10 +213,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (next === tool()) return computer.stop();
     batch(() => {
       if (editor.unlocked()) editor.close();
-      if (trainer.enabled()) trainer.close();
-      if (tool() === "Play") computer.stop();
+      if (tool() === "Play" || drillsVisible()) computer.stop();
       if (next === "Editor") editor.open();
-      if (next === "Coordinates") trainer.open();
       if (next === "Analysis") void openingBook.load();
       if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", true);
       setTool(next);
@@ -261,6 +260,20 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     navigate({ ...history(), cursor: index });
   }
 
+  const advance: Partial<Record<Tool, () => void>> = {
+    Coordinates: trainer.toggleTimer,
+    Drills: drills.startOrAdvance,
+    Puzzles: practice.startOrAdvance,
+    Programs: practice.startOrAdvance,
+    Repertoire: openings.startOrAdvance,
+    Workout: workout.shortcut,
+  };
+  const retry: Partial<Record<Tool, () => void>> = {
+    Drills: drills.retry,
+    Puzzles: practice.retry,
+    Programs: practice.retry,
+  };
+
   function handleShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target !== document.body && !(event.target instanceof Node && main.contains(event.target))) return;
@@ -275,22 +288,11 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!promoting()) shortcuts.handleShortcut(event);
     if (event.defaultPrevented || editor.unlocked()) return;
     if (key === "s" && !promoting()) {
-      if (tool() === "Workout" && !event.shiftKey) {
-        event.preventDefault();
-        if (!event.repeat) batch(workout.shortcut);
-        return;
-      }
-      if (!trainer.enabled() && !practicing()) return;
+      const action = (event.shiftKey ? retry : advance)[tool()];
+      if (!action) return;
       event.preventDefault();
-      if (event.repeat) return;
-      if (event.shiftKey) {
-        if (drillsVisible()) return batch(drills.retry);
-        if (puzzlesVisible() || programsVisible()) return batch(practice.retry);
-        return;
-      }
-      if (trainer.enabled()) return batch(trainer.toggleTimer);
-      if (drillsVisible()) return batch(drills.startOrAdvance);
-      return batch(openingsVisible() ? openings.startOrAdvance : practice.startOrAdvance);
+      if (!event.repeat) batch(action);
+      return;
     }
     if (!inPlayMode()) return;
     const previousMove = key === "," || key === "<";
@@ -324,26 +326,26 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!canPlay()) return false;
     const next = applyMove(game(), move);
     if (!next) return false;
-    if (!openings.accept(move)) {
-      setPreviewMove(undefined);
-      return false;
-    }
+    if (!openings.accept(move)) return false;
     keyboard.clear();
     const answer = workout.answer(next);
-    if (answer !== "failure") {
-      computer.manualMove(next);
-      record(next);
+    if (answer === "failure") {
+      setFeedback(answer);
+      return false;
     }
+    computer.manualMove(next);
+    record(next);
     if (answer) setFeedback(answer);
     return true;
   }
 
   function scheduledReply() {
-    if (!atEnd() || !inPlayMode() || promoting() || game().result || computer.active()) return;
+    if (!atEnd() || game().result) return;
     return openings.reply() ?? practice.reply();
   }
 
   createEffect(() => {
+    if (promoting()) return;
     const move = scheduledReply();
     if (!move) return;
     const timer = window.setTimeout(() => {
@@ -398,7 +400,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         {playerStrip(flipped() ? "white" : "black")}
         <Board config={settings.config()} pieceBrightness={settings.pieceBrightness()}
           game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
-          played={history().played} input={practice.boardAction() ?? boardInput()} editor={editor.board()} training={trainer.board()}
+          played={history().played} input={practice.boardAction() ?? boardInput()} editor={editor.board()}
+          training={trainingCoordinates() ? trainer.board() : undefined}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
         <div class={styles.lower}>

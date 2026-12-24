@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
-import type { PuzzleProgress } from "../../progress.ts";
-import type { ProgramStep } from "../../program.ts";
+import type { ProgramStep, PuzzleProgress } from "../../progress.ts";
 import { puzzleLine, solutionStep } from "../../puzzle-line.ts";
 import type { Puzzle } from "../../puzzles.ts";
 import { notation } from "../../rules/index.ts";

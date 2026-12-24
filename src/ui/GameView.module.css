@@ -284,7 +284,7 @@
   line-height: 1.2;
 }
 
-.choices button:enabled:active:not([aria-disabled="true"]) {
+.choices button:enabled:active {
   box-shadow: inset 0 2px 5px #0006, inset 0 0 0 2rem #ffffff14;
   transition-duration: 0s;
 }
@@ -353,6 +353,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .spinner {
     transition: opacity .18s ease-in-out, visibility .18s;
+    animation: spin .8s linear infinite;
   }
 
   .progress .panel:has([aria-busy="true"]) h2 .spinner {
@@ -361,10 +362,6 @@
 
   .choices button {
     transition: box-shadow .15s, opacity .18s, background-color .18s, border-color .18s, filter .18s;
-  }
-
-  .spinner {
-    animation: spin .8s linear infinite;
   }
 }
 

@@ -75,42 +75,45 @@ function castleMoves(position: Position, from: number, moves: LegalMove[]) {
     if (king !== from || !castling.includes(right)) continue;
     if (pieceAt(squares, through) || pieceAt(squares, destination)) continue;
     if (rook < king && pieceAt(squares, rook + 1)) continue;
-    if (isAttacked(squares, king, opposite(turn)) || isAttacked(squares, through, opposite(turn))) continue;
+    if (isAttacked(squares, through, opposite(turn))) continue;
     moves.push({ from, to: destination, castle });
   }
 }
 
-export function legalMoves(position: Position): readonly LegalMove[] {
+export function moveOptions(position: Position) {
   const { squares, turn } = position;
   const king = kingSquare(squares, turn);
-  const moves: LegalMove[] = [];
+  const opponent = opposite(turn);
+  const checkedKing = isAttacked(squares, king, opponent) ? king : null;
+  const candidates: LegalMove[] = [];
   for (let from = 0; from < 64; from++) {
     const piece = pieceAt(squares, from);
     if (!piece || colorOf(piece) !== turn) continue;
     const kind = piece.toLowerCase();
     if (kind === "p") {
-      pawnMoves(position, from, moves);
+      pawnMoves(position, from, candidates);
       continue;
     }
-    if (kind === "k") castleMoves(position, from, moves);
+    if (kind === "k" && checkedKing === null) castleMoves(position, from, candidates);
     const directions = kind === "n" ? jumps : kind === "b" ? diagonals : kind === "r" ? straights : rays;
     for (const [x, y] of directions) {
       let to = offset(from, x, y);
       while (to !== null) {
         const target = pieceAt(squares, to);
         if (target) {
-          if (colorOf(target) !== turn) moves.push({ from, to, capture: to });
+          if (colorOf(target) !== turn) candidates.push({ from, to, capture: to });
           break;
         }
-        moves.push({ from, to });
+        candidates.push({ from, to });
         if (kind === "n" || kind === "k") break;
         to = offset(to, x, y);
       }
     }
   }
 
-  return moves.filter((move) => {
+  const moves = candidates.filter((move) => {
     const target = king === move.from ? move.to : king;
-    return !isAttacked(movedSquares(position, move), target, opposite(turn));
+    return !isAttacked(movedSquares(position, move), target, opponent);
   });
+  return { moves, checkedKing };
 }

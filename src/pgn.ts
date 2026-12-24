@@ -29,7 +29,7 @@ export function readGames(text: string) {
     tags = new Map();
   }
 
-  const tokens = /\s+|;[^\n]*|\{[^}]*\}|\[(\w+)\s+"((?:\\.|[^"\\])*)"\s*\]|\$\d+|\d+\.+|[()]|[^\s()[\]{};$]+|./g;
+  const tokens = /\s+|;[^\r\n]*|\{[^}]*\}|\[(\w+)\s+"((?:\\.|[^"\\])*)"\s*\]|\$\d+|\d+\.+|[()*]|[^\s()[\]{};$*]+|./g;
   for (const [token, tag, value] of text.matchAll(tokens)) {
     if (/^[\s;{$]/.test(token) || /^\d+\./.test(token)) {
       if (token === "{" || token === "$") throw new Error("Incomplete PGN annotation.");

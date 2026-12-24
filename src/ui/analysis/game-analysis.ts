@@ -2,7 +2,7 @@ import type { Candidate } from "../../engines/types.ts";
 import { isBookMove } from "../../openings/index.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import { applyMove, findUciMove, notation, pieceAt, uci } from "../../rules/index.ts";
-import type { Game } from "../../rules/index.ts";
+import type { Game, LegalMove } from "../../rules/index.ts";
 import { pieceValue } from "../material.ts";
 import { chances, scoreText } from "./scores.ts";
 
@@ -84,12 +84,12 @@ function evaluation(candidate: Candidate) {
 
 const maxAlternativeLossCp = 30;
 
-export function reviewSuggestions(
-  game: Game, position: AnalyzedPosition, candidates: readonly Candidate[], book?: OpeningBook | null,
+function suggestions(
+  before: Game, move: LegalMove | null, position: AnalyzedPosition,
+  candidates: readonly Candidate[], book?: OpeningBook,
 ): Suggestion[] {
-  const before = game.previous ?? game;
-  if (position.quality === "Book" || (!game.previous && !candidates.length)) {
-    const choices = book?.positions.get(before.key)?.moves.filter(row => row.book) ?? [];
+  if (book) {
+    const choices = book.positions.get(before.key)?.moves.filter(row => row.book) ?? [];
     return choices.slice(0, 3).map(row => {
       const move = findUciMove(before, row.uci);
       if (!move) throw new Error("Illegal opening move " + row.uci);
@@ -101,7 +101,7 @@ export function reviewSuggestions(
   if (!best) return [];
   const { quality, advantage } = position;
   const corrections = quality === "Inaccuracy" || quality === "Mistake" || quality === "Blunder";
-  const played = game.lastMove && uci(game.lastMove);
+  const played = move && uci(move);
   const direction = before.position.turn === "white" ? 1 : -1;
   const playedValue = position.evaluation;
   const [bestWhite, bestBlack] = chances(before, best);
@@ -126,15 +126,16 @@ export function reviewSuggestions(
 }
 
 export function reviewCards(
-  game: Game, position: AnalyzedPosition, candidates: readonly Candidate[], book?: OpeningBook | null,
+  before: Game, move: LegalMove | null, position: AnalyzedPosition,
+  candidates: readonly Candidate[], book?: OpeningBook,
 ) {
-  if (!game.previous || !game.lastMove) return reviewSuggestions(game, position, candidates, book);
+  if (!move) return suggestions(before, null, position, candidates, book);
 
-  const label = notation(game.previous, game.lastMove);
+  const label = notation(before, move);
   const played = { label, quality: position.quality };
   if (!played.quality) return [played];
 
-  const alternatives = reviewSuggestions(game, position, candidates, book)
+  const alternatives = suggestions(before, move, position, candidates, book)
     .filter(option => option.label !== label)
     .slice(0, 2);
   return [played, ...alternatives];

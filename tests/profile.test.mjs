@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { parseEnv } from "node:util";
 import { defaults } from "../src/puzzles.ts";
 import { starterPuzzles } from "../src/ui/puzzles/starter-puzzles.ts";
+import { fetchStats } from "../src/ui/local-progress.ts";
 import { serveProgress } from "../server/local.ts";
 import { replaceFile } from "../server/replace-file.ts";
 import { profileSelection } from "../server/profile-selection.ts";
@@ -74,6 +75,22 @@ test("creating and opening remember the selected file and save subsequent result
   t.after(() => reopened.close());
   assert.equal(reopened.load().id, firstFile.id);
   assert.equal(reopened.load().db.prepare("SELECT id FROM repertoire_lines").get().id, result.id);
+});
+
+test("Calendar reads the requested local month and rejects invalid months", async t => {
+  const { selection, dir, pick } = setup(t);
+  pick(join(dir, "calendar.json"));
+  await selection.select();
+  const token = selection.current().token;
+  t.mock.method(globalThis, "fetch", async url => {
+    const { status, body } = await request(selection, url.slice("/api/progress".length), null, token);
+    return new Response(body, { status });
+  });
+  const result = await fetchStats("Calendar", new Date(2024, 1, 29), new AbortController().signal);
+  assert.deepEqual(result.counts, Array(29).fill(0));
+  for (const month of ["", "2024-00", "2024-13", "2024-02-29"]) {
+    assert.equal((await request(selection, "?period=Calendar&month=" + month, null, token)).status, 400);
+  }
 });
 
 test("typing an existing profile name without .json opens it without rewriting it", async t => {

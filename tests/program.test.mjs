@@ -198,13 +198,13 @@ test("a miss stays on its original day when the program step is finished after m
   const today = new Date(2026, 2, 29);
   const midnight = today.getTime() / 1000;
   saveResult(db, miss, midnight - 1);
-  assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 1);
+  assert.equal(readStats(db, "Today", yesterday).puzzles.attempts, 1);
   // Another tab can finish this step without knowing about the first tab's miss.
   saveResult(db, answer(program), midnight);
   saveResult(db, answer(program), new Date(2026, 2, 30).getTime() / 1000);
-  assert.equal(readStats(db, "Calendar", yesterday).puzzles.attempts, 1);
-  assert.equal(readStats(db, "Calendar", yesterday).puzzles.solved, 0);
-  assert.equal(readStats(db, "Calendar", today).puzzles.attempts, 0);
+  assert.equal(readStats(db, "Today", yesterday).puzzles.attempts, 1);
+  assert.equal(readStats(db, "Today", yesterday).puzzles.solved, 0);
+  assert.equal(readStats(db, "Today", today).puzzles.attempts, 0);
   assert.equal(readProgram(db, lookup, yesterday).today, 0);
   assert.equal(readProgram(db, lookup, today).today, 1);
   assert.deepEqual({ ...db.prepare("SELECT day, streak, due FROM reviews").get() },

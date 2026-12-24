@@ -1,25 +1,20 @@
 import type { DatabaseSync } from "node:sqlite";
 import { maxChartBars } from "../src/progress.ts";
-import type { Period } from "../src/progress.ts";
+import type { Period, SummaryPeriod } from "../src/progress.ts";
 
 function monthActivity(db: DatabaseSync, now: Date) {
   const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() / 1000;
-  return db.prepare(`
-    SELECT CAST(strftime('%d', at, 'unixepoch', 'localtime') AS INTEGER) AS day,
-      sum(puzzles) AS puzzles, sum(clean) AS solved, sum(drills) AS drills,
-      sum(repertoire) AS repertoire, sum(coordinates) AS coordinates
-    FROM (
-      SELECT at, 1 AS puzzles, clean, 0 AS drills, 0 AS repertoire, 0 AS coordinates FROM puzzle_attempts WHERE at >= :start AND at < :end
-      UNION ALL SELECT at, 0, 0, 1, 0, 0 FROM completed_drills WHERE at >= :start AND at < :end
-      UNION ALL SELECT at, 0, 0, 0, 1, 0 FROM repertoire_lines WHERE at >= :start AND at < :end
-      UNION ALL SELECT at, 0, 0, 0, 0, correct + missed FROM coordinates WHERE at >= :start AND at < :end
-    ) GROUP BY day ORDER BY day
-  `).all({ start: from, end: to });
+  const counts: number[] = Array(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()).fill(0);
+  const rows = db.prepare(`
+    SELECT CAST(strftime('%d', at, 'unixepoch', 'localtime') AS INTEGER) AS day, count(*) AS puzzles
+    FROM puzzle_attempts WHERE at >= ? AND at < ? GROUP BY day
+  `);
+  for (const row of rows.iterate(from, to)) counts[Number(row.day) - 1] = Number(row.puzzles);
+  return { counts };
 }
 
-function trainingChart(db: DatabaseSync, period: Period, now: Date) {
-  if (period === "Calendar") return [];
+function trainingChart(db: DatabaseSync, period: SummaryPeriod, now: Date) {
   let { from, to } = periodBounds(period === "All time" ? "Today" : "7 days", now);
   if (period === "All time") {
     const bounds = db.prepare(`
@@ -65,7 +60,7 @@ function trainingChart(db: DatabaseSync, period: Period, now: Date) {
   return bars;
 }
 
-export function periodBounds(period: Period, now: Date) {
+export function periodBounds(period: SummaryPeriod, now: Date) {
   if (period === "All time") return { from: 0, to: Number.MAX_SAFE_INTEGER };
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -78,8 +73,8 @@ export function periodBounds(period: Period, now: Date) {
 }
 
 export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
+  if (period === "Calendar") return monthActivity(db, now);
   const { from, to } = periodBounds(period, now);
-  const activity = period === "Calendar" ? monthActivity(db, now) : [];
   const chart = trainingChart(db, period, now);
   const puzzles = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
@@ -87,14 +82,10 @@ export function readStats(db: DatabaseSync, period: Period, now = new Date()) {
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs
     FROM puzzle_attempts WHERE at >= ? AND at < ?
   `).get(from, to);
-  const completions = db.prepare(`
+  const totals = db.prepare(`
     SELECT (SELECT count(*) FROM completed_drills WHERE at >= :start AND at < :end) AS drills,
-      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire
+      (SELECT count(*) FROM repertoire_lines WHERE at >= :start AND at < :end) AS repertoire,
+      (SELECT coalesce(sum(correct + missed), 0) FROM coordinates WHERE at >= :start AND at < :end) AS coordinates
   `).get({ start: from, end: to });
-  const coordinates = db.prepare(`
-    SELECT side, sum(correct) AS correct, sum(missed) AS missed,
-      coalesce(max(60000.0 * correct / elapsed_ms) FILTER (WHERE elapsed_ms >= 30000), 0) AS best
-    FROM coordinates WHERE at >= ? AND at < ? GROUP BY side
-  `).all(from, to);
-  return { puzzles, ...completions, coordinates, activity, chart };
+  return { puzzles, ...totals, chart };
 }

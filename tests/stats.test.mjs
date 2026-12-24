@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { saveResult } from "../server/progress.ts";
+import { fetchStats } from "../src/ui/local-progress.ts";
 import { readStats } from "../server/stats.ts";
 import { clean, coordinateResult, database, day, drillResult } from "./progress-fixtures.mjs";
 
@@ -78,7 +79,6 @@ test("all-time bars include idle days and group longer histories without losing 
   for (let i = 1; i < stats.chart.length; i++) assert.equal(stats.chart[i - 1].to, stats.chart[i].from);
   assert.equal(stats.chart.reduce((sum, bar) => sum + bar.attempts, 0), stats.puzzles.attempts);
   assert.equal(stats.chart.reduce((sum, bar) => sum + bar.solved, 0), stats.puzzles.solved);
-  assert.deepEqual(readStats(db, "Calendar", now).chart, []);
 });
 
 test("all-time graphs share intervals from the first completion through the last training result", t => {
@@ -94,7 +94,7 @@ test("all-time graphs share intervals from the first completion through the last
   assert.equal(stats.chart.reduce((sum, bar) => sum + bar.drills, 0), stats.drills);
 });
 
-test("calendar queries group all activities by local day and bound detail to one day", t => {
+test("calendar returns only puzzle counts for each local date in the requested month", t => {
   const db = database(t);
   const date = new Date(2026, 2, 29);
   const start = date.getTime() / 1000;
@@ -106,16 +106,26 @@ test("calendar queries group all activities by local day and bound detail to one
   saveResult(db, clean("five"), new Date(2026, 3, 1).getTime() / 1000);
   saveResult(db, drillResult(), start);
   saveResult(db, coordinateResult(), end);
-  const stats = readStats(db, "Calendar", date);
-  assert.deepEqual(stats.activity.map(row => ({ ...row })), [
-    { day: 28, puzzles: 1, solved: 1, drills: 0, repertoire: 0, coordinates: 0 },
-    { day: 29, puzzles: 2, solved: 2, drills: 1, repertoire: 0, coordinates: 0 },
-    { day: 30, puzzles: 1, solved: 1, drills: 0, repertoire: 0, coordinates: 8 },
-  ]);
-  assert.equal(stats.puzzles.attempts, 2);
-  assert.equal(stats.drills, 1);
-  assert.equal(stats.coordinates.length, 0);
-  assert.equal(readStats(db, "Calendar", new Date(2026, 1, 1)).activity.length, 0);
+  const counts = [...Array(27).fill(0), 1, 2, 1, 0];
+  assert.deepEqual(readStats(db, "Calendar", date), { counts });
+  assert.deepEqual(readStats(db, "Calendar", new Date(2026, 1, 1)), { counts: Array(28).fill(0) });
+});
+
+test("Stats accepts the matching response and rejects missing dates or malformed counts", async t => {
+  const db = database(t);
+  const date = new Date(2024, 1, 29);
+  const { signal } = new AbortController();
+  let response = readStats(db, "Calendar", date);
+  t.mock.method(globalThis, "fetch", async () => Response.json(response));
+  assert.equal((await fetchStats("Calendar", date, signal)).counts.length, 29);
+  response.counts[0] = -1;
+  await assert.rejects(fetchStats("Calendar", date, signal), /calendar counts/);
+  response.counts.shift();
+  await assert.rejects(fetchStats("Calendar", date, signal), /calendar counts/);
+  response = readStats(db, "Today", date);
+  assert.equal((await fetchStats("Today", date, signal)).data.chart.length, 7);
+  response.chart.pop();
+  await assert.rejects(fetchStats("Today", date, signal), /training stats/);
 });
 
 test("coordinate bars combine both sides and set the chart bounds without other training", t => {
@@ -125,11 +135,12 @@ test("coordinate bars combine both sides and set the chart bounds without other 
   saveResult(db, { ...coordinateResult(), side: "white", correct: 3, missed: 2 }, day(7));
   const now = new Date(day(8) * 1000);
   const today = readStats(db, "Today", now);
-  assert.deepEqual(today.coordinates, []);
+  assert.equal(today.coordinates, 0);
   assert.deepEqual(today.chart, readStats(db, "7 days", now).chart);
   assert.deepEqual(today.chart.map(bar => bar.correct), [0, 0, 0, 0, 0, 10, 0]);
   assert.deepEqual(today.chart.map(bar => bar.missed), [0, 0, 0, 0, 0, 3, 0]);
   const all = readStats(db, "All time", now);
+  assert.equal(all.coordinates, 21);
   assert.deepEqual(all.chart.map(bar => bar.correct), [7, 0, 0, 0, 0, 0, 10, 0]);
   assert.deepEqual(all.chart.map(bar => bar.missed), [1, 0, 0, 0, 0, 0, 3, 0]);
 });

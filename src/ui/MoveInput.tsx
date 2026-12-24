@@ -104,7 +104,7 @@ export function createMoveInput(
   function choose(promotion: Promotion) {
     const move = pending();
     if (!move) return;
-    if (!play({ ...move, promotion })) throw new Error("Invalid pending promotion.");
+    if (!play({ ...move, promotion })) cancel();
   }
 
   function cancel() {

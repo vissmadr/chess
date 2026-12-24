@@ -1,7 +1,6 @@
 import { createSignal } from "solid-js";
-import type { ProgramStep } from "../program.ts";
 import type { DrillSession } from "../drills.ts";
-import type { Completion, PuzzleProgress, SaveResult } from "../progress.ts";
+import type { Completion, ProgramStep, PuzzleProgress, SaveResult } from "../progress.ts";
 import type { Puzzle } from "../puzzles.ts";
 import type { Color } from "../rules/index.ts";
 

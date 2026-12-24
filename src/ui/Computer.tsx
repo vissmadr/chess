@@ -122,7 +122,6 @@ export function createComputer(
 
   return {
     Controls, Difficulty, stop, manualMove, searching, failed,
-    active: () => once() || automatic().white || automatic().black,
     retry: () => setFailed(false),
     replied: () => game().previous === awaitingReply,
   };

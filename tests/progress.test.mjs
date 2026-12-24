@@ -125,8 +125,7 @@ test("a free practice hint followed by a later finish counts once on the hint da
   saveResult(db, attempt, day(2));
   saveResult(db, attempt, day(3));
   const stats = readStats(db, "Calendar", new Date(day(2) * 1000));
-  assert.equal(stats.puzzles.attempts, 0);
-  assert.deepEqual(stats.activity.map(row => [row.day, row.puzzles, row.solved]), [[1, 1, 0]]);
+  assert.deepEqual(stats.counts.slice(0, 3), [1, 0, 0]);
   assert.equal(db.prepare("SELECT due FROM reviews").get().due, "2026-01-03");
 });
 
@@ -181,8 +180,6 @@ test("failed drills in existing saves add no counts or active days", t => {
   db.prepare("INSERT INTO drill_attempts VALUES (?, ?, ?, 0, 'white', 0)").run("old1", day(1), "Rook");
   db.prepare("INSERT INTO drill_attempts VALUES (?, ?, ?, 0, 'white', 0)").run("old2", day(2), "Queen");
   saveResult(db, result, day(2));
-  const stats = readStats(db, "Calendar", new Date(day(2) * 1000));
-  assert.deepEqual(stats.activity.map(row => ({ ...row })), [{ day: 2, puzzles: 0, solved: 0, drills: 1, repertoire: 0, coordinates: 0 }]);
   const all = readStats(db, "All time", new Date(day(3) * 1000));
   assert.equal(all.drills, 1);
   assert.deepEqual(all.chart.map(bar => bar.drills), [1, 0]);
@@ -219,9 +216,6 @@ test("a repertoire line scores once per start, on either side, across retries an
   assert.equal(all.puzzles.attempts, 0);
   assert.equal(all.repertoire, 3);
   assert.deepEqual(all.chart.map(bar => bar.repertoire), [1, 0, 0, 0, 0, 0, 1, 1]);
-  const calendar = readStats(db, "Calendar", now);
-  assert.equal(calendar.repertoire, 1);
-  assert.deepEqual(calendar.activity.map(row => [row.day, row.repertoire]), [[1, 1], [7, 1], [8, 1]]);
 });
 
 test("mixed coordinate prompts keep consecutive answers together until the side changes", t => {
@@ -245,7 +239,7 @@ test("mixed coordinate prompts keep consecutive answers together until the side 
   ]);
 });
 
-test("only full squares count, splitting by side and ignoring short runs for personal bests", t => {
+test("only full squares count and the summary combines both sides", t => {
   const db = database(t);
   let now = 0;
   t.mock.method(performance, "now", () => now);
@@ -271,12 +265,12 @@ test("only full squares count, splitting by side and ignoring short runs for per
   run.answer(false);
   now += 30000;
   run.finish();
-  const rows = readStats(db, "Today").coordinates;
-  assert.equal(rows.length, 2);
-  assert.deepEqual({ ...rows.find(row => row.side === "white") },
-    { side: "white", correct: 1, missed: 0, best: 0 });
-  assert.deepEqual({ ...rows.find(row => row.side === "black") },
-    { side: "black", correct: 1, missed: 1, best: 2 });
+  assert.equal(readStats(db, "Today").coordinates, 3);
+  const rows = db.prepare("SELECT side, correct, missed, elapsed_ms FROM coordinates ORDER BY side").all();
+  assert.deepEqual(rows.map(row => ({ ...row })), [
+    { side: "black", correct: 1, missed: 1, elapsed_ms: 30000 },
+    { side: "white", correct: 1, missed: 0, elapsed_ms: 100 },
+  ]);
 });
 
 test("invalid results and nonlocal requests are refused", async () => {

@@ -17,7 +17,6 @@ export const defaultProgram: ProgramSetup = {
   min: defaults.min, max: defaults.max,
 };
 
-export type ProgramStep = { id: number; step: number };
 export type ProgramPuzzle = PuzzleProgress & { puzzle: Puzzle };
 export type Program = ProgramSetup & {
   id: number;

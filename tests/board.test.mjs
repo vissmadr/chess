@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import config from "../public/config/board.json" with { type: "json" };
 import { createGame, squareName, toFen } from "../src/rules/index.ts";
+import { dim } from "../src/ui/board/brightness.ts";
 import { parseBoardConfig } from "../src/ui/board/config.ts";
 import {
   coordinateLabel, crossedOptions, nextTarget, scoreTarget, stopwatch, trainingTargets,
@@ -13,6 +14,12 @@ import { squareCenter as center } from "../src/ui/board/geometry.ts";
 import { createBoardPointer } from "../src/ui/board/pointer.ts";
 import { createPieceTransitions } from "../src/ui/board/piece-transitions.ts";
 import { play } from "./fixtures.mjs";
+
+test("brightness rounds each channel and keeps transparency unchanged", () => {
+  assert.equal(dim("#ff0f00bd", 60), "#990900bd");
+  assert.equal(dim("#ff0f00", 90), "#e60e00");
+  assert.equal(dim("#ff0f00bd", 100), "#ff0f00bd");
+});
 
 test("board settings validate the shipped file and allow the previous promotion default", () => {
   assert.deepEqual(parseBoardConfig(config), config);

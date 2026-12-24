@@ -1,8 +1,8 @@
 import type { BoardSquares } from "./board-position.ts";
 import { parseFen, repetitionKey, startingFen } from "./fen.ts";
-import { isAttacked, legalMoves } from "./moves.ts";
+import { moveOptions } from "./moves.ts";
 import { findUciMove } from "./notation.ts";
-import { advance, kingSquare, opposite, resetsHalfmoveClock } from "./position.ts";
+import { advance, resetsHalfmoveClock } from "./position.ts";
 import type { LegalMove, Move, Position } from "./position.ts";
 
 type Claim = "Threefold repetition" | "Fifty-move rule";
@@ -52,10 +52,8 @@ function repetitions(previous: Game | null, key: string, halfmoves: number) {
 }
 
 function evaluate(position: Position, previous: Game | null, lastMove: LegalMove | null): Game {
-  const { squares, turn, halfmoves } = position;
-  const king = kingSquare(squares, turn);
-  const checkedKing = isAttacked(squares, king, opposite(turn)) ? king : null;
-  const moves = legalMoves(position);
+  const { squares, halfmoves } = position;
+  const { moves, checkedKing } = moveOptions(position);
   const key = repetitionKey(position, moves);
   const repetitionCount = repetitions(previous, key, halfmoves);
   let result: Result | null = null;

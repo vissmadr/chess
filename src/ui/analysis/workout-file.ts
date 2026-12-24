@@ -45,20 +45,17 @@ export function readWorkout(text: string) {
   const games = readGames(pgn);
   const input = decisions(games, player, side);
   const scores: Scores = new Map();
-  for (const { record } of input.selected) {
-    for (const game of record.line) {
-      if (game.result) continue;
-      const row: unknown = positions[scores.size];
-      if (!Array.isArray(row) || row[0] !== game.key || !Array.isArray(row[1]) || !row[1].length || row[1].length > 3) {
-        throw new Error("Workout evaluations do not match the games.");
-      }
-      const candidates = row[1].map((value: unknown) => readCandidate(game, value));
-      if (new Set(candidates.map(candidate => candidate.move)).size !== candidates.length) {
-        throw new Error("Duplicate workout move.");
-      }
-      scores.set(game, candidates);
+  if (!input.moves.size || input.positions.length !== positions.length) throw new Error("Invalid workout length.");
+  for (const [index, game] of input.positions.entries()) {
+    const row: unknown = positions[index];
+    if (!Array.isArray(row) || row[0] !== game.key || !Array.isArray(row[1]) || !row[1].length || row[1].length > 3) {
+      throw new Error("Workout evaluations do not match the games.");
     }
+    const candidates = row[1].map((value: unknown) => readCandidate(game, value));
+    if (new Set(candidates.map(candidate => candidate.move)).size !== candidates.length) {
+      throw new Error("Duplicate workout move.");
+    }
+    scores.set(game, candidates);
   }
-  if (!input.moves.size || scores.size !== positions.length) throw new Error("Invalid workout length.");
   return { games, archive, report: summarize(input, scores) };
 }

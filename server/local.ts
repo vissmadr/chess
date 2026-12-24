@@ -48,10 +48,9 @@ function updateProgram(db: DatabaseSync, action: unknown) {
   return true;
 }
 
-function calendarDate(day: string | null) {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const date = new Date(day + "T00:00:00");
-  return date.getDate() === Number(day.slice(-2)) ? date : null;
+function calendarMonth(month: string | null) {
+  if (!month || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return null;
+  return new Date(month + "-01T00:00:00");
 }
 
 export async function serveProgress(
@@ -111,7 +110,7 @@ export async function serveProgress(
     } else {
       const period = periods.find(item => item === params.get("period"));
       if (!period) return response.writeHead(400).end();
-      const date = period === "Calendar" ? calendarDate(params.get("day")) : new Date();
+      const date = period === "Calendar" ? calendarMonth(params.get("month")) : new Date();
       if (!date) return response.writeHead(400).end();
       data = readStats(db, period, date);
     }

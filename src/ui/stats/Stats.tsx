@@ -2,7 +2,7 @@ import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } f
 import { accuracy, maxChartBars, periods } from "../../progress.ts";
 import type { Period, Stats } from "../../progress.ts";
 import { Calendar, sameMonth } from "./Calendar";
-import { fetchStats, ProfileChanged, selectProfile } from "../local-progress";
+import { fetchStats, type LoadedStats, ProfileChanged, selectProfile } from "../local-progress";
 import type { Progress } from "../progress";
 import { Icon } from "../Icon";
 import { PanelSpinner, StatsFrame } from "../ToolPanel";
@@ -12,7 +12,6 @@ import styles from "./Stats.module.css";
 
 function Summary(props: { stats: Stats; period: Period }) {
   const puzzles = () => props.stats.puzzles;
-  const coordinateTotal = () => props.stats.coordinates.reduce((total, row) => total + row.correct + row.missed, 0);
   return (
     <div class={styles.summary}>
       <strong>Puzzles <span>{puzzles().attempts}</span></strong>
@@ -22,21 +21,13 @@ function Summary(props: { stats: Stats; period: Period }) {
       <div>Misses <span>{puzzles().attempts - puzzles().solved}</span></div>
       <div>Accuracy <span>{accuracy(puzzles().solved, puzzles().attempts)}</span></div>
       <div>Average time <span>{puzzles().solved ? (puzzles().averageMs / 1000).toFixed(1) + " s" : "—"}</span></div>
-      <Show when={props.stats.chart.length}>
-        <TrainingChart bars={props.stats.chart} period={props.period} kind="puzzles" />
-      </Show>
+      <TrainingChart bars={props.stats.chart} period={props.period} kind="puzzles" />
       <strong>Drills <span>{props.stats.drills}</span></strong>
-      <Show when={props.stats.chart.length}>
-        <TrainingChart bars={props.stats.chart} period={props.period} kind="drills" />
-      </Show>
+      <TrainingChart bars={props.stats.chart} period={props.period} kind="drills" />
       <strong>Repertoire <span>{props.stats.repertoire}</span></strong>
-      <Show when={props.stats.chart.length}>
-        <TrainingChart bars={props.stats.chart} period={props.period} kind="repertoire" />
-      </Show>
-      <strong>Coordinates <span>{coordinateTotal()}</span></strong>
-      <Show when={props.stats.chart.length}>
-        <TrainingChart bars={props.stats.chart} period={props.period} kind="coordinates" />
-      </Show>
+      <TrainingChart bars={props.stats.chart} period={props.period} kind="repertoire" />
+      <strong>Coordinates <span>{props.stats.coordinates}</span></strong>
+      <TrainingChart bars={props.stats.chart} period={props.period} kind="coordinates" />
     </div>
   );
 }
@@ -53,7 +44,7 @@ function emptyStats(today: Date): Stats {
   });
   return {
     puzzles: { attempts: 0, solved: 0, repeats: 0, averageMs: 0 },
-    drills: 0, repertoire: 0, coordinates: [], chart, activity: [],
+    drills: 0, repertoire: 0, coordinates: 0, chart,
   };
 }
 
@@ -62,7 +53,7 @@ export function StatsPanel(props: { progress: Progress }) {
   const [period, setPeriod] = createSignal<Period>(defaultPeriod);
   const [selected, setSelected] = createSignal<Date>();
   const date = () => selected() ?? today();
-  const [stats, setStats] = createSignal<{ period: Period; date: Date; data: Stats }>();
+  const [stats, setStats] = createSignal<LoadedStats>();
   const [failed, setFailed] = createSignal(false);
   const displayedPeriod = () => stats()?.period ?? period();
   const requestedMonth = () => period() === "Calendar" && !failed() ? date() : stats()?.date ?? today();
@@ -104,7 +95,7 @@ export function StatsPanel(props: { progress: Progress }) {
     const requested = period();
     const day = requested === "Calendar" ? date() : today();
     fetchStats(requested, day, signal).then(data => {
-      if (!signal.aborted) setStats({ period: requested, date: day, data });
+      if (!signal.aborted) setStats(data);
     }).catch(error => {
       if (signal.aborted) return;
       if (error instanceof ProfileChanged) setStale(true);
@@ -173,12 +164,10 @@ export function StatsPanel(props: { progress: Progress }) {
         <Show when={!profile}>
           <Summary stats={emptyStats(today())} period={defaultPeriod} />
         </Show>
-        <Show when={stats()}>{last => (
-          <Show when={last().period === "Calendar"}
-            fallback={<Summary stats={last().data} period={last().period} />}>
-            <Calendar date={last().date} today={today()} activity={last().data.activity}
-              canAdvance={!sameMonth(requestedMonth(), today())} stepMonth={stepMonth} />
-          </Show>
+        <Show when={stats()?.data}>{data => <Summary stats={data()} period={displayedPeriod()} />}</Show>
+        <Show when={stats()?.counts}>{counts => (
+          <Calendar date={stats()?.date ?? today()} today={today()} counts={counts()}
+            canAdvance={!sameMonth(requestedMonth(), today())} stepMonth={stepMonth} />
         )}</Show>
       </div>
     </StatsFrame>

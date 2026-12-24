@@ -25,7 +25,6 @@ export function createCoordinates(save?: SaveResult) {
   const run = coordinateRun(save);
   window.addEventListener("pagehide", pause);
   onCleanup(() => window.removeEventListener("pagehide", pause));
-  const [enabled, setEnabled] = createSignal(false);
   const [showPieces, setShowPieces] = createSignal(false);
   const [largeCoordinates, setLargeCoordinates] = createSignal(false);
   const [mode, setMode] = createSignal<TrainingMode>("Squares");
@@ -113,11 +112,6 @@ export function createCoordinates(save?: SaveResult) {
     setCorrect(0);
     setMissed(0);
     setScores(new Map());
-  }
-
-  function close() {
-    pause();
-    setEnabled(false);
   }
 
   function answer(index: number) {
@@ -236,6 +230,7 @@ export function createCoordinates(save?: SaveResult) {
   }
 
   function Controls() {
+    onCleanup(pause);
     return (
       <>
         <div class={styles.summary}>
@@ -280,8 +275,8 @@ export function createCoordinates(save?: SaveResult) {
     );
   }
 
-  const board = createMemo(() => enabled() ? {
+  const board = createMemo(() => ({
     mode: mode(), showPieces: showPieces(), target: target(), feedback: feedback(), answer,
-  } : undefined);
-  return { enabled, side, flip, open: () => setEnabled(true), close, toggleTimer, canAnswer, largeCoordinates, board, Controls };
+  }));
+  return { side, flip, toggleTimer, canAnswer, largeCoordinates, board, Controls };
 }

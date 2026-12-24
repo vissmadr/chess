@@ -83,9 +83,7 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
 
-The outcome bar uses brighter text for higher percentages.
-
-The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. While a new evaluation runs, the bar keeps its previous proportions and hides the percentages. Before the first move, the analysis layout stays empty. The graph reserves space for at least ten individual moves.
+The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. While a new evaluation runs, the bar keeps its previous proportions and hides the percentages. Before the first move, the analysis layout stays empty. The graph reserves space for at least ten individual moves.
 
 Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board.
 
@@ -103,7 +101,7 @@ Analysis evaluates up to eight positions at once, depending on how many processo
 
 ## Workout
 
-Open **Workout**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The most frequent name is selected initially. Repeated game links count once.
+Open **Workout**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The player list puts the most frequent names first and selects the first one. Repeated game links count once.
 
 Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Workout open until the analysis finishes. Closing setup cancels a running search. For imported games **Save report** downloads a JSON file with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Workout never contacts a chess site or updates profile Stats.
 
@@ -111,7 +109,7 @@ Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Wo
 - **Results** shows final results by side and for games that reached each phase. Positions through move ten count as openings unless already in an endgame. Endgames have at most four pieces besides kings and pawns. A lead starts at 60% estimated score. A decision returning it to 50% or less counts once per phase, even in a game you won. Finishing behind means ending the phase at 40% or less. These are engine estimates, and a difficult position can still be saved.
 - **Practice** shows missed chances out of moves with a choice. A miss costs at least five percentage points of estimated score. Middlegame and endgame patterns require ten. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start workout** for up to five positions.
 
-Play on the board or type a move. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The solved count stays in the tab until replaced or reloaded.
+Play on the board or type a move. A wrong answer returns the piece and closes any promotion picker so you can try again. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The solved count stays in the tab until replaced or reloaded.
 
 ## Explore
 
@@ -212,7 +210,7 @@ Reloading clears the free practice set and filters. Your profile keeps scores an
 
 With **Filters** closed, press **S** to load a puzzle or advance after finishing one. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
-Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
+Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. While waiting, you can select your next piece or start typing your move. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
 
 In **Puzzles** and **Programs**, click or tap any square after a red flash to restart the same puzzle. After a green flash, click or tap to advance when another puzzle is available. Close the practice panel to keep playing from the displayed position. Return to the practice tool to resume automatic replies. **Previous board** in **Play** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 

@@ -1,6 +1,6 @@
-import type { ProgramStep } from "./program.ts";
 import type { Color } from "./rules/index.ts";
 
+export type ProgramStep = { id: number; step: number };
 export type PuzzleProgress = { elapsedMs: number; hinted: boolean; mistaken: boolean };
 
 type PuzzleAttempt = PuzzleProgress & {
@@ -46,9 +46,8 @@ export function isPuzzleProgress(value: unknown): value is PuzzleProgress {
 export const periods = ["Today", "7 days", "All time", "Calendar"] as const;
 export type Period = typeof periods[number];
 
-export type Activity = { day: number; puzzles: number; solved: number; drills: number; repertoire: number; coordinates: number };
-
-export const maxChartBars = { Today: 7, "7 days": 7, "All time": 10, Calendar: 0 };
+export type SummaryPeriod = Exclude<Period, "Calendar">;
+export const maxChartBars = { Today: 7, "7 days": 7, "All time": 10 };
 export type TrainingBar = {
   from: number;
   to: number;
@@ -68,9 +67,8 @@ export function accuracy(solved: number, attempts: number) {
 
 export type Stats = {
   chart: TrainingBar[];
-  activity: Activity[];
   puzzles: PuzzleScore & { repeats: number };
   drills: number;
   repertoire: number;
-  coordinates: { side: Color; correct: number; missed: number; best: number }[];
+  coordinates: number;
 };

@@ -24,13 +24,13 @@ function download(archive: Archive, report: Report) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
 export type WorkoutStep = { training: Training; set: Exercise[]; index: number; item: Exercise };
 
 export function createWorkout(analyze: Analyze, line: () => readonly Game[], side: () => Color,
   active: () => WorkoutStep | undefined, start: (step: WorkoutStep) => void, restore: () => void) {
   const [training, setTraining] = createSignal<Training>();
-  const [source, setSource] = createSignal<RecordedGame[]>([]);
-  const [pgn, setPgn] = createSignal("");
+  const [source, setSource] = createSignal<{ games: RecordedGame[]; pgn: string }>();
   const [milliseconds, setMilliseconds] = createSignal(2000);
   const [view, setView] = createSignal<"Practice" | "Patterns" | "Results">("Practice");
   const [player, setPlayer] = createSignal("");
@@ -51,40 +51,45 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
     setBusy("");
   }
 
+  const names = createMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { white, black } of source()?.games ?? []) {
+      for (const name of [white, black]) {
+        if (name && name !== "?") counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+    }
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  });
+
+  function openReport(report: Report, archive?: Archive) {
+    setView(report.games >= 3 ? "Patterns" : "Practice");
+    setTraining({ report, archive, solved: new Set<Exercise>() });
+  }
+
   async function importFile(file: File) {
     setError(undefined);
     const controller = new AbortController();
     request = controller;
     setBusy("Reading file");
     try {
-      if (file.name.toLowerCase().endsWith(".json")) {
-        if (file.size > 6000000) throw new Error("Choose a workout under 6 MB.");
-        const text = await file.text();
-        if (controller.signal.aborted) return;
+      const saved = file.name.toLowerCase().endsWith(".json");
+      const limit = saved ? 6 : 2;
+      if (file.size > limit * 1_000_000) throw new Error(`Choose a file up to ${limit} MB.`);
+      const text = await file.text();
+      if (controller.signal.aborted) return;
+
+      if (saved) {
         const { games, report, archive } = readWorkout(text);
-        setSource(games);
-        setPgn(archive.pgn);
+        setSource({ games, pgn: archive.pgn });
         setPlayer(archive.player);
         setColor(archive.side);
         setMilliseconds(archive.milliseconds);
-        setView(report.games >= 3 ? "Patterns" : "Practice");
-        setTraining({ report, archive, solved: new Set<Exercise>() });
+        openReport(report, archive);
         return;
       }
-      if (file.size > 2000000) throw new Error("Choose a PGN under 2 MB.");
-      const text = await file.text();
-      if (controller.signal.aborted) return;
-      const games = readGames(text);
-      const names = new Map<string, number>();
-      for (const { white, black } of games) {
-        for (const name of [white, black]) {
-          if (name && name !== "?") names.set(name, (names.get(name) ?? 0) + 1);
-        }
-      }
-      setSource(games);
-      setPgn(text);
-      setPlayer([...names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "");
-      setTraining(undefined);
+
+      setSource({ games: readGames(text), pgn: text });
+      setPlayer(names()[0] ?? "");
     } catch (reason) {
       if (controller.signal.aborted) return;
       setError({ message: reason instanceof Error ? reason.message : "Could not read file." });
@@ -97,21 +102,19 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
     const last = line().at(-1);
     const winner = last?.position.turn === "white" ? "0-1" : "1-0";
     const result = last?.result === "Checkmate" ? winner : last?.result ? "1/2-1/2" : "*";
-    const games = source().length ? source() : [{ white: "", black: "", line: line(), result, date: "", link: "" }];
+    const imported = source();
+    const games = imported?.games ?? [{ white: "", black: "", line: line(), result, date: "", link: "" }];
     const selected = color() ?? side();
     const input = decisions(games, player(), selected);
-    const archive = pgn() ? { pgn: pgn(), player: player(), side: selected, milliseconds: milliseconds() } : undefined;
+    const archive = imported && { pgn: imported.pgn, player: player(), side: selected, milliseconds: milliseconds() };
     if (!input.moves.size) return setError({ message: "No moves to review for this player." });
     const controller = new AbortController();
     request = controller;
     setError(undefined);
     try {
-      const result = await buildReport(input, analyze, controller.signal,
+      const report = await buildReport(input, analyze, controller.signal,
         (done, total) => setBusy(`${done} / ${total} positions`), milliseconds());
-      if (!controller.signal.aborted) {
-        setView(result.games >= 3 ? "Patterns" : "Practice");
-        setTraining({ report: result, archive, solved: new Set<Exercise>() });
-      }
+      if (!controller.signal.aborted) openReport(report, archive);
     } catch {
       if (!controller.signal.aborted) setError({ message: "Workout analysis failed. Try again." });
     } finally {
@@ -161,22 +164,20 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
   function Setup() {
     let file!: HTMLInputElement;
     onCleanup(cancel);
-    const names = createMemo(() => [...new Set(source().flatMap(game => [game.white, game.black]))]
-      .filter(name => name && name !== "?"));
     return (
       <>
         <div class={common.row}>
-          <button aria-pressed={!source().length} disabled={!!busy()}
-            onClick={() => { setSource([]); setPlayer(""); setPgn(""); }}>Current game</button>
-          <button aria-pressed={!!source().length} disabled={!!busy()} onClick={() => file.click()}>Import PGN / report</button>
+          <button aria-pressed={!source()} disabled={!!busy()}
+            onClick={() => { setSource(undefined); setPlayer(""); }}>Current game</button>
+          <button aria-pressed={!!source()} disabled={!!busy()} onClick={() => file.click()}>Import PGN / report</button>
           <input hidden ref={file} type="file" accept=".pgn,.json" onChange={event => {
             const selected = event.currentTarget.files?.[0];
             if (selected) void importFile(selected);
             event.currentTarget.value = "";
           }} />
         </div>
-        <Show when={source().length}>
-          <label class={styles.summary}>{source().length} imported
+        <Show when={source()?.games.length}>
+          <label class={styles.summary}>{source()?.games.length} imported
             <select aria-label="Player" disabled={!!busy()} onChange={event => setPlayer(event.currentTarget.value)}>
               <option value="" selected={!player()}>By color</option>
               <For each={names()}>{name => <option value={name} selected={player() === name}>{name}</option>}</For>
@@ -200,7 +201,7 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
           </div>
         </div>
         <Show when={busy()} fallback={
-          <button class={common.primary} disabled={!source().length && line().length < 2}
+          <button class={common.primary} disabled={!source() && line().length < 2}
             onClick={review}>Build report</button>
         }>
           <div class={styles.summary} aria-busy="true">{busy()}<button onClick={cancel}>Cancel</button></div>
@@ -240,13 +241,15 @@ export function createWorkout(analyze: Analyze, line: () => readonly Game[], sid
                   <WorkoutInsights report={data} patterns={view() === "Patterns"} solved={current.solved} start={show} />
                 }>
                   <small>Missed chances / moves reviewed</small>
-                  <For each={data.rows}>{row => (
-                    <button class={styles.phase} disabled={!workoutSet(data, current.solved, row.phase).length}
-                      onClick={() => show(workoutSet(data, current.solved, row.phase))}>
-                      <span class={styles.summary}>{row.phase}<span>{row.misses} / {row.total}</span></span>
-                      <span class={styles.track}><span style={{ width: 100 * row.misses / (row.total || 1) + "%" }} /></span>
-                    </button>
-                  )}</For>
+                  <For each={data.rows}>{row => {
+                    const subset = workoutSet(data, current.solved, row.phase);
+                    return (
+                      <button class={styles.phase} disabled={!subset.length} onClick={() => show(subset)}>
+                        <span class={styles.summary}>{row.phase}<span>{row.misses} / {row.total}</span></span>
+                        <span class={styles.track}><span style={{ width: 100 * row.misses / (row.total || 1) + "%" }} /></span>
+                      </button>
+                    );
+                  }}</For>
                   <Show when={set[0]} fallback={<strong>{data.exercises.length ? "Workout complete" : "No missed chances found"}</strong>}>
                     {first => <>
                       <small>Focus · {first().phase}</small>

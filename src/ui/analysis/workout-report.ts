@@ -41,19 +41,15 @@ export function decisions(games: readonly RecordedGame[], player: string, side: 
       if (next.previous?.position.turn === color && next.previous.moves.length > 1) moves.set(next, source);
     }
   }
-  return { selected, moves };
+  // Both the search queue and saved evaluations follow PGN order.
+  const positions = selected.flatMap(({ record }) => record.line.filter(game => !game.result));
+  return { selected, moves, positions };
 }
 
 export async function buildReport(input: ReturnType<typeof decisions>, analyze: Analyze,
   signal: AbortSignal, progress: (done: number, total: number) => void, milliseconds = 2000) {
-  const scores: Scores = new Map();
-  // File order follows the original games regardless of worker completion order.
-  for (const { record } of input.selected) {
-    for (const game of record.line) {
-      if (!game.result) scores.set(game, []);
-    }
-  }
-  const queue = [...scores.keys()];
+  const scores: Scores = new Map(input.positions.map(game => [game, []]));
+  const queue = [...input.positions];
   const total = queue.length;
   let done = 0;
   progress(done, total);
@@ -74,15 +70,15 @@ export async function buildReport(input: ReturnType<typeof decisions>, analyze: 
   return summarize(input, scores);
 }
 
-function outcome({ record, side }: Selection) {
-  if (record.result === "1/2-1/2") return "draws";
-  if (record.result !== "1-0" && record.result !== "0-1") return "unknown";
-  return (record.result === "1-0") === (side === "white") ? "wins" : "losses";
-}
-
 function results(games: readonly Selection[]) {
-  const counts = { wins: 0, losses: 0, draws: 0, unknown: 0 };
-  for (const game of games) counts[outcome(game)]++;
+  const counts = { wins: 0, losses: 0, draws: 0 };
+  for (const { record, side } of games) {
+    if (record.result === "1/2-1/2") counts.draws++;
+    if (record.result !== "1-0" && record.result !== "0-1") continue;
+    const winner = record.result === "1-0" ? "white" : "black";
+    if (winner === side) counts.wins++;
+    else counts.losses++;
+  }
   return counts;
 }
 
@@ -170,16 +166,19 @@ export type Report = ReturnType<typeof summarize>;
 
 export function workoutSet(report: Report, solved: ReadonlySet<Exercise>, topic?: Phase | Goal) {
   const pending = report.exercises.filter(item => !solved.has(item) && (!topic || topic === item.phase || topic === item.goal));
-  const focus = topic ?? report.rows.find(row => pending.some(item => item.phase === row.phase))?.phase;
+  if (topic) return distinctPositions(pending);
+
+  const focus = report.rows.find(row => pending.some(item => item.phase === row.phase))?.phase;
   pending.sort((a, b) => Number(b.phase === focus) - Number(a.phase === focus));
   return distinctPositions(pending);
 }
 
 export function distinctPositions(items: readonly Exercise[]) {
-  const seen = new Set<string>();
-  return items.filter(item => {
-    if (seen.has(item.game.key)) return false;
-    seen.add(item.game.key);
-    return true;
-  }).slice(0, 5);
+  const selected: Exercise[] = [];
+  for (const item of items) {
+    if (selected.some(other => other.game.key === item.game.key)) continue;
+    selected.push(item);
+    if (selected.length === 5) break;
+  }
+  return selected;
 }

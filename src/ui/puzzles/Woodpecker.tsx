@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { defaultProgram, passes } from "../../program.ts";
-import type { Program, ProgramPuzzle, ProgramSetup, ProgramStep } from "../../program.ts";
+import type { Program, ProgramPuzzle, ProgramSetup } from "../../program.ts";
+import type { ProgramStep } from "../../progress.ts";
 import { ProfileChanged, requestProgram } from "../local-progress";
 import { PuzzleScores } from "../stats/PuzzleScores";
 import { RatingRange } from "./PuzzleFilters";

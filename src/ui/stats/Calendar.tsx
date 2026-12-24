@@ -1,5 +1,4 @@
 import { createMemo, For, Show } from "solid-js";
-import type { Activity } from "../../progress.ts";
 import { createStatsPopup } from "./stats-popup";
 import popupStyles from "./StatsPopup.module.css";
 import styles from "./Calendar.module.css";
@@ -13,17 +12,16 @@ export function sameMonth(a: Date, b: Date) {
 export function Calendar(props: {
   date: Date;
   today: Date;
-  activity: Activity[];
+  counts: number[];
   canAdvance: boolean;
   stepMonth: (offset: number) => void;
 }) {
   const year = createMemo(() => props.date.getFullYear());
   const month = createMemo(() => props.date.getMonth());
   const current = () => sameMonth(props.date, props.today);
-  const length = () => new Date(year(), month() + 1, 0).getDate();
+  const length = createMemo(() => props.counts.length);
   const days = createMemo(() => Array.from({ length: length() }, (_, i) => new Date(year(), month(), i + 1)));
   const popup = createStatsPopup<Date>();
-  const offset = () => (new Date(year(), month(), 1).getDay() + 6) % 7;
   const title = createMemo(() => props.date.toLocaleDateString("en", { month: "long", year: "numeric" }));
 
   return (
@@ -40,14 +38,14 @@ export function Calendar(props: {
           const label = date.format(item);
           const column = (item.getDay() + 6) % 7;
           const { visible, handlers } = popup(item);
-          const volume = createMemo(() => props.activity.find(row => row.day === day)?.puzzles ?? 0);
+          const volume = () => props.counts[day - 1] ?? 0;
           const intensity = () => volume() ? 15 + Math.min(1, volume() / 150) * 85 + "%" : "0%";
           const count = () => `${volume()} ${volume() === 1 ? "puzzle" : "puzzles"}`;
           return (
             <button {...handlers} aria-expanded={visible()} aria-label={label + ", " + count()}
               aria-current={current() && props.today.getDate() === day ? "date" : undefined}
               disabled={current() && day > props.today.getDate()}
-              style={{ "grid-column": day === 1 ? offset() + 1 : undefined, "--intensity": intensity() }}>
+              style={{ "grid-column": day === 1 ? column + 1 : undefined, "--intensity": intensity() }}>
               {day}
               <Show when={visible()}>
                 <span class={popupStyles.popup} data-left={column >= 3} aria-hidden="true">

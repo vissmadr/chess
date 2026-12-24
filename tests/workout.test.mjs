@@ -26,6 +26,11 @@ test("PGN main lines follow the player across colors", () => {
   assert.throws(() => readGames("1.e4 * ".repeat(51)), /50 games/);
 });
 
+test("compact PGN markers end a game and comments stop at either newline", () => {
+  const games = readGames("1.e4* 1.d4 ; answer\r1...d5*");
+  assert.deepEqual(games.map(game => game.line.slice(1).map(lastMoveText)), [["e4"], ["d4", "d5"]]);
+});
+
 function candidate(game, move, score, mate = false) {
   const legal = findUciMove(game, move);
   assert.ok(legal, move);
@@ -48,6 +53,17 @@ test("workout grades from the player's side, accepts close alternatives and expl
   assert.deepEqual(workoutSet(report, new Set([exercise])), []);
   assert.deepEqual(workoutSet(report, new Set(), "Endgame"), []);
   assert.equal(workoutSet(report, new Set(), "Defend").length, 1);
+});
+
+test("workout sets put the focus phase first and stop at five distinct positions", () => {
+  const exercises = ["a", "b", "c", "a", "d", "e", "f"].map((key, index) => ({
+    game: { key }, phase: index === 3 ? "Endgame" : "Opening", goal: "Defend",
+  }));
+  const report = { exercises, rows: [{ phase: "Endgame" }, { phase: "Opening" }] };
+  const set = workoutSet(report, new Set());
+  assert.equal(set[0], exercises[3]);
+  assert.deepEqual(set.map(item => item.game.key), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(workoutSet(report, new Set(), "Defend"), exercises.filter((_, i) => i !== 3).slice(0, 5));
 });
 
 test("a missed black mate is a workout and checkmate needs no follow-up search", async () => {
@@ -129,6 +145,9 @@ test("saved reports replay locally, in PGN order, and reject mismatched or illeg
   assert.equal(saved.report.exercises[0].reply, "Qh4#");
   assert.deepEqual(saved.report.stats, report.stats);
   assert.throws(() => readWorkout(text.replace("e2e4", "b2b8")), /Illegal/);
+  const missing = JSON.parse(text);
+  missing.positions.pop();
+  assert.throws(() => readWorkout(JSON.stringify(missing)), /length/);
   const bad = JSON.parse(text);
   bad.positions.reverse();
   assert.throws(() => readWorkout(JSON.stringify(bad)), /match/);

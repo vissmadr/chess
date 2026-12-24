@@ -35,8 +35,12 @@ export function Analysis(props: HistoryProps & {
     const game = selected();
     const position = review().positions[props.cursor];
     if (!game || !position) return;
-    const candidates = inBook(props.cursor - 1) ? [] : results().get(game.previous ?? game) ?? [];
-    return reviewCards(game, position, candidates, props.book);
+    // A puzzle or workout can start after a setup move outside this line.
+    const before = props.line[props.cursor - 1] ?? game;
+    const move = props.cursor ? game.lastMove : null;
+    const candidates = inBook(props.cursor - 1) ? [] : results().get(before) ?? [];
+    const book = inBook(props.cursor) ? props.book ?? undefined : undefined;
+    return reviewCards(before, move, position, candidates, book);
   });
   const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
   const pending = createMemo(() => Array.from(review().pending));
