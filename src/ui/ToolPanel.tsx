@@ -11,17 +11,19 @@ const groups = [
   { title: "Drills", icon: "target", views: ["Drills"] },
   { title: "Openings", icon: "book", views: ["Explore", "Repertoire"] },
   { title: "Coordinates", icon: "coordinates", views: ["Coordinates"] },
-  { title: "Analysis", icon: "analysis", views: ["Analysis", "Evaluation"] },
+  { title: "Analysis", icon: "analysis", views: ["Analysis", "Evaluation", "Workout"] },
   { title: "Settings", icon: "settings", views: ["Settings"] },
 ] as const;
 
 export type Tool = typeof groups[number]["views"][number];
 
+type SelectTool = (tool: Tool, source?: "icon") => void;
+
 const modeLabels: Partial<Record<Tool, string>> = { Analysis: "Game", Evaluation: "Position", Puzzles: "Practice" };
 
 const keys = {
   Editor: "E", Play: "M C", Puzzles: "P", Programs: "G", Drills: "D", Explore: "X",
-  Repertoire: "R", Coordinates: "O", Analysis: "A", Evaluation: "V", Settings: "N",
+  Repertoire: "R", Coordinates: "O", Analysis: "A", Evaluation: "V", Workout: "K", Settings: "N",
 };
 
 const PanelsContext = createContext<{
@@ -68,9 +70,8 @@ export function createPanelShortcuts() {
     inert: boolean;
     progress: JSX.Element;
     programs: boolean;
-    hasMoves: boolean;
     selected: Tool;
-    select: (tool: Tool) => void;
+    select: SelectTool;
     children: JSX.Element;
   }) {
     const available = groups.map(group => ({
@@ -95,7 +96,7 @@ export function createPanelShortcuts() {
                 <nav class={styles.navigation} aria-label="Select tool">
                   <For each={available}>{group => (
                     <ToolButton title={group.title} icon={group.icon} views={group.views}
-                      selected={current() === group} select={props.select} hasMoves={props.hasMoves} />
+                      selected={current() === group} select={props.select} />
                   )}</For>
                 </nav>
                 <Show when={grouped()}>
@@ -126,17 +127,16 @@ function ToolButton(props: {
   icon: typeof groups[number]["icon"];
   views: readonly Tool[];
   selected: boolean;
-  select: (tool: Tool) => void;
-  hasMoves: boolean;
+  select: SelectTool;
 }) {
   const panels = usePanels();
   const [preview, setPreview] = createSignal(false);
   const lastView = createMemo<Tool | undefined>(previous => props.selected ? panels.selected() : previous);
   const letters = props.views.map(view => keys[view]).join(" ");
 
-  function select(view: Tool) {
+  function select(view: Tool, source?: "icon") {
     setPreview(false);
-    props.select(view);
+    props.select(view, source);
   }
 
   function register(button: HTMLButtonElement) {
@@ -146,10 +146,9 @@ function ToolButton(props: {
   }
 
   function open() {
-    if (props.selected) return select(panels.selected());
-    const first = lastView() ?? props.views[0];
-    if (!first) throw new Error("Missing panel view.");
-    select(first === "Analysis" && !props.hasMoves ? "Evaluation" : first);
+    const view = lastView() ?? props.views[0];
+    if (!view) throw new Error("Missing panel view.");
+    select(view, "icon");
   }
 
   return (

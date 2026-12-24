@@ -4,7 +4,6 @@ import type { BoardSquares, Game, Piece } from "../rules/index.ts";
 type Position = Game["position"];
 
 export function editorDraft(current: Game, position: Position, fen = toFen(position)) {
-  // While a FEN is incomplete, keep the last board visible but stop analysis.
   const original = toFen(current.position);
   let game: Game;
   try {

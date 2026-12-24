@@ -10,7 +10,7 @@ import { defaultSearchMs, SearchTime } from "./SearchTime";
 import { ToolPanel } from "../ToolPanel";
 
 type EvaluationProps = {
-  game: Game | null;
+  game: Game;
   analyze: Analyze;
   play: (move: Move) => boolean;
   canPlay: boolean;
@@ -41,7 +41,7 @@ function Suggestions(props: EvaluationProps & { milliseconds: number }) {
     setAnalysis(undefined);
     setFailed(false);
     const game = props.game;
-    if (!game || game.result) return;
+    if (game.result) return;
     const controller = new AbortController();
     const { signal } = controller;
     onCleanup(() => {
@@ -61,7 +61,7 @@ function Suggestions(props: EvaluationProps & { milliseconds: number }) {
 
   const outcomes = createMemo(() => {
     const game = props.game;
-    if (!game || (!game.result && !lines().length)) return;
+    if (!game.result && !lines().length) return;
     const [white, black] = chances(game, lines()[0]);
     const draw = 100 - white - black;
     const label = `White ${white}%, draw ${draw}%, Black ${black}%`;
@@ -69,7 +69,7 @@ function Suggestions(props: EvaluationProps & { milliseconds: number }) {
   });
 
   const barRatios = createMemo<ReturnType<typeof outcomes>>(previous => outcomes() ?? previous);
-  const loading = () => !!props.game && !failed() && !outcomes();
+  const loading = () => !failed() && !outcomes();
 
   function candidate(index: number) {
     const move = () => lines()[index]?.move;
@@ -77,7 +77,7 @@ function Suggestions(props: EvaluationProps & { milliseconds: number }) {
     const text = createMemo<{ label: string; score: string }>(previous => {
       const game = props.game;
       const line = lines()[index];
-      if (!game || !line) return previous;
+      if (!line) return previous;
       return { label: notation(game, line.move), score: scoreText(line) };
     }, { label: "", score: "" });
 
@@ -100,7 +100,7 @@ function Suggestions(props: EvaluationProps & { milliseconds: number }) {
 
   return (
     <>
-      <Show when={props.game && !failed()} fallback={
+      <Show when={!failed()} fallback={
         <div class={[styles.evaluationStatus, failed() && gameStyles.errorBorder].filter(Boolean).join(" ")} />
       }>
         <div class={styles.bar} role="img" aria-busy={loading()} aria-label={outcomes()?.label ?? "Evaluating…"} title={outcomes()?.label}>

@@ -7,6 +7,8 @@ import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
+import { createWorkout } from "./analysis/Workout";
+import type { WorkoutStep } from "./analysis/Workout";
 import { Analysis } from "./analysis/Analysis";
 import { drillAttempt, repertoireAttempt } from "./attempts";
 import { Board } from "./board/Board";
@@ -51,6 +53,7 @@ const sessionTools = {
   program: "Programs",
   drill: "Drills",
   explore: "Explore",
+  workout: "Workout",
 } as const;
 
 type HistoryState = Readonly<{
@@ -60,6 +63,7 @@ type HistoryState = Readonly<{
     | { kind: "drill"; selection: DrillSession; finish: () => void }
     | { kind: "puzzle" | "program"; solution: Solution }
     | { kind: "opening"; training: TrainingLine; finish: () => void }
+    | { kind: "workout"; step: WorkoutStep }
     | { kind: "explore" };
 }>;
 
@@ -105,7 +109,18 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const openingsVisible = () => tool() === "Repertoire";
   const drillsVisible = () => tool() === "Drills";
-  const practicing = () => puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
+  const activeWorkout = createMemo(() => {
+    const current = session();
+    if (tool() === "Workout" && current?.kind === "workout") return current.step;
+  });
+  const workout = createWorkout(props.computerOptions.analyze, line, bottom, activeWorkout, step => {
+    start({ line: [step.item.game], cursor: 0, session: { kind: "workout", step } });
+    setFlipped(step.item.game.position.turn === "black");
+  }, () => {
+    restore();
+    setTool("Workout");
+  });
+  const practicing = () => !!activeWorkout() || puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
   const activeDrill = createMemo(() => {
     const current = session();
     if (drillsVisible() && current?.kind === "drill") return current.selection;
@@ -131,6 +146,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const boardInput = createMemo(() => {
     if (trainer.enabled()) return trainer.canAnswer() ? "enabled" : "disabled";
     if (editor.unlocked()) return "enabled";
+    if (activeWorkout() && (cursor() || workout.solved())) return "disabled";
     if (game().result || (activeOpening() && openingBook.book() === undefined)) return "disabled";
     if (opponentTurn() || openings.reply()) return "select";
     return "enabled";
@@ -189,7 +205,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFlipped(saved.flipped);
   }
 
-  function selectTool(selected: Tool) {
+  function selectTool(selected: Tool, source?: "icon") {
     const next = selected === tool() ? "Play" : selected;
     if (next === tool()) return computer.stop();
     batch(() => {
@@ -198,6 +214,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       if (tool() === "Play") computer.stop();
       if (next === "Editor") editor.open();
       if (next === "Coordinates") trainer.open();
+      if (next === "Analysis" && source === "icon" && !moveCount()) return setTool("Evaluation");
       if (next === "Analysis") void openingBook.load();
       if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", true);
       setTool(next);
@@ -257,6 +274,11 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     shortcuts.handleShortcut(event, key, promoting());
     if (event.defaultPrevented || editor.unlocked()) return;
     if (key === "s" && !promoting()) {
+      if (tool() === "Workout" && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) batch(workout.advance);
+        return;
+      }
       if (!trainer.enabled() && !practicing()) return;
       event.preventDefault();
       if (event.repeat) return;
@@ -306,8 +328,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       return false;
     }
     keyboard.clear();
-    computer.manualMove(next);
-    record(next);
+    const answer = workout.answer(next);
+    if (answer !== "failure") {
+      computer.manualMove(next);
+      record(next);
+    }
+    if (answer) setFeedback(answer);
     return true;
   }
 
@@ -379,8 +405,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <keyboard.Controls />
         </div>
       </div>
-      <shortcuts.Panels inert={promoting()} selected={tool()} select={selectTool} programs={!!progress.profile}
-        hasMoves={moveCount() > 0} progress={
+      <shortcuts.Panels inert={promoting()} selected={tool()} select={selectTool}
+        programs={!!progress.profile} progress={
         <Show when={localPlay()}>
           <aside class={styles.progress} aria-label="Training progress">
             <StatsPanel progress={progress} />
@@ -447,6 +473,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </ToolPanel>
         <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
           book={openingBook.book()} />
+        <workout.Panel />
         <settings.Panel />
       </shortcuts.Panels>
       <Show when={settings.nightLight() > 0}>

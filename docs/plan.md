@@ -75,7 +75,7 @@ Board moves and typed moves that omit the promotion piece share a pending move i
 
 #### Tool panels
 
-`ToolPanel.tsx` defines one row of eight SVG buttons in this order — Editor, Play, Puzzles, Drills, Openings, Coordinates, Analysis and Settings. Hover or keyboard focus shows the accessible name immediately. Each group remembers the last view selected. Puzzles offers Practice and Programs with a local profile. Openings pairs Explore with Repertoire. Analysis pairs Game with Position and opens Position when the line has no moves. Only the selected view runs its searches or practice actions.
+`ToolPanel.tsx` defines one row of eight SVG buttons in this order — Editor, Play, Puzzles, Drills, Openings, Coordinates, Analysis and Settings. Hover or keyboard focus shows the accessible name immediately. Each group remembers the last view selected. Puzzles offers Practice and Programs with a local profile. Openings pairs Explore with Repertoire. Analysis pairs Game with Position. Its icon opens Position if the line has no moves after applying any editor changes. The A and V shortcuts always request Game and Position respectively. Only the selected view runs its searches or practice actions.
 
 `GameView.tsx` starts on Play. Selecting the active icon returns to Play. Play combines computer controls, history, draw claims, Undo and Previous board. Position evaluation, Repertoire, active drills and free puzzle practice also show history. Explore and Game analysis use the available height for their lists. Stats has its own toggle and starts open only in the three-column layout.
 
