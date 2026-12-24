@@ -28,13 +28,15 @@ function grade(game: Game, best: Candidate, change: number): Quality {
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candidate>, book?: OpeningBook | null) {
   const positions: AnalyzedPosition[] = [];
   const pending = new Set<Game>();
+  let lastBook = 0;
   let completed = 0;
 
   // Consecutive moves share a position. A deviation also needs the last book position.
   for (const [index, game] of line.entries()) {
     if (!index) continue;
     if (!game.previous) throw new Error("Missing move history.");
-    if (book && isBookMove(book, game)) {
+    if (index === lastBook + 1 && book && isBookMove(book, game)) {
+      lastBook = index;
       completed++;
       continue;
     }
@@ -47,9 +49,9 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candida
   if (pending.size) return { positions, pending, completed };
 
   for (const [index, game] of line.entries()) {
-    const known = index > 0 && book && isBookMove(book, game);
+    const known = index > 0 && index <= lastBook;
     const best = results.get(game);
-    if (!best && !game.result) {
+    if (index < lastBook || lastBook === line.length - 1) {
       positions.push({ quality: known ? "Book" : undefined });
       continue;
     }

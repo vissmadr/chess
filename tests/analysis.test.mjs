@@ -43,9 +43,11 @@ test("a book line needs no searches until a deviation needs a baseline", () => {
   assert.equal(review().positions[2].score, "+0.30");
   assert.equal(review().positions[3].quality, "Blunder");
   assert.equal(review().pending.size, 0);
+  line.pop();
+  assert.equal(review().positions[2].score, undefined);
 });
 
-test("analysis can return to the book after a transposition", () => {
+test("analysis keeps grading after a transposition back into theory", () => {
   const start = createGame();
   const white = play(start, "g1f3");
   const black = play(white, "d7d5");
@@ -57,9 +59,14 @@ test("analysis can return to the book after a transposition", () => {
   const book = openingBook(white, black, knight, play(knight, "c2c4"));
   const results = new WeakMap([[black, result(black, 0)], [transposed, result(transposed, 0)]]);
   const line = [start, white, black, transposed, reply, continuation];
+  const partial = reviewLine(line, results, book);
+  assert.deepEqual([...partial.pending], [reply, continuation]);
+  assert.equal(partial.completed, 3);
+  results.set(reply, result(reply, 0));
+  results.set(continuation, result(continuation, 0));
   const review = reviewLine(line, results, book);
   assert.equal(review.pending.size, 0);
-  assert.deepEqual(review.positions.map(p => p.quality), [undefined, "Book", "Book", "Good", "Book", "Book"]);
+  assert.deepEqual(review.positions.map(p => p.quality), [undefined, "Book", "Book", "Good", "Good", "Good"]);
 });
 
 test("analysis schedules each position once and publishes all grades after out-of-order results", () => {

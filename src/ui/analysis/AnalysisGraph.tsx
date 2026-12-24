@@ -18,27 +18,20 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
   const point = () => props.positions[index()];
   const x = (i: number) => 100 * i / last();
   const y = (advantage: number) => 50 - advantage * .44;
-  const areas = createMemo(() => {
-    // Keep unscored book moves out of the evaluation curve, including after transpositions.
-    type Run = { start: number; end: number; points: string };
-    const runs: Run[] = [];
-    let run: Run | undefined;
+  const area = createMemo(() => {
+    let start: number | undefined;
+    let points = "";
     for (const [i, position] of props.positions.entries()) {
-      if (position.advantage === undefined) {
-        run = undefined;
-        continue;
-      }
+      if (position.advantage === undefined) continue;
       const height = y(position.advantage);
-      if (!run) {
-        const start = i === 0 ? -5 : x(i);
-        run = { start, end: start, points: `${start},100 ${start},${height}` };
-        runs.push(run);
+      if (start === undefined) {
+        start = i === 0 ? -5 : x(i);
+        points = `${start},100 ${start},${height}`;
       }
-      run.end = i === last() ? 105 : x(i);
-      run.points += ` ${x(i)},${height}`;
-      if (i === last()) run.points += ` 105,${height}`;
+      points += ` ${x(i)},${height}`;
+      if (i === last()) points += ` 105,${height} 105,100`;
     }
-    return runs;
+    if (start !== undefined) return { start, points };
   });
   const marker = () => x(props.cursor) + "%";
 
@@ -63,18 +56,14 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
       </div>
       <div class={styles.graph}>
         <svg width="100%" height="100%" aria-hidden="true">
-          <Show when={areas().length > 0}>
+          <Show when={area()}>{curve => (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">
               <g class={styles.area}>
-                <Index each={areas()}>{area => (
-                  <>
-                    <rect x={area().start} width={area().end - area().start} height="100" fill="#40474d" />
-                    <polygon points={area().points + " " + area().end + ",100"} fill="#f3f2ea" />
-                  </>
-                )}</Index>
+                <rect x={curve().start} width={105 - curve().start} height="100" fill="#40474d" />
+                <polygon points={curve().points} fill="#f3f2ea" />
               </g>
             </svg>
-          </Show>
+          )}</Show>
           <line x2="100%" y1="50%" y2="50%" stroke="#8f999f" stroke-dasharray="3 3" />
           <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
             fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />

@@ -96,7 +96,7 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps. Analysis shows the most recent opening name and variation, including when you reach the position in a different move order.
 
-Analysis skips searches inside book lines. Bronze dots on the center line without a score mark unevaluated positions. At a deviation, the engine evaluates both sides of the move to measure its cost.
+Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. Bronze dots on the center line without a score mark unevaluated positions. At a deviation, the engine evaluates both sides of the move to measure its cost.
 
 Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. Select a move to see its grade in words. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
@@ -116,7 +116,7 @@ Play on the board or type a move. **Hint** identifies a piece and **Show move** 
 
 **Explore** follows the current board. Switch back to **Repertoire** to resume practice. Hover over a reply to preview it or click to play. The arrows step through history. **Load line** jumps to a variation from the King’s Indian Attack, King’s Indian Defense or Pirc Defense. To practice a variation, step back to a position you want to try and choose your color in Repertoire.
 
-The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves match the Analysis book.
+The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves show book choices for the displayed position, even after Analysis has started grading moves.
 
 The bundled data covers 3,865 lines from [Lichess openings](https://github.com/lichess-org/chess-openings) and 265,100 [Lichess broadcast games](https://database.lichess.org/#broadcasts) with both players rated 2200–2999. The sample includes online and over-the-board games from January 2020 through November 2026. See [data credits and licenses](public/openings/CREDITS.txt) and [rebuild instructions](docs/plan.md#opening-data).
 
