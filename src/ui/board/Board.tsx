@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, Index, on, onCleanup, onMount, 
 
 import type { OpeningHint } from "../../openings/training.ts";
 import { createDrawLoop, drawBoard } from "./canvas";
+import type { Scene } from "./three/scene";
 import type { CoordinateMode } from "./canvas";
 import { orient, squareCenter } from "./geometry";
 import type { BoardPoint } from "./geometry";
@@ -28,6 +29,8 @@ const ranks = Array.from({ length: boardSize }, (_, index) => index);
 
 export function Board(props: {
   config: BoardConfig;
+  tilt: number;
+  on3DFailure: () => void;
   pieceBrightness: number;
   pieceSize: number;
   game: Game;
@@ -100,10 +103,12 @@ export function Board(props: {
     return squareCenter(orient(index, props.flipped));
   }
 
+  const [scene, setScene] = createSignal<Scene>();
+  const angle = () => props.tilt * Math.PI / 180;
   const { requestDraw, cancelDraw } = createDrawLoop((time) => {
     const devicePixels = canvasWidth * window.devicePixelRatio;
     // Whole device pixels per square keep the painted edges crisp.
-    const pixels = Math.round(devicePixels / boardSize) * boardSize;
+    const pixels = Math.round((scene() ? Math.min(devicePixels, 1536) : devicePixels) / boardSize) * boardSize;
     if (!pixels) return false;
     if (canvas.width !== pixels || canvas.height !== pixels) {
       canvas.width = pixels;
@@ -154,7 +159,7 @@ export function Board(props: {
       movingPieces,
       impact,
       promotion,
-    });
+    }, scene(), angle());
     return hintOpacity < 1 || !!cursor?.moving || active;
   });
 
@@ -174,7 +179,7 @@ export function Board(props: {
     let resolution: MediaQueryList | undefined;
 
     function resize() {
-      canvasWidth = canvas.getBoundingClientRect().width;
+      canvasWidth = frame.getBoundingClientRect().width;
       requestDraw();
     }
 
@@ -186,7 +191,7 @@ export function Board(props: {
     }
 
     const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
+    observer.observe(frame);
     window.addEventListener("scroll", pointer.scroll, { capture: true, passive: true });
     watchResolution();
     onCleanup(() => {
@@ -196,8 +201,26 @@ export function Board(props: {
     });
   });
 
+  const use3D = createMemo(() => props.tilt > 0);
+  createEffect(on(use3D, enabled => {
+    if (!enabled) return;
+    let disposed = false;
+    onCleanup(() => {
+      disposed = true;
+      scene()?.dispose();
+      setScene(undefined);
+    });
+    import("./three/scene").then(({ createScene }) => {
+      if (!disposed) setScene(createScene(props.on3DFailure));
+    }).catch(error => {
+      if (disposed) return;
+      console.error("Could not start 3D board.", error);
+      props.on3DFailure();
+    });
+  }));
+
   createEffect(on([
-    selection, palette, () => props.pieceSize, () => props.openingHint, () => props.config.appearance,
+    scene, angle, selection, palette, () => props.pieceSize, () => props.openingHint, () => props.config.appearance,
     () => props.coordinates, () => props.preview, () => props.training,
   ], requestDraw));
   const boardState = () => ({
@@ -345,8 +368,12 @@ export function Board(props: {
 
   return (
     <div ref={frame} class={styles.frame} data-feedback={props.feedback}
+      style={{ "--projection": scene() ? String(Math.cos(angle())) : undefined }}
+      data-tilted={scene() ? "" : undefined}
       onContextMenu={event => event.preventDefault()}>
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={canvas} class={styles.surface} aria-hidden="true" />
+      {scene()?.pieces}
+      {scene()?.overlay}
       <div
         class={styles.board}
         role="grid"
@@ -414,7 +441,9 @@ export function Board(props: {
         </div>
       </Show>
       <Show when={pending()}>{move => (
-        <PromotionPicker destination={orient(move().to, props.flipped)} turn={props.game.position.turn} input={props.promotion} />
+        <div class={styles.picker}>
+          <PromotionPicker destination={orient(move().to, props.flipped)} turn={props.game.position.turn} input={props.promotion} />
+        </div>
       )}</Show>
     </div>
   );

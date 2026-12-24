@@ -402,7 +402,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       <div class={styles.table}>
         <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
         {playerStrip(flipped() ? "white" : "black")}
-        <Board config={settings.config()} pieceBrightness={settings.pieceBrightness()} pieceSize={settings.pieceSize()}
+        <Board tilt={settings.boardTilt()} on3DFailure={settings.fallback}
+          config={settings.config()} pieceBrightness={settings.pieceBrightness()} pieceSize={settings.pieceSize()}
           game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           played={history().played} input={practice.boardAction() ?? boardInput()} editor={editor.board()}
           training={trainingCoordinates() ? trainer.board() : undefined}
@@ -478,6 +479,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           milliseconds={settings.milliseconds()} book={openingBook.book()} />
         <workout.Panel />
         <settings.Panel />
+        <Show when={settings.unavailable()}>
+          <ErrorNotice message="3D board unavailable. Switched to 2D." />
+        </Show>
       </shortcuts.Panels>
       <Show when={settings.nightLight() > 0}>
         <div class={styles.nightLight} aria-hidden="true" style={{ opacity: settings.nightLight() / 100 }} />

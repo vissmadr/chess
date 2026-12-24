@@ -6,6 +6,7 @@ import { coordinateLabel } from "../coordinate-training";
 import type { CoordinateAnswer, TrainingMode } from "../coordinate-training";
 import { orient, squareCenter } from "./geometry";
 import type { MovingPiece } from "./piece-transitions";
+import type { Scene } from "./three/scene";
 import type { PiecePalette } from "./piece-art";
 import { drawFragments, drawPiece } from "./piece-art";
 
@@ -14,7 +15,7 @@ const squareMiddle = squareSize / 2;
 
 export type CoordinateMode = "none" | "edges" | "all";
 
-type BoardDrawing = {
+export type BoardDrawing = {
   palette: PiecePalette;
   pieceScale: number;
   selected: number | null;
@@ -143,6 +144,8 @@ export function drawBoard(
   squares: BoardSquares | null,
   appearance: BoardConfig["appearance"],
   drawing: BoardDrawing,
+  scene: Scene | undefined,
+  angle: number,
 ) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Chess requires a 2D canvas context.");
@@ -155,11 +158,12 @@ export function drawBoard(
   const scale = canvas.width / (boardSize * squareSize);
   const step = canvas.width / boardSize;
 
+  const overlay = scene?.foreground(canvas.width, drawing) ?? context;
   const setPieceTransform = (x: number, y: number, animationScale = 1) => {
     const size = drawing.pieceScale * animationScale;
     const offsetX = (x - size / 2) * step;
     const offsetY = (y - size / 2) * step;
-    context.setTransform(scale * size, 0, 0, scale * size, offsetX, offsetY);
+    overlay.setTransform(scale * size, 0, 0, scale * size, offsetX, offsetY);
   };
 
   const moveDotRadius = squareSize * appearance.moveDotRadiusPercent / 100;
@@ -169,9 +173,10 @@ export function drawBoard(
   const centered = drawing.coordinates === "all";
   const mode = drawing.training?.mode ?? "Squares";
   const answer = drawing.training?.feedback;
-  context.font = centered ? "bold 40px system-ui" : "bold 14px system-ui";
-  context.textAlign = centered ? "center" : "left";
-  context.textBaseline = centered ? "middle" : "alphabetic";
+  if (centered) overlay.font = "bold 40px system-ui";
+  else context.font = "bold 14px system-ui";
+  overlay.textAlign = centered ? "center" : "left";
+  overlay.textBaseline = centered ? "middle" : "alphabetic";
   for (let row = 0; row < boardSize; row++) {
     for (let column = 0; column < boardSize; column++) {
       const index = orient(row * boardSize + column, drawing.flipped);
@@ -240,30 +245,37 @@ export function drawBoard(
         if (column === 0) context.fillText(squareName(index).charAt(1), 4, 15);
         if (row === boardSize - 1) context.fillText(squareName(index).charAt(0), 87, 95);
       }
-      if (piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) {
+      if (!scene && piece && !drawing.movingPieces.some((moving) => moving.hiddenSquare === index)) {
         setPieceTransform(column + 0.5, row + 0.5);
         drawPiece(context, piece, drawing.palette);
-        if (centered) context.setTransform(scale, 0, 0, scale, column * step, row * step);
       }
       if (centered) {
+        overlay.setTransform(scale, 0, 0, scale, column * step, row * step);
         const label = coordinateLabel(mode, index);
         if (piece) {
-          context.strokeStyle = lightBackground ? appearance.darkSquareLabelColor : appearance.lightSquareLabelColor;
-          context.lineWidth = 6;
-          context.lineJoin = "round";
-          context.strokeText(label, squareMiddle, squareMiddle);
+          overlay.strokeStyle = lightBackground ? appearance.darkSquareLabelColor : appearance.lightSquareLabelColor;
+          overlay.lineWidth = 6;
+          overlay.lineJoin = "round";
+          overlay.strokeText(label, squareMiddle, squareMiddle);
         }
-        context.fillStyle = labelColor;
-        context.fillText(label, squareMiddle, squareMiddle);
+        overlay.fillStyle = labelColor;
+        overlay.fillText(label, squareMiddle, squareMiddle);
       }
     }
   }
+
+  if (scene) scene.draw(context, squares, drawing, angle);
 
   if (drawing.promotion) {
     const { square, progress } = drawing.promotion;
     const position = squareCenter(orient(square, drawing.flipped));
     setPieceTransform(position.x, position.y);
-    drawPromotion(context, progress);
+    drawPromotion(overlay, progress);
+  }
+
+  if (scene) {
+    if (drawing.preview) drawPreview(overlay, step, drawing.preview, drawing.flipped);
+    return;
   }
 
   if (drawing.impact) {

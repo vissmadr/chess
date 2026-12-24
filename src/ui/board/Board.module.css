@@ -13,7 +13,7 @@
   --flash: #f53e42;
 }
 
-.frame[data-feedback] {
+.frame[data-feedback]:not([data-tilted]) {
   outline: 3px solid transparent;
   animation: flashBorder 800ms ease-out;
 }
@@ -32,9 +32,44 @@
   pointer-events: none;
 }
 
-.board {
+.board, .picker {
   position: absolute;
   inset: 0;
+}
+
+.frame[data-tilted] > :is(canvas, .board, .picker) {
+  inset: 1.6%;
+  width: 96.8%;
+  height: 96.8%;
+  transform: scaleY(var(--projection));
+}
+
+.frame[data-tilted] > canvas[data-pieces] {
+  transform: none;
+}
+
+.frame[data-tilted] .surface {
+  border-radius: .2rem;
+  color: #514333;
+  box-shadow:
+    0 0 0 .23cqi #2a2520,
+    0 0 0 .41cqi #b3a17d,
+    0 0 0 1.22cqi currentColor,
+    0 0 0 1.36cqi #81715a,
+    0 1.25cqi 0 1.36cqi #30271f,
+    0 1.42cqi 0 1.36cqi #151312,
+    0 2cqi 1.4cqi 1cqi #0007;
+}
+
+.frame[data-tilted][data-feedback] .surface {
+  animation: flashRim 800ms ease-out;
+}
+
+@keyframes flashRim {
+  0%, 35% { color: var(--flash); }
+}
+
+.board {
   display: grid;
   grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
   direction: ltr;
@@ -106,7 +141,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .frame[data-feedback],
+  .frame[data-feedback]:not([data-tilted]),
+  .frame[data-tilted][data-feedback] .surface,
   .prompt span {
     animation-timing-function: step-end;
   }

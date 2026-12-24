@@ -10,7 +10,8 @@ import {
 } from "../src/ui/coordinate-training.ts";
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
-import { squareCenter as center } from "../src/ui/board/geometry.ts";
+import { boardPointAt, squareAt, squareCenter as center } from "../src/ui/board/geometry.ts";
+import { buildModels } from "../src/ui/board/three/models.ts";
 import { createBoardPointer } from "../src/ui/board/pointer.ts";
 import { createPieceTransitions } from "../src/ui/board/piece-transitions.ts";
 import { play } from "./fixtures.mjs";
@@ -39,6 +40,45 @@ test("board settings reject unknown fields, unsafe timer delays, invalid colors 
   ]) {
     const invalid = { ...config, [section]: { ...config[section], [key]: value } };
     assert.throws(() => parseBoardConfig(invalid), new RegExp(section + "\\." + key));
+  }
+});
+
+test("tilted board bounds map every projected square center and reject the margins", () => {
+  for (const degrees of [22, 34, 42]) {
+    const width = 581.5;
+    const height = width * Math.cos(degrees * Math.PI / 180);
+    const left = 20.25, top = 60.5 + (width - height) / 2;
+    const canvas = { getBoundingClientRect: () => ({ top, left, width, height }) };
+    for (let index = 0; index < 64; index++) {
+      const { x, y } = center(index);
+      const point = boardPointAt(canvas, left + x * width / 8, top + y * height / 8);
+      assert.equal(squareAt(point), index);
+    }
+    assert.equal(squareAt(boardPointAt(canvas, left + 10, top - 1)), null);
+    assert.equal(squareAt(boardPointAt(canvas, left + 10, top + height + 1)), null);
+  }
+});
+
+test("3D models have valid triangle strips and unit normals for all six pieces", () => {
+  const { vertices, indices, ranges } = buildModels();
+  assert.deepEqual([...ranges.keys()].sort(), ["B", "K", "N", "P", "Q", "R"]);
+  assert.ok(vertices.every(Number.isFinite));
+  for (let i = 3; i < vertices.length; i += 6) {
+    assert.ok(Math.abs(Math.hypot(vertices[i], vertices[i + 1], vertices[i + 2]) - 1) < 1e-6);
+  }
+  for (const { first, count } of ranges.values()) {
+    assert.ok(count > 3 && first + count <= indices.length);
+    let length = 0;
+    for (const index of indices.subarray(first, first + count)) {
+      if (index === 0xffff) {
+        assert.ok(length >= 3);
+        length = 0;
+      } else {
+        assert.ok(index < vertices.length / 6);
+        length++;
+      }
+    }
+    assert.equal(length, 0);
   }
 });
 

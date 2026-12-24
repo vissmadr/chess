@@ -14,7 +14,16 @@
   width: 100%;
   aspect-ratio: 1;
   border-radius: .2rem;
+}
+
+.presets span:empty {
   background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0);
+}
+
+.mode {
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
 
 .engine {
