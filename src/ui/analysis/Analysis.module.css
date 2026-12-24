@@ -22,8 +22,7 @@
 
 .review [role="group"] {
   position: relative;
-  /* Reserve the rows so the graph and slider stay put as moves appear. */
-  grid-template-rows: repeat(var(--rows), minmax(2rem, auto));
+  grid-auto-rows: minmax(2rem, auto);
   min-height: 0;
   max-height: 12rem;
   overflow: auto;
@@ -149,10 +148,6 @@
     transition-property: opacity, color, background-color, border-color;
   }
 
-  .graph clipPath rect {
-    transition: width .22s ease-in-out;
-  }
-
   .graph circle {
     transition: opacity .18s ease-in-out, r .18s ease-out, fill .18s ease-in-out;
   }
@@ -165,7 +160,7 @@
     transition: none;
   }
 
-  .review[data-clearing="true"] [role="group"] > *,
+  .review[data-clearing="true"] button small,
   .review[data-clearing="true"] .readout > :not(:first-child),
   .review[data-clearing="true"] :is(.area, circle) {
     opacity: 0;

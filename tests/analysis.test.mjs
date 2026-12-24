@@ -26,22 +26,23 @@ test("a book line needs no searches until a deviation needs a baseline", () => {
   const results = new WeakMap();
   const book = openingBook(white, black);
   const review = () => reviewLine(line, results, book);
-  assert.equal(review().next, undefined);
+  assert.equal(review().pending.size, 0);
   assert.equal(review().completed, 2);
   assert.deepEqual(review().positions, [{ quality: undefined }, { quality: "Book" }, { quality: "Book" }]);
-  assert.equal(reviewLine(line, results, null).next, start);
+  assert.deepEqual([...reviewLine(line, results, null).pending], line);
 
   const deviation = play(black, "e1e2");
   line.push(deviation);
-  assert.equal(review().next, black);
+  assert.deepEqual([...review().pending], [black, deviation]);
   assert.equal(review().completed, 2);
   results.set(black, result(black, 30));
-  assert.equal(review().next, deviation);
+  assert.deepEqual([...review().pending], [deviation]);
+  assert.deepEqual(review().positions, []);
+  results.set(deviation, result(deviation, -300));
   assert.equal(review().positions[2].quality, "Book");
   assert.equal(review().positions[2].score, "+0.30");
-  results.set(deviation, result(deviation, -300));
   assert.equal(review().positions[3].quality, "Blunder");
-  assert.equal(review().next, undefined);
+  assert.equal(review().pending.size, 0);
 });
 
 test("analysis can return to the book after a transposition", () => {
@@ -57,40 +58,36 @@ test("analysis can return to the book after a transposition", () => {
   const results = new WeakMap([[black, result(black, 0)], [transposed, result(transposed, 0)]]);
   const line = [start, white, black, transposed, reply, continuation];
   const review = reviewLine(line, results, book);
-  assert.equal(review.next, undefined);
+  assert.equal(review.pending.size, 0);
   assert.deepEqual(review.positions.map(p => p.quality), [undefined, "Book", "Book", "Good", "Book", "Book"]);
 });
 
-test("a fresh analysis starts empty and adds one grade per move after the baseline", () => {
+test("analysis schedules each position once and publishes all grades after out-of-order results", () => {
   const start = createGame();
   const white = play(start, "e2e4");
   const black = play(white, "c7c5");
   const line = [start, white, black];
   const results = new WeakMap();
-  const empty = { positions: [], next: start, completed: 0 };
+  const empty = { positions: [], pending: new Set(line), completed: 0 };
   assert.deepEqual(reviewLine(line, results), empty);
 
-  results.set(start, result(start, 15));
-  const baseline = reviewLine(line, results);
-  assert.equal(baseline.completed, 0);
-  assert.equal(baseline.next, white);
-  assert.equal(baseline.positions.length, 1);
-
+  results.set(black, result(black, 20));
+  assert.deepEqual([...reviewLine(line, results).pending], [start, white]);
   results.set(white, result(white, 10));
   const partial = reviewLine(line, results);
-  assert.equal(partial.next, black);
+  assert.deepEqual([...partial.pending], [start]);
   assert.equal(partial.completed, 1);
-  assert.equal(partial.positions[1].score, "+0.10");
+  assert.deepEqual(partial.positions, []);
 
-  results.set(black, result(black, 20));
+  results.set(start, result(start, 15));
   const finished = reviewLine(line, results);
-  assert.equal(finished.next, undefined);
+  assert.equal(finished.pending.size, 0);
   assert.equal(finished.completed, 2);
-  assert.equal(finished.positions[2].score, "+0.20");
+  assert.deepEqual(finished.positions.map(p => p.score), ["+0.15", "+0.10", "+0.20"]);
   assert.deepEqual(reviewLine(line, new WeakMap()), empty);
 
   const branch = play(white, "e7e5");
-  assert.equal(reviewLine([start, white, branch], results).next, branch);
+  assert.deepEqual([...reviewLine([start, white, branch], results).pending], [branch]);
 });
 
 test("each player is graded on lost expected points from their own side", () => {
@@ -110,9 +107,10 @@ test("each player is graded on lost expected points from their own side", () => 
 test("checkmate and draws finish the graph without another search", () => {
   const before = play(createGame(), "f2f3", "e7e5", "g2g4");
   const mate = play(before, "d8h4");
+  assert.deepEqual([...reviewLine([before, mate], new WeakMap()).pending], [before]);
   const results = new WeakMap([[before, { move: mate.lastMove, score: -1, mate: true }]]);
   const review = reviewLine([before, mate], results, openingBook(mate));
-  assert.equal(review.next, undefined);
+  assert.equal(review.pending.size, 0);
   assert.equal(review.completed, 1);
   assert.equal(review.positions[0].score, "−M1");
   assert.deepEqual(review.positions[1], { score: "0–1", advantage: -100, quality: "Best" });
@@ -121,7 +119,7 @@ test("checkmate and draws finish the graph without another search", () => {
   const draw = play(endgame, "a1b1");
   results.set(endgame, result(endgame, 0));
   const drawn = reviewLine([endgame, draw], results);
-  assert.equal(drawn.next, undefined);
+  assert.equal(drawn.pending.size, 0);
   assert.equal(drawn.positions[1].advantage, 0);
   assert.equal(drawn.positions[1].score, "½–½");
 });

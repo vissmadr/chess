@@ -1,6 +1,6 @@
 # Chess Project Plan
 
-Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules are implemented here. Lozza 12 runs in a local worker.
+Build a standalone chess app now and fold it into the personal website later. Use TypeScript, SolidJS and Vite with a small dependency footprint. The rules are implemented here. Each Lozza 12 search runs in its own local worker.
 
 ## Boundaries
 
@@ -101,7 +101,7 @@ The board routes square activations to the trainer, including in finished games.
 
 `src/engines/types.ts` defines the search contract. An engine receives an immutable game snapshot and an `AbortSignal`. It returns a move or a draw claim. To swap engines, implement `EngineSearch` in a separate adapter and bind it to a preset in `src/engines/presets.ts`. Each preset supplies a label and a search function. The options also supply the default slider index and independent analysis function. Keep engine settings and worker details in the adapter and presets. See [the README](../README.md#playing) for the bundled engine’s source and license.
 
-`src/engines/presets.ts` defines six difficulty levels for the same Lozza 12 worker. Normal is the default. Each search stops at the depth limit or time budget, whichever comes first.
+`src/engines/presets.ts` defines six difficulty levels for Lozza 12. Normal is the default. Each search stops at the depth limit or time budget, whichever comes first.
 
 | Level | Depth in plies | Budget per move | Chance of requesting another move | Candidate ranks |
 | --- | ---: | ---: | ---: | --- |
@@ -130,13 +130,13 @@ Outcome percentages are a heuristic, not calibrated statistics. For each color w
 
 ### Game analysis
 
-`Analysis.tsx` reviews the entire recorded line from the initial position through the last move. Before the first move, the panel shows only the time slider. It requests one position at a time through `Analyze` while open and uses the rules result for finished positions. The graph in `AnalysisGraph.tsx` and the shared move list in `History.tsx` use the same cursor as Moves. The graph uses a range input for pointer and keyboard navigation. Editing and coordinate training disable navigation.
+`Analysis.tsx` reviews the entire recorded line from the initial position through the last move. Before the first move, the panel shows only the time slider. The graph in `AnalysisGraph.tsx` and the shared move list in `History.tsx` use the same cursor as Moves. The graph uses a range input for pointer and keyboard navigation. Editing and coordinate training disable navigation.
 
-Each pass stores the best candidate for each immutable game snapshot in a weak map. This keeps repetition history distinct and lets branches reuse their shared prefix. Closing the panel cancels the active request. Navigating and appending moves leave a search running as long as its position is still next. Analysis and Evaluation each own their time setting and share the slider and default in `SearchTime.tsx`. Committing a change to the Analysis slider cancels the current request, clears the pass and starts from the initial position. `game-analysis.ts` grades the consecutive positions available so far. A move outside the book shows a spinner until both adjacent positions are scored. The list reveals each move as its turn arrives, with the spinner in place of its score. Scores meet in the center of the two columns. The graph fills in alongside the list. A failed search offers a retry.
+`reviewLine` in `game-analysis.ts` collects the positions on both sides of each non-book move in a set. Adjacent moves share a search. A deviation needs the last book position as a baseline. Transpositions can rejoin the book. Finished positions use the rules result. If the opening files fail to load, Analysis grades the whole game with the engine.
 
-Move labels, scores and dots fade in over 180 ms. The list follows progress up to the selected move and keeps that move in view as analysis continues. The graph reveals each new segment over 220 ms. The position marker eases between selections and tracks a drag directly. On a time change the outgoing results fade out over 180 ms while the next search starts. Reduced motion makes these changes immediate.
+Analysis runs independent `Analyze` requests in parallel. The limit is one less than the browser’s logical processor count, with a minimum of one and a maximum of eight. Each finished search frees a slot immediately. Solid’s `mapArray` keeps searches keyed by immutable game snapshot so navigation, appending and branching preserve work on shared positions. A weak map stores the best candidate per snapshot and keeps different repetition histories distinct. Closing the panel or a search failure cancels outstanding requests. Reopening or retrying reuses completed searches. Analysis and Evaluation each own their time setting and share the slider and default in `SearchTime.tsx`. Committing a new Analysis time cancels all its searches and clears its scores.
 
-For a book move, `reviewLine` can advance without an engine score. It requests a baseline on the last book position before a deviation. A position reached by transposition can rejoin the book. The graph draws separate areas for consecutive scores and puts unscored book markers on its center line. If the opening files fail to load, Analysis grades the whole game with the engine.
+The full move list is available during analysis. The header counts book moves and moves with both positions scored, regardless of completion order. Once all required results are available, `reviewLine` grades the entire line and the graph and scores appear together. The graph draws separate areas for consecutive scores and puts unscored book markers on its center line. The list keeps the selected move in view. The position marker eases between selections and tracks a drag directly. On a time change the outgoing results fade out over 180 ms while the next searches start. Reduced motion makes these changes immediate.
 
 The graph plots White’s estimated win percentage minus Black’s using the same heuristic as Evaluation in `scores.ts`. Checkmate and the engine’s first choice earn Best. For other moves the player’s expected score is the win percentage plus half the draw percentage. Drops of at least 5, 10 and 20 percentage points give Inaccuracy, Mistake and Blunder respectively. Smaller losses and gains give Good. See [Analysis](../README.md#analysis) for controls and colors.
 

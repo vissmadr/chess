@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, createUniqueId, Index, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Index, Show } from "solid-js";
 import { lastMoveText } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
 import type { AnalyzedPosition } from "./game-analysis";
@@ -12,7 +12,6 @@ function moveLabel(game: Game | undefined, index: number) {
 }
 
 export function AnalysisGraph(props: HistoryProps & { positions: readonly AnalyzedPosition[] }) {
-  const clip = createUniqueId();
   const [hover, setHover] = createSignal<number>();
   const last = () => props.line.length - 1;
   const index = () => Math.min(hover() ?? props.cursor, last());
@@ -41,7 +40,6 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
     }
     return runs;
   });
-  const end = () => props.positions.length === props.line.length ? 105 : x(props.positions.length - 1);
   const marker = () => x(props.cursor) + "%";
 
   // The range clamps the value immediately, so extend it first when a move is added.
@@ -67,10 +65,7 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
         <svg width="100%" height="100%" aria-hidden="true">
           <Show when={areas().length > 0}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">
-              <clipPath id={clip}>
-                <rect x="-5" width={end() + 5} height="100" />
-              </clipPath>
-              <g class={styles.area} clip-path={`url(#${clip})`}>
+              <g class={styles.area}>
                 <Index each={areas()}>{area => (
                   <>
                     <rect x={area().start} width={area().end - area().start} height="100" fill="#40474d" />

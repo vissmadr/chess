@@ -85,7 +85,9 @@ Analysis skips searches inside book lines. Bronze dots on the center line withou
 
 Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. Select a move to see its grade in words. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-**Time** ranges from 250 to 3000 ms per position and starts at 750 ms. Changing the time in either direction clears the scores and graph and restarts analysis from the beginning. A spinner marks the move being analyzed. Each score and graph point appears as the engine finishes. Close the panel to pause and reopen it to resume.
+Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can browse the full move list while the header shows how many moves are ready. Scores, grades and the graph appear together when the review finishes.
+
+**Time** ranges from 250 to 3000 ms per position and starts at 750 ms. Changing it clears the results and starts a new review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
 ## Explore
 

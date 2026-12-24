@@ -27,24 +27,31 @@ function grade(game: Game, best: Candidate, change: number): Quality {
 
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candidate>, book?: OpeningBook | null) {
   const positions: AnalyzedPosition[] = [];
-  let next: Game | undefined;
-  function inBook(game: Game | undefined) {
-    return !!(book && game && isBookMove(book, game));
+  const pending = new Set<Game>();
+  let completed = 0;
+
+  // Consecutive moves share a position. A deviation also needs the last book position.
+  for (const [index, game] of line.entries()) {
+    if (!index) continue;
+    if (!game.previous) throw new Error("Missing move history.");
+    if (book && isBookMove(book, game)) {
+      completed++;
+      continue;
+    }
+    const hasBefore = results.has(game.previous);
+    const hasAfter = !!game.result || results.has(game);
+    if (!hasBefore) pending.add(game.previous);
+    if (!hasAfter) pending.add(game);
+    if (hasBefore && hasAfter) completed++;
   }
+  if (pending.size) return { positions, pending, completed };
 
   for (const [index, game] of line.entries()) {
-    const known = index > 0 && inBook(game);
+    const known = index > 0 && book && isBookMove(book, game);
     const best = results.get(game);
     if (!best && !game.result) {
-      const following = line[index + 1];
-      // Skipping a search leaves a gap in the graph. A deviation still needs a real baseline.
-      const nextInBook = inBook(following);
-      if (known || (index === 0 && nextInBook)) {
-        positions.push({ quality: known ? "Book" : undefined });
-        if (!following || nextInBook) continue;
-      }
-      next = game;
-      break;
+      positions.push({ quality: known ? "Book" : undefined });
+      continue;
     }
 
     const [white, black] = chances(game, best);
@@ -60,5 +67,5 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, Candida
     const outcome = game.result === "Checkmate" ? (white ? "1–0" : "0–1") : "½–½";
     positions.push({ score: best ? scoreText(best) : outcome, advantage, quality });
   }
-  return { positions, next, completed: Math.max(0, positions.length - 1) };
+  return { positions, pending, completed };
 }

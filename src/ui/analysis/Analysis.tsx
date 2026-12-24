@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, mapArray, onCleanup, Show } from "solid-js";
 import type { Analyze, Candidate } from "../../engines/types.ts";
 import { openingName } from "../../openings/index.ts";
 import type { OpeningBook } from "../../openings/index.ts";
@@ -32,10 +32,13 @@ export function Analysis(props: HistoryProps & {
     const current = props.line[props.cursor];
     if (open() && current && props.book) return openingName(props.book, current);
   });
-  // Appending moves keeps the same search alive while its snapshot is still next.
-  const next = createMemo(() => review().next);
-  const hasError = () => !!failed() && failed() === next();
-  const analyzing = () => !!next() && !hasError();
+  const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
+  const hasError = () => {
+    const game = failed();
+    return !!game && review().pending.has(game);
+  };
+  const analyzing = () => review().pending.size > 0 && !hasError();
+  const searches = () => hasError() ? [] : Array.from(review().pending).slice(0, limit);
 
   // Keep the outgoing pass visible only for its fade. The next search starts immediately.
   const [outgoing, setOutgoing] = createSignal<{ line: readonly Game[]; review: ReturnType<typeof review> }>();
@@ -44,19 +47,12 @@ export function Analysis(props: HistoryProps & {
     return pass?.line === props.line ? pass.review : undefined;
   };
   const displayed = () => fading() ?? review();
-  const visibleLine = createMemo(() => props.line.slice(0, displayed().completed + 2));
 
   createEffect(() => {
     if (!outgoing()) return;
     const timer = window.setTimeout(() => setOutgoing(undefined), 180);
     onCleanup(() => window.clearTimeout(timer));
   });
-
-  function reservedRows() {
-    const startsBlack = props.line[0]?.position.turn === "black";
-    const cells = count() + (startsBlack ? 1 : 0);
-    return Math.min(5, Math.ceil(cells / 2));
-  }
 
   function restart(value: number) {
     batch(() => {
@@ -69,14 +65,11 @@ export function Analysis(props: HistoryProps & {
     });
   }
 
-  createEffect(() => {
-    const game = next();
-    const budget = milliseconds();
-    if (!game || failed() === game) return;
+  function search(game: Game) {
     const controller = new AbortController();
     const { signal } = controller;
     onCleanup(() => controller.abort());
-    props.analyze(game, budget, signal).then(([best]) => {
+    props.analyze(game, milliseconds(), signal).then(([best]) => {
       if (signal.aborted) return;
       if (!best) throw new Error("Analysis returned no moves.");
       setResults(current => current.set(game, best));
@@ -85,7 +78,12 @@ export function Analysis(props: HistoryProps & {
       console.error("Game analysis failed.", error);
       setFailed(game);
     });
-  });
+  }
+
+  // Keep each search alive by snapshot as other workers finish or the line changes.
+  createEffect(mapArray(searches, game => {
+    createEffect(() => search(game));
+  }));
 
   return (
     <ToolPanel title="Analysis" enabled={open()} onToggle={() => {
@@ -99,10 +97,9 @@ export function Analysis(props: HistoryProps & {
         <Show when={open() && count() > 0}><small>{review().completed} / {count()}</small></Show>
       </>}>
       <Show when={count() > 0}>
-        <div class={styles.review} style={{ "--rows": reservedRows() }} data-clearing={!!fading()}
+        <div class={styles.review} data-clearing={!!fading()}
           inert={!props.canNavigate || !!fading()} aria-busy={loading() || analyzing()}>
-          <MoveList line={visibleLine()} cursor={props.cursor} go={props.go}
-            analysis={displayed().positions} analyzing={analyzing() && !fading()} />
+          <MoveList line={props.line} cursor={props.cursor} go={props.go} analysis={displayed().positions} />
           <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go} positions={displayed().positions} />
           <Show when={opening()}>{name => <small class={styles.opening}>{name()}</small>}</Show>
         </div>
