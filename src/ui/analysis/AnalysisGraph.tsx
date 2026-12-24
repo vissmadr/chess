@@ -11,7 +11,7 @@ function moveLabel(game: Game | undefined, index: number) {
   return String(fullmove) + (turn === "white" ? ". " : "… ") + lastMoveText(game);
 }
 
-export function AnalysisGraph(props: HistoryProps & { positions: readonly AnalyzedPosition[] }) {
+export function AnalysisGraph(props: HistoryProps & { positions: readonly AnalyzedPosition[]; completed: number }) {
   const [hover, setHover] = createSignal<number>();
   const last = () => props.line.length - 1;
   const index = () => Math.min(hover() ?? props.cursor, last());
@@ -59,7 +59,7 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
       <div class={styles.readout} data-quality={point()?.quality}>
         <strong>{moveLabel(props.line[index()], index())}</strong>
         <Show when={point()?.quality}>{quality => <span>{quality()}</span>}</Show>
-        <strong>{point() ? point()?.score : "…"}</strong>
+        <strong>{point() ? point()?.score : props.completed + " / " + last()}</strong>
       </div>
       <div class={styles.graph}>
         <svg width="100%" height="100%" aria-hidden="true">

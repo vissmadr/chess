@@ -1,6 +1,8 @@
 .explorer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 14rem;
   gap: .5rem;
   overflow-wrap: anywhere;
 }
@@ -21,7 +23,8 @@
 }
 
 .list {
-  max-height: 13rem;
+  flex: 1;
+  min-height: 5rem;
   scrollbar-width: thin;
   scrollbar-color: #50585d transparent;
   overflow: auto;

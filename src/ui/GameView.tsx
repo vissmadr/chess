@@ -34,6 +34,7 @@ import { createProgress } from "./progress";
 import { createSettings } from "./Settings";
 import { StatsPanel } from "./stats/Stats";
 import { createPanelShortcuts, PanelSpinner, ToolPanel } from "./ToolPanel";
+import type { Tool } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
 function status(game: Game) {
@@ -44,7 +45,13 @@ function status(game: Game) {
   return "";
 }
 
-type PracticePanel = "opening" | "puzzle" | "program" | "drill";
+const sessionTools = {
+  opening: "Repertoire",
+  puzzle: "Puzzles",
+  program: "Programs",
+  drill: "Drills",
+  explore: "Explore",
+} as const;
 
 type HistoryState = Readonly<{
   line: readonly Game[];
@@ -78,28 +85,27 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!current) throw new Error("Missing board position.");
     return current;
   });
-  const [movesOpen, setMovesOpen] = createSignal(false);
+  const [tool, setTool] = createSignal<Tool>("Play");
   const [previewMove, setPreviewMove] = createSignal<Move>();
   const [flipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
-  const [exploreOpen, setExploreOpen] = createSignal(false);
-  const [practicePanel, setPracticePanel] = createSignal<PracticePanel>();
   const [feedback, setFeedback] = createSignal<"success" | "failure">();
   const progress = createProgress(props.profile);
   const bottom = () => flipped() ? "black" : "white";
   const trainer = createCoordinates(bottom, progress.save);
   const editor = createEditor(game, position => start({ line: [position], cursor: 0 }));
   const inPlayMode = () => !editor.unlocked() && !trainer.enabled();
-  const puzzlesVisible = () => practicePanel() === "puzzle" && inPlayMode();
-  const programsVisible = () => practicePanel() === "program" && inPlayMode();
+  const puzzlesVisible = () => tool() === "Puzzles";
+  const programsVisible = () => tool() === "Programs";
   const practice = createPractice(puzzle, line, cursor, puzzlesVisible, programsVisible, progress, puzzle => {
     const first = puzzle.line[0];
     const kind = puzzle.program ? "program" : "puzzle";
     start({ line: [first], cursor: 0, session: { kind, solution: puzzle } });
     setFlipped(first.position.turn === "black");
   });
-  const openingsVisible = () => practicePanel() === "opening" && inPlayMode();
-  const drillsVisible = () => practicePanel() === "drill" && inPlayMode();
+  const openingsVisible = () => tool() === "Repertoire";
+  const drillsVisible = () => tool() === "Drills";
+  const practicing = () => puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
   const activeDrill = createMemo(() => {
     const current = session();
     if (drillsVisible() && current?.kind === "drill") return current.selection;
@@ -131,18 +137,18 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const canPlay = () => inPlayMode() && boardInput() === "enabled";
   const keyboard = createMoveInput(game,
-    () => !shortcuts.active() && inPlayMode() && (!game().result || !!practicePanel()),
+    () => !shortcuts.active() && inPlayMode() && (!game().result || practicing()),
     () => boardInput() === "disabled",
     () => boardInput() === "select" || !!scheduledReply(), flipped, play);
   const promoting = () => !!keyboard.promotion.pending();
   const boardPreview = createMemo(() => trainer.enabled() ? undefined : keyboard.preview() ?? previewMove());
   const computer = createComputer(props.computerOptions, game,
-    () => !promoting() && !trainer.enabled() && !!editor.preview()?.moves.length,
-    () => opponentTurn() && atEnd(), prepareComputer, next => record(next, true));
+    () => !promoting() && inPlayMode() && !!game().moves.length,
+    () => opponentTurn() && atEnd(), next => record(next, true));
   const players = createMemo(() => material(game()));
   const claim = createMemo(() => {
     if (activeDrill()) return opponentTurn() ? null : drawClaim(game());
-    return movesOpen() && inPlayMode() ? drawClaim(game()) : null;
+    return tool() === "Play" ? drawClaim(game()) : null;
   });
 
   function flip() {
@@ -155,21 +161,13 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     return edgeCoordinates() ? "edges" : "none";
   }
 
-  function prepareComputer() {
-    if (!editor.lock()) return false;
-    if (activeOpening() || activeDrill()) setPracticePanel(undefined);
-    return true;
-  }
-
   function start(next: HistoryState) {
-    trainer.close();
     // Keep the original board across retries and consecutive lines in one tool.
     if (!next.session || next.session.kind !== session()?.kind) {
       setPrevious({ history: history(), flipped: flipped() });
     }
     navigate(next);
-    const tool = next.session?.kind;
-    setPracticePanel(tool === "explore" ? undefined : tool);
+    setTool(next.session ? sessionTools[next.session.kind] : "Play");
   }
 
   function chooseSide(side: Color, fromHere: boolean) {
@@ -191,33 +189,19 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     setFlipped(saved.flipped);
   }
 
-  function togglePractice(panel: PracticePanel) {
-    if (inPlayMode() && practicePanel() === panel) return setPracticePanel(undefined);
-    if (!editor.lock()) return;
-    trainer.close();
-    if (panel === "opening") {
-      if (session()?.kind !== "opening") return chooseSide("white", true);
-      computer.stop();
-    }
-    if (panel === "drill" && session()?.kind === "drill") computer.stop();
-    setPracticePanel(panel);
-  }
-
-  function toggleEditor() {
-    if (editor.unlocked()) {
-      editor.close();
-      return;
-    }
-    trainer.close();
-    computer.stop();
-    editor.open();
-  }
-
-  function toggleCoordinates() {
-    if (trainer.enabled()) return trainer.close();
-    if (!editor.lock()) return;
-    computer.stop();
-    trainer.open();
+  function selectTool(selected: Tool) {
+    const next = selected === tool() ? "Play" : selected;
+    if (next === tool()) return computer.stop();
+    batch(() => {
+      if (editor.unlocked()) editor.close();
+      if (trainer.enabled()) trainer.close();
+      if (tool() === "Play") computer.stop();
+      if (next === "Editor") editor.open();
+      if (next === "Coordinates") trainer.open();
+      if (next === "Analysis") void openingBook.load();
+      if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", true);
+      setTool(next);
+    });
   }
 
   function practiceResult() {
@@ -226,6 +210,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (drills.result() === "Complete") return "success";
     if (drills.result() === "Try again") return "failure";
   }
+
+  // Remember the reply before switching to Play pauses the active tool.
+  let undoReply = false;
 
   function record(next: Game, engine = false) {
     const previousResult = practiceResult();
@@ -236,6 +223,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (current?.kind === "opening" && !engine && !next.beforeClaim && openings.step()?.status === "complete") {
       current.finish();
     }
+    undoReply = computer.replied() || (engine && !!activeDrill()) || openings.step()?.status === "play";
     const result = previousResult ? undefined : practiceResult();
     setFeedback(result);
     if (!result) return;
@@ -245,6 +233,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   function navigate(next: HistoryState) {
     computer.stop();
+    undoReply = false;
     keyboard.clear();
     setFeedback(undefined);
     setHistory({ ...next, played: false });
@@ -268,7 +257,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     shortcuts.handleShortcut(event, key, promoting());
     if (event.defaultPrevented || editor.unlocked()) return;
     if (key === "s" && !promoting()) {
-      if (!trainer.enabled() && !practicePanel()) return;
+      if (!trainer.enabled() && !practicing()) return;
       event.preventDefault();
       if (event.repeat) return;
       if (event.shiftKey) {
@@ -304,9 +293,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       return;
     }
     // Undo returns to the player's turn. Previous move always steps one ply.
-    const receivedReply = openings.step()?.status === "play" || computer.replied()
-      || activeDrill()?.side === game().position.turn;
-    const count = receivedReply ? 2 : 1;
+    const count = undoReply ? 2 : 1;
     setCursor(Math.max(0, cursor() - count));
   }
 
@@ -339,6 +326,10 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     }, 450);
     onCleanup(() => window.clearTimeout(timer));
   });
+
+  function LineHistory() {
+    return <History line={line()} cursor={cursor()} go={setCursor} />;
+  }
 
   function ClaimDraw() {
     return (
@@ -388,28 +379,38 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <keyboard.Controls />
         </div>
       </div>
-      <shortcuts.Panels inert={promoting()} progress={
+      <shortcuts.Panels inert={promoting()} selected={tool()} select={selectTool} programs={!!progress.profile}
+        hasMoves={moveCount() > 0} progress={
         <Show when={localPlay()}>
           <aside class={styles.progress} aria-label="Training progress">
             <StatsPanel progress={progress} />
           </aside>
         </Show>
       }>
-        <ToolPanel title="Editor" enabled={editor.unlocked()} onToggle={toggleEditor}>
+        <ToolPanel title="Editor">
           <editor.Controls />
         </ToolPanel>
-        <computer.Panel />
-        <ToolPanel title="Puzzles" enabled={puzzlesVisible()} onToggle={() => togglePractice("puzzle")}>
+        <ToolPanel title="Play" detail={<PanelSpinner />}>
+          <computer.Controls />
+          <ClaimDraw />
+          <LineHistory />
+          <div class={styles.row}>
+            <button disabled={!cursor() && !game().beforeClaim} onClick={undo}><Icon name="undo" /> Undo</button>
+            <Show when={previous()}><button onClick={restore}>Previous board</button></Show>
+          </div>
+        </ToolPanel>
+        <ToolPanel title="Puzzles">
           <practice.Controls />
           <practice.PuzzleControls />
+          <Show when={practice.solution() && !practice.filtering()}><LineHistory /></Show>
         </ToolPanel>
         <Show when={progress.profile}>
-          <ToolPanel title="Programs" enabled={programsVisible()} onToggle={() => togglePractice("program")}>
+          <ToolPanel title="Programs">
             <practice.Controls />
             <practice.ProgramControls />
           </ToolPanel>
         </Show>
-        <ToolPanel title="Drills" enabled={drillsVisible()} onToggle={() => togglePractice("drill")} detail={<PanelSpinner />}>
+        <ToolPanel title="Drills" detail={<PanelSpinner />}>
           <div class={styles.stack} aria-busy={opponentTurn() && computer.searching()}>
             <drills.Controls />
             <Show when={activeDrill()}>
@@ -420,39 +421,32 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
             </Show>
             <computer.Difficulty />
           </div>
+          <Show when={activeDrill()}><LineHistory /></Show>
         </ToolPanel>
-        <Show when={(openingsVisible() || exploreOpen()) && openingBook.book() === null}>
+        <Show when={(openingsVisible() || tool() === "Explore") && openingBook.book() === null}>
           <ErrorNotice message="Openings unavailable." action={{ label: "Retry loading openings", run: openingBook.load }} />
         </Show>
-        <ToolPanel title="Repertoire" enabled={openingsVisible()} onToggle={() => togglePractice("opening")} detail={<PanelSpinner />}>
+        <ToolPanel title="Repertoire">
           <openingBook.Status />
           <openings.Controls play={play} />
+          <LineHistory />
         </ToolPanel>
-        <ToolPanel title="Coordinates" enabled={trainer.enabled()} onToggle={toggleCoordinates}>
+        <ToolPanel title="Coordinates">
           <trainer.Controls />
         </ToolPanel>
-        <Evaluation game={editor.preview()} analyze={props.computerOptions.analyze}
-          play={play} canPlay={canPlay()} preview={setPreviewMove} />
-        <ToolPanel title="Explore" enabled={exploreOpen()} onToggle={() => setExploreOpen(!exploreOpen())}
-          detail={<PanelSpinner />}>
+        <Evaluation game={game()} analyze={props.computerOptions.analyze}
+          play={play} canPlay={canPlay()} preview={setPreviewMove}>
+          <LineHistory />
+        </Evaluation>
+        <ToolPanel title="Explore">
           <openingBook.Status />
           <Show when={openingBook.book()} keyed>{book => (
             <OpeningExplorer book={book} game={game()} play={play} canPlay={canPlay()} preview={setPreviewMove}
-              cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} canNavigate={inPlayMode()} />
+              cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} />
           )}</Show>
         </ToolPanel>
         <Analysis line={line()} cursor={cursor()} go={setCursor} analyze={props.computerOptions.analyze}
-          canNavigate={inPlayMode()} book={openingBook.book()} onOpen={openingBook.load} />
-        <ToolPanel title="Moves" enabled={movesOpen()} onToggle={() => setMovesOpen(!movesOpen())}>
-          <section class={styles.stack} aria-label="Game controls" inert={!inPlayMode()}>
-            <Show when={!activeDrill()}><ClaimDraw /></Show>
-            <History line={line()} cursor={cursor()} go={setCursor} />
-            <div class={styles.row}>
-              <button disabled={!cursor() && !game().beforeClaim} onClick={undo}><Icon name="undo" /> Undo</button>
-              <Show when={previous()}><button onClick={restore}>Previous board</button></Show>
-            </div>
-          </section>
-        </ToolPanel>
+          book={openingBook.book()} />
         <settings.Panel />
       </shortcuts.Panels>
       <Show when={settings.nightLight() > 0}>

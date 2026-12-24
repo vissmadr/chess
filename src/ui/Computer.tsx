@@ -2,7 +2,6 @@ import { batch, createEffect, createMemo, createSignal, For, onCleanup, untrack 
 import type { ComputerOptions, EngineSearch } from "../engines/types.ts";
 import { applyMove, claimDraw } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
-import { PanelSpinner, ToolPanel } from "./ToolPanel";
 import styles from "./GameView.module.css";
 
 const selfPlayPauseMs = 1000;
@@ -12,10 +11,8 @@ export function createComputer(
   game: () => Game,
   canRequest: () => boolean,
   drillReply: () => boolean,
-  prepare: () => boolean,
   record: (next: Game) => void,
 ) {
-  const [open, setOpen] = createSignal(false);
   const [difficulty, setDifficulty] = createSignal(options.defaultIndex);
   const preset = createMemo(() => {
     const option = options.presets[difficulty()];
@@ -42,13 +39,13 @@ export function createComputer(
   }
 
   function requestMove() {
-    if (searching() || !canRequest() || !prepare()) return;
+    if (searching() || !canRequest()) return;
     setFailed(false);
     setOnce(true);
   }
 
   function toggleSide(color: Color) {
-    if (!canRequest() || !prepare()) return;
+    if (!canRequest()) return;
     setFailed(false);
     setAutomatic(sides => ({ ...sides, [color]: !sides[color] }));
     // Enabling this side takes over any single move already in flight.
@@ -93,11 +90,6 @@ export function createComputer(
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  function toggle() {
-    if (open()) stop();
-    setOpen(!open());
-  }
-
   function Difficulty() {
     return (
       <label class={styles.slider}>
@@ -110,9 +102,9 @@ export function createComputer(
     );
   }
 
-  function Panel() {
+  function Controls() {
     return (
-      <ToolPanel title="Computer" detail={<PanelSpinner />} enabled={open()} onToggle={toggle}>
+      <>
         <div class={styles.choices} role="group" aria-busy={searching()} aria-label="Computer moves">
           <button class={failed() ? styles.errorBorder : styles.moveButton}
             disabled={!canRequest() || searching()} onClick={requestMove}>Move</button>
@@ -124,12 +116,12 @@ export function createComputer(
         </div>
         <span class={styles.spoken} role="alert">{failed() ? "Computer unavailable" : ""}</span>
         <Difficulty />
-      </ToolPanel>
+      </>
     );
   }
 
   return {
-    Panel, Difficulty, stop, manualMove, searching, failed,
+    Controls, Difficulty, stop, manualMove, searching, failed,
     active: () => once() || automatic().white || automatic().black,
     retry: () => setFailed(false),
     replied: () => game().previous === awaitingReply,

@@ -5,7 +5,7 @@ import { Calendar, sameMonth } from "./Calendar";
 import { fetchStats, ProfileChanged, selectProfile } from "../local-progress";
 import type { Progress } from "../progress";
 import { Icon } from "../Icon";
-import { PanelSpinner, ToolPanel } from "../ToolPanel";
+import { PanelSpinner, StatsFrame } from "../ToolPanel";
 import { TrainingChart } from "./TrainingChart";
 import { ErrorNotice } from "../ErrorNotice";
 import styles from "./Stats.module.css";
@@ -139,7 +139,7 @@ export function StatsPanel(props: { progress: Progress }) {
   });
 
   return (
-    <ToolPanel title="Stats" enabled={open()} onToggle={() => setOpen(!open())}
+    <StatsFrame enabled={open()} onToggle={() => setOpen(!open())}
       detail={<>
         <PanelSpinner />
         <small class={styles.name} title={profile?.name}>{profile?.name}</small>
@@ -182,6 +182,6 @@ export function StatsPanel(props: { progress: Progress }) {
           </Show>
         )}</Show>
       </div>
-    </ToolPanel>
+    </StatsFrame>
   );
 }

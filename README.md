@@ -6,25 +6,40 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
-Open **Settings** below **Moves** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
+The control panel starts on **Play**, with computer controls above the move list. The eight icons run from left to right in one row. Hover over an icon or focus it to see its name.
+
+| Icon | Controls |
+| --- | --- |
+| Editor | Pieces and FEN |
+| Play | Computer, moves, Undo and Previous board |
+| Puzzles | Practice and, with a local profile, Programs |
+| Drills | Endgame practice |
+| Openings | Explore and Repertoire |
+| Coordinates | Timed practice and the session heat map |
+| Analysis | Game review and Position evaluation |
+| Settings | Board and piece appearance, night light |
+
+Select the active icon again to return to **Play**. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** opens and closes independently.
+
+Open **Settings** and select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged.
 
 Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 20% and ranges from 0% (off) to 100%. All settings apply immediately and stay in this browser.
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
-Press **W** to highlight the panel shortcuts. Press a highlighted letter to open or close its panel. You can toggle several panels before pressing **W** again to leave this mode. Entering panel mode clears the move field and disables move entry until you leave. Then press **I** to type a move.
+Press **W** to show shortcuts on the icons. Press a highlighted letter to select a tool or toggle Stats. Press **W** again to leave this mode. Entering panel mode clears the move field and disables move entry until you leave. Then press **I** to type a move.
 
 | Key | Panel | Key | Panel | Key | Panel |
 | --- | --- | --- | --- | --- | --- |
-| E | Editor | C | Computer | P | Puzzles |
+| E | Editor | C | Play | P | Puzzle practice |
 | D | Drills | R | Repertoire | O | Coordinates |
-| V | Evaluation | X | Explore | A | Analysis |
-| M | Moves | T | Stats (local) | G | Programs (local profile) |
+| V | Position evaluation | X | Explore | A | Game analysis |
+| M | Play | T | Stats (local) | G | Programs (local profile) |
 | N | Settings | | | | |
 
-Turn on **Computer** to reveal the controls. **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Closing Computer stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
+In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play or selecting its icon again stops its automatic sides and one-off move requests. It keeps your **Difficulty** setting. The Drills panel controls its own replies.
 
-Turn on **Evaluation** to see estimated chances for White, a draw and Black in the bar. Hover over the bar to see all three percentages, including those too narrow to fit. Scores under the suggested moves are from White’s perspective. Hover over a move or focus it with the keyboard to preview it on the board. Click to play it. Empty slots are gray. Use **Time** to give the engine between 250 ms and 3000 ms per position in 50 ms steps. Longer searches can find deeper tactics. This setting is independent of **Difficulty**.
+Open **Analysis → Position** to see estimated chances for White, a draw and Black in the bar. Hover over the bar to see all three percentages, including those too narrow to fit. Scores under the suggested moves are from White’s perspective. Hover over a move or focus it with the keyboard to preview it on the board. Click to play it. Empty slots are gray. Use **Time** to give the engine between 250 ms and 3000 ms per position in 50 ms steps. Longer searches can find deeper tactics. This setting is independent of **Difficulty**.
 
 All six levels use **Lozza 12**, loaded when you request a move or an evaluation. Beginner, Easy and Normal sometimes choose a lower-ranked move. Hard, Expert and Master play without random variation. Normal is the default. The levels have no calibrated ratings. For endgame practice, Expert and Master are more reliable at finishing a win against a lone king.
 
@@ -40,7 +55,7 @@ When a pawn reaches the last rank, choose a piece from the picker. The queen sit
 
 The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
 
-Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Moves** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
+Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Play** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
 
 **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
 
@@ -75,7 +90,7 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 ## Analysis
 
-Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right, with both scores in the middle. The graph grows upward when White gains ground and downward when Black does. Scores are in pawns from White’s perspective. **−M2** means Black can force mate in two.
+Open **Analysis → Game** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right, with both scores in the middle. The graph grows upward when White gains ground and downward when Black does. Scores are in pawns from White’s perspective. **−M2** means Black can force mate in two.
 
 Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board. Hover over the graph to inspect another move without changing the board.
 
@@ -85,13 +100,13 @@ Analysis skips searches inside book lines. Bronze dots on the center line withou
 
 Green marks **Best**, blue **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. Select a move to see its grade in words. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can browse the full move list while the header shows how many moves are ready. Scores, grades and the graph appear together when the review finishes.
+Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can browse the full move list while the readout above the graph shows how many moves are ready. Scores, grades and the graph appear together when the review finishes.
 
 **Time** ranges from 250 to 3000 ms per position and starts at 750 ms. Changing it clears the results and starts a new review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
 ## Explore
 
-**Explore** follows the current board and can stay open alongside Repertoire. Hover over a reply to preview it or click to play. The arrows step through history. **Load line** jumps to a variation from the King’s Indian Attack, King’s Indian Defense or Pirc Defense. To practice a variation, step back to a position you want to try and choose your color in Repertoire.
+**Explore** follows the current board. Switch back to **Repertoire** to resume practice. Hover over a reply to preview it or click to play. The arrows step through history. **Load line** jumps to a variation from the King’s Indian Attack, King’s Indian Defense or Pirc Defense. To practice a variation, step back to a position you want to try and choose your color in Repertoire.
 
 The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves match the Analysis book.
 
@@ -109,15 +124,15 @@ Against the [Pirc 150 Attack](https://www.youtube.com/watch?v=LO1Tkje_qvk&t=192s
 
 In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc), try `5.Nf3 O-O 6.Be2 Na6 7.O-O e5`. After `8.d5`, the knight goes to c5 to attack e4. Against the Sämisch, Four Pawns and Averbakh setups, the hints favor an early `...c5` to challenge d4.
 
-**Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Moves**, **Analysis** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
+**Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Play**, **Analysis** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
 
-**New line** starts another game on the same side. A checkmark beside your color means you’ve finished the line. Keep playing freely or choose **Next line**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Moves → Previous board** restores the line and orientation from before the session.
+**New line** starts another game on the same side. A checkmark beside your color means you’ve finished the line. Keep playing freely or choose **Next line**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Play → Previous board** restores the line and orientation from before the session.
 
 Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
 ## Drills
 
-Open **Drills** and choose a technique, your color and one of five positions. **Start** or **S** loads the board with your side to move. Choosing Black swaps the colors and reverses the ranks so you practice the same idea. **Difficulty** shares the Computer setting. Try Expert for a stronger opponent.
+Open **Drills** and choose a technique, your color and one of five positions. **Start** or **S** loads the board with your side to move. Choosing Black swaps the colors and reverses the ranks so you practice the same idea. **Difficulty** shares the setting in Play. Try Expert for a stronger opponent.
 
 | Group | Techniques |
 | --- | --- |
@@ -132,7 +147,7 @@ The board border flashes green when you meet the goal and red when you miss it.
 
 **Retry** or **Shift+S** restores the exact starting position. **Next position** cycles through the five variations of the same technique. Once play starts, changing the technique, color or number loads that choice immediately. **S** advances after success or retries after a missed goal. During play it leaves your attempt alone.
 
-**Undo** returns to your turn. Use the history keys to review the recorded replies and play a different move on your turn. Closing Drills pauses the opponent. Reopen it to resume or choose **Moves → Previous board** to recover your earlier game.
+**Undo** returns to your turn. Use the history keys to review the recorded replies and play a different move on your turn. Closing Drills pauses the opponent. Reopen it to resume or choose **Play → Previous board** to recover your earlier game.
 
 ## Coordinates
 
@@ -150,9 +165,13 @@ Press **S** to start, pause or resume. Starting shows the target in the center o
 
 A hit flashes green and gives you the next target immediately. A miss flashes red and outlines the correct target in gold. In **Files** and **Ranks**, the highlights cover the whole column or row. After a miss, the board ignores clicks until the next target appears.
 
-**Pause** stops the clock and lets you change the mode, files and ranks. **Resume** continues counting time, correct answers and misses. **Reset** clears the results and keeps the settings.
+The heat map follows the board orientation. A correct answer turns the target green. Consecutive hits on that target deepen the green. A miss turns the requested square, file or rank red until you get it right. Unselected targets are dimmed.
 
-Turning on Coordinates stops computer play and applies a valid editor draft. Puzzle replies wait until you leave practice. Turning Coordinates off pauses the session and returns the board to play.
+After a miss, the target gets five times the usual weight in each eligible draw. Its weight falls to three, then two, then one with each correct answer on that target. Each mode tracks its own targets for this session.
+
+**Pause** stops the clock and lets you change the mode, files and ranks. **Resume** continues counting time, correct answers and misses. **Reset** clears the timer, scores, heat map and extra practice weights in every mode. It keeps your settings.
+
+Turning on Coordinates stops computer play and applies a valid editor draft. Puzzle replies wait until you return to the puzzle. Turning Coordinates off pauses the session and returns the board to play.
 
 ## Editor
 
@@ -164,7 +183,7 @@ Choose **White Move** or **Black Move** below the castling rights. Exactly one s
 
 Piece edits, **Clear**, **Initial** and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
 
-Turn off **Editor** to apply a valid position. If the FEN is invalid, turning off **Editor** discards the draft and restores the original board. **Move** and the AI side toggles also apply a valid position. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
+Turn off **Editor** to apply a valid position. If the FEN is invalid, turning off **Editor** discards the draft and restores the original board. Selecting another tool also closes Editor. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
 
 ## Puzzles
 
@@ -184,11 +203,11 @@ With **Filters** closed, press **S** to load a puzzle or advance after finishing
 
 Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
 
-In **Puzzles** and **Programs**, click or tap any square after a red flash to restart the same puzzle. After a green flash, click or tap to advance when another puzzle is available. Close the practice panel to keep playing from the displayed position. Automatic puzzle replies pause while the computer handles a **Move** request or either AI side is enabled. **Previous board** in **Moves** restores the line you were playing before loading puzzles. Reloading the page clears the history.
+In **Puzzles** and **Programs**, click or tap any square after a red flash to restart the same puzzle. After a green flash, click or tap to advance when another puzzle is available. Close the practice panel to keep playing from the displayed position. Return to the practice tool to resume automatic replies. **Previous board** in **Play** restores the line you were playing before loading puzzles. Reloading the page clears the history.
 
 ## Programs
 
-With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Programs**, adjust the settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
+With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Puzzles → Programs**, adjust the settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
 The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass mixes 420 **Repertoire** middlegames (60%) with 280 **Endgames** (40%).
 
@@ -199,13 +218,13 @@ The default set has 700 positions rated 500–1500, split evenly between White a
 - Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
 - Play the final answer yourself with **Programs** open. If the computer finishes the line or you finish while practice is paused, use **Retry** to finish the step. Finishing after a miss advances the pass and daily goal while preserving the miss. Once the completion is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
-- Switch to **Puzzles** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
+- Switch to **Practice** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
 Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set of repertoire middlegames and endgames. To stop early, choose **Details → End program → Confirm**. Results stay in Stats. Starting another program replaces the pass comparison.
 
 ## Local progress
 
-Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** opens to the left of the board and the controls sit to the right. Stats and the collapsed controls line up with the player strips. In narrower or shorter windows, Stats starts collapsed above the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
+Run `npm run dev` as usual and open the localhost address. When the window has room for three columns, **Stats** opens to the left of the board and the controls sit to the right. The two panels share the same width and height and line up with the player strips. Long lists scroll inside the control panel. In narrower or shorter windows, Stats starts collapsed above the controls. The **Programs** panel shows progress toward the full program, the current pass and today’s goal, followed by results by pass. The timer and session scores stay inside **Coordinates**.
 
 **Stats** defaults to **7 days** (including today). You can also select **Today**, **All time** and **Calendar**. The name on the right of the Stats header comes from your profile. Every browser using this local project shares the same profile.
 

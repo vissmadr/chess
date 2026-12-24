@@ -43,3 +43,59 @@
 .options button:disabled {
   opacity: .75;
 }
+
+.heatMap {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  container-type: size;
+  min-height: 11rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 2px;
+  width: min(100cqw, 100cqh, 20rem);
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.grid span {
+  display: grid;
+  place-items: center;
+  color: #aab2b8;
+  font-size: clamp(.65rem, 4.6cqi, .8rem);
+  font-weight: 500;
+  background: #30373b;
+  border-radius: .2rem;
+}
+
+.grid span[data-dark="true"] {
+  background: #282e32;
+}
+
+.grid span[data-active="false"] {
+  opacity: .4;
+}
+
+.grid span[data-result="hit"] {
+  background: color-mix(in srgb, #31a46b var(--strength), #182324);
+  color: white;
+}
+
+.grid span[data-result="miss"] {
+  background: #b54740;
+  color: white;
+}
+
+@container (height < 44rem) {
+  .summary {
+    padding-block: .25rem;
+  }
+
+  .options button {
+    min-height: 1.875rem;
+  }
+}

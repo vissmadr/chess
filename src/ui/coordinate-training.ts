@@ -3,6 +3,13 @@ import { boardSize, squareName } from "../rules/index.ts";
 export const trainingModes = ["Squares", "Files", "Ranks"] as const;
 export type TrainingMode = typeof trainingModes[number];
 export type CoordinateAnswer = { target: string; clicked: string };
+export type TargetScore = Readonly<{ correct: number; missed: number; streak: number }>;
+
+export function scoreTarget(previous: TargetScore | undefined, correct: boolean): TargetScore {
+  const score = previous ?? { correct: 0, missed: 0, streak: 0 };
+  if (!correct) return { ...score, missed: score.missed + 1, streak: 0 };
+  return { ...score, correct: score.correct + 1, streak: score.streak + 1 };
+}
 
 export function crossedOptions(row: string, previous: string | null, current: string) {
   const from = previous === null ? -1 : row.indexOf(previous);
@@ -29,11 +36,21 @@ export function trainingTargets(mode: TrainingMode, files: string, ranks: string
   return squares;
 }
 
-export function nextTarget(targets: readonly string[], previous?: string) {
+const retryWeights = [5, 3, 2];
+
+export function nextTarget(targets: readonly string[], previous?: string, scores?: ReadonlyMap<string, TargetScore>) {
   const choices = targets.length === 1 ? targets : targets.filter(target => target !== previous);
-  const target = choices[Math.floor(Math.random() * choices.length)];
-  if (target === undefined) throw new Error("Coordinate training needs at least one target.");
-  return target;
+  let total = 0;
+  const weighted = choices.map(target => {
+    const score = scores?.get(target);
+    total += score?.missed ? retryWeights[score.streak] ?? 1 : 1;
+    return { target, total };
+  });
+  const draw = Math.random() * total;
+  for (const choice of weighted) {
+    if (draw < choice.total) return choice.target;
+  }
+  throw new Error("Coordinate training needs at least one target.");
 }
 
 export function stopwatch(milliseconds: number) {

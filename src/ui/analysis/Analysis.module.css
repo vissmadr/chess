@@ -1,11 +1,10 @@
 .review {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 16rem;
   gap: .75rem;
   font-variant-numeric: tabular-nums;
-}
-
-.review[inert]:not([data-clearing="true"]) {
-  opacity: .5;
 }
 
 .opening {
@@ -21,14 +20,8 @@
 }
 
 .review [role="group"] {
-  position: relative;
   grid-auto-rows: minmax(2rem, auto);
-  min-height: 0;
-  max-height: 12rem;
-  overflow: auto;
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: #50585d transparent;
 }
 
 .review button {
@@ -90,7 +83,7 @@
 
 .graph {
   position: relative;
-  height: 6rem;
+  height: clamp(6rem, 21cqh, 11rem);
   background: #15191b;
   border-radius: var(--control-radius);
   overflow: hidden;

@@ -23,7 +23,6 @@ export function OpeningExplorer(props: {
   game: Game;
   play: (move: Move) => boolean;
   canPlay: boolean;
-  canNavigate: boolean;
   load: (line: readonly Game[]) => void;
   preview: (move: Move | undefined) => void;
   cursor: number;
@@ -61,7 +60,7 @@ export function OpeningExplorer(props: {
   });
 
   return (
-    <div class={styles.explorer} inert={!props.canNavigate}>
+    <div class={styles.explorer}>
       <div class={styles.heading}>
         <strong>{heading() ?? "Continuations"}</strong>
         <button aria-label="Previous opening move" disabled={!props.cursor} onClick={() => props.go(props.cursor - 1)}>

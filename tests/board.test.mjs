@@ -4,7 +4,9 @@ import { test } from "node:test";
 import config from "../public/config/board.json" with { type: "json" };
 import { createGame, squareName, toFen } from "../src/rules/index.ts";
 import { parseBoardConfig } from "../src/ui/board/config.ts";
-import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingTargets } from "../src/ui/coordinate-training.ts";
+import {
+  coordinateLabel, crossedOptions, nextTarget, scoreTarget, stopwatch, trainingTargets,
+} from "../src/ui/coordinate-training.ts";
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
 import { squareCenter as center } from "../src/ui/board/geometry.ts";
@@ -164,6 +166,43 @@ test("each coordinate target changes when another target is available", () => {
   assert.equal(nextTarget(["1", "8"], "1"), "8");
   assert.equal(nextTarget(["f"], "f"), "f");
   assert.throws(() => nextTarget([]), /at least one target/);
+});
+
+test("missed coordinates get extra weight until three consecutive correct answers", t => {
+  let draw = 0;
+  t.mock.method(Math, "random", () => draw);
+  const scores = new Map();
+  const targets = ["a8", "h1", "f4"];
+
+  function answer(correct) {
+    scores.set("a8", scoreTarget(scores.get("a8"), correct));
+  }
+
+  function checkWeight(weight) {
+    const boundary = weight / (weight + 1);
+    draw = boundary - .001;
+    assert.equal(nextTarget(targets, "f4", scores), "a8");
+    draw = boundary + .001;
+    assert.equal(nextTarget(targets, "f4", scores), "h1");
+  }
+
+  answer(true);
+  checkWeight(1);
+  answer(false);
+  checkWeight(5);
+  answer(true);
+  checkWeight(3);
+  answer(true);
+  checkWeight(2);
+  answer(true);
+  checkWeight(1);
+  answer(false);
+  checkWeight(5);
+  assert.deepEqual(scores.get("a8"), { correct: 4, missed: 2, streak: 0 });
+  draw = 0;
+  assert.equal(nextTarget(targets, "a8", scores), "h1");
+  assert.equal(nextTarget(["h1", "f4"], "h1", scores), "f4");
+  assert.equal(nextTarget(["a8"], "a8", scores), "a8");
 });
 
 test("the stopwatch displays elapsed tenths across minute boundaries", () => {

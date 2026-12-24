@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import type { JSX } from "solid-js";
 import type { Analyze, Candidate } from "../../engines/types.ts";
 import { notation } from "../../rules/index.ts";
 import type { Game, Move } from "../../rules/index.ts";
@@ -6,7 +7,7 @@ import gameStyles from "../GameView.module.css";
 import styles from "./Evaluation.module.css";
 import { chances, scoreText } from "./scores";
 import { defaultSearchMs, SearchTime } from "./SearchTime";
-import { PanelSpinner, ToolPanel } from "../ToolPanel";
+import { ToolPanel } from "../ToolPanel";
 
 type EvaluationProps = {
   game: Game | null;
@@ -16,13 +17,13 @@ type EvaluationProps = {
   preview: (move: Move | undefined) => void;
 };
 
-export function Evaluation(props: EvaluationProps) {
-  const [open, setOpen] = createSignal(false);
+export function Evaluation(props: EvaluationProps & { children: JSX.Element }) {
   const [milliseconds, setMilliseconds] = createSignal(defaultSearchMs);
 
   return (
-    <ToolPanel title="Evaluation" detail={<PanelSpinner />} enabled={open()} onToggle={() => setOpen(!open())}>
+    <ToolPanel title="Evaluation">
       <Suggestions {...props} milliseconds={milliseconds()} />
+      {props.children}
       <SearchTime milliseconds={milliseconds()} setMilliseconds={setMilliseconds} />
     </ToolPanel>
   );

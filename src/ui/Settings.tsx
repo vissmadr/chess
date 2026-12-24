@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { dim } from "./board/brightness";
 import type { BoardConfig } from "./board/config";
 import { ErrorNotice } from "./ErrorNotice";
@@ -66,7 +66,7 @@ export function createSettings(defaults: BoardConfig) {
   function PercentageSlider(props: { label: string; setting: ReturnType<typeof createPercentage> }) {
     const { key, min, value, setValue } = props.setting;
     return (
-      <label class={layout.slider} ref={element => onMount(() => element.scrollIntoView({ block: "nearest" }))}>
+      <label class={layout.slider}>
         {props.label}
         <strong>{value()}%</strong>
         <input type="range" min={min} max="100" value={value()}
@@ -78,9 +78,8 @@ export function createSettings(defaults: BoardConfig) {
   }
 
   function Panel() {
-    const [open, setOpen] = createSignal(false);
     return (
-      <ToolPanel title="Settings" enabled={open()} onToggle={() => setOpen(!open())}>
+      <ToolPanel title="Settings">
         <div class={styles.presets} role="group" aria-label="Board colors">
           <For each={presets}>{preset => (
             <button aria-label={preset.name} title={preset.name} aria-pressed={selected() === preset}

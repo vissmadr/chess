@@ -8,17 +8,15 @@ import { AnalysisGraph } from "./AnalysisGraph";
 import { MoveList } from "../History";
 import type { HistoryProps } from "../History";
 import { defaultSearchMs, SearchTime } from "./SearchTime";
-import { PanelSpinner, ToolPanel } from "../ToolPanel";
+import { ToolPanel, useTool } from "../ToolPanel";
 import styles from "./Analysis.module.css";
 import { ErrorNotice } from "../ErrorNotice";
 
 export function Analysis(props: HistoryProps & {
   analyze: Analyze;
-  canNavigate: boolean;
-  onOpen: () => void;
   book: OpeningBook | null | undefined;
 }) {
-  const [open, setOpen] = createSignal(false);
+  const open = useTool("Analysis");
   const [milliseconds, setMilliseconds] = createSignal(defaultSearchMs);
   const [results, setResults] = createSignal(new WeakMap<Game, Candidate>(), { equals: false });
   const [failed, setFailed] = createSignal<Game>();
@@ -85,22 +83,20 @@ export function Analysis(props: HistoryProps & {
     createEffect(() => search(game));
   }));
 
+  createEffect(() => {
+    if (open()) return;
+    setFailed(undefined);
+    setOutgoing(undefined);
+  });
+
   return (
-    <ToolPanel title="Analysis" enabled={open()} onToggle={() => {
-      setFailed(undefined);
-      setOutgoing(undefined);
-      if (!open()) props.onOpen();
-      setOpen(!open());
-    }}
-      detail={<>
-        <PanelSpinner />
-        <Show when={open() && count() > 0}><small>{review().completed} / {count()}</small></Show>
-      </>}>
+    <ToolPanel title="Analysis">
       <Show when={count() > 0}>
         <div class={styles.review} data-clearing={!!fading()}
-          inert={!props.canNavigate || !!fading()} aria-busy={loading() || analyzing()}>
+          inert={!!fading()} aria-busy={loading() || analyzing()}>
           <MoveList line={props.line} cursor={props.cursor} go={props.go} analysis={displayed().positions} />
-          <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go} positions={displayed().positions} />
+          <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go}
+            positions={displayed().positions} completed={review().completed} />
           <Show when={opening()}>{name => <small class={styles.opening}>{name()}</small>}</Show>
         </div>
       </Show>

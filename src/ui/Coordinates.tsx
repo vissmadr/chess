@@ -1,15 +1,19 @@
 import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js";
 import type { SaveResult } from "../progress.ts";
-import { files } from "../rules/index.ts";
+import { boardSize, files } from "../rules/index.ts";
 import type { Color } from "../rules/index.ts";
 import { coordinateRun } from "./attempts";
-import { coordinateLabel, crossedOptions, nextTarget, stopwatch, trainingModes, trainingTargets } from "./coordinate-training";
-import type { CoordinateAnswer, TrainingMode } from "./coordinate-training";
+import { orient } from "./board/geometry";
+import {
+  coordinateLabel, crossedOptions, nextTarget, scoreTarget, stopwatch, trainingModes, trainingTargets,
+} from "./coordinate-training";
+import type { CoordinateAnswer, TargetScore, TrainingMode } from "./coordinate-training";
 import styles from "./Coordinates.module.css";
 import game from "./GameView.module.css";
 
 const ranks = "12345678";
 const feedbackDurationMs = 500;
+const squares = Array.from({ length: boardSize ** 2 }, (_, index) => index);
 
 export function createCoordinates(side: () => Color, save?: SaveResult) {
   const run = coordinateRun(save);
@@ -28,6 +32,7 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
   const running = createMemo(() => canAnswer() || feedback() !== undefined);
   const [correct, setCorrect] = createSignal(0);
   const [missed, setMissed] = createSignal(0);
+  const [scores, setScores] = createSignal(new Map<string, TargetScore>());
   const [elapsed, setElapsed] = createSignal(0);
   let startedAt = 0;
   let lastPrompt: string | undefined;
@@ -37,7 +42,7 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
   }
 
   function prompt() {
-    lastPrompt = nextTarget(targets(), lastPrompt);
+    lastPrompt = nextTarget(targets(), lastPrompt, scores());
     setTarget({ label: lastPrompt });
   }
 
@@ -85,6 +90,7 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
     setElapsed(0);
     setCorrect(0);
     setMissed(0);
+    setScores(new Map());
   }
 
   function close() {
@@ -96,9 +102,11 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
     const previous = target()?.label;
     if (previous === undefined) return;
     const clicked = coordinateLabel(mode(), index);
-    run.answer(clicked === previous);
+    const hit = clicked === previous;
+    run.answer(hit);
+    setScores(current => new Map(current).set(previous, scoreTarget(current.get(previous), hit)));
     setFeedback({ target: previous, clicked });
-    if (clicked !== previous) {
+    if (!hit) {
       setMissed(count => count + 1);
       setTarget(undefined);
       return;
@@ -175,6 +183,35 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
     );
   }
 
+  function HeatMap() {
+    return (
+      <div class={styles.heatMap} role="group" aria-label="Coordinate heat map">
+        <div class={styles.grid}>
+          <For each={squares}>{index => {
+            const row = Math.floor(index / boardSize);
+            const column = index % boardSize;
+            const labeled = () => mode() === "Squares" || (mode() === "Files" ? row === boardSize - 1 : column === 0);
+            const target = createMemo(() => coordinateLabel(mode(), orient(index, side() === "black")));
+            const score = createMemo(() => scores().get(target()));
+            const streak = () => score()?.streak ?? 0;
+            const description = () => {
+              const counts = score();
+              if (!counts) return target() + ", untried";
+              return target() + ", " + counts.correct + " correct, " + counts.missed + " missed";
+            };
+            return (
+              <span role="img" aria-label={description()} aria-hidden={!labeled()} data-dark={(row + column) % 2 === 1}
+                data-active={targets().includes(target())} data-result={score() && (streak() ? "hit" : "miss")}
+                style={{ "--strength": Math.min(85, 25 + streak() * 12) + "%" }}>
+                {labeled() && target()}
+              </span>
+            );
+          }}</For>
+        </div>
+      </div>
+    );
+  }
+
   function Controls() {
     return (
       <>
@@ -208,6 +245,7 @@ export function createCoordinates(side: () => Color, save?: SaveResult) {
             Coordinates map
           </label>
         </div>
+        <HeatMap />
       </>
     );
   }

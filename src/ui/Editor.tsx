@@ -13,11 +13,6 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
   const [draft, setDraft] = createSignal<ReturnType<typeof editorDraft>>();
   const unlocked = createMemo(() => draft() !== undefined);
   const position = () => draft()?.position ?? current().position;
-  const preview = createMemo(() => {
-    const active = draft();
-    return active ? active.game : current();
-  });
-  let fenField: HTMLTextAreaElement | undefined;
 
   function edit(position: Game["position"], fen?: string) {
     setDraft(editorDraft(current(), position, fen));
@@ -52,15 +47,6 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
       if (active.game && active.game !== current()) commit(active.game);
       setDraft(undefined);
     });
-  }
-
-  function lock() {
-    if (!preview()) {
-      fenField?.scrollIntoView({ block: "nearest" });
-      return false;
-    }
-    close();
-    return true;
   }
 
   function Controls() {
@@ -100,7 +86,7 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
             </label>
           )}</For>
         </div>
-        <textarea ref={fenField} aria-label="FEN" rows="3" spellcheck={false} value={draft()?.fen}
+        <textarea aria-label="FEN" rows="3" spellcheck={false} value={draft()?.fen}
           aria-invalid={!draft()?.game} onFocus={event => event.currentTarget.select()}
           onInput={event => edit(position(), event.currentTarget.value)} />
       </>
@@ -108,5 +94,5 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
   }
 
   const board = createMemo(() => unlocked() ? { squares: position().squares, tool: tool(), place, move } : undefined);
-  return { unlocked, open, close, lock, board, preview, Controls };
+  return { unlocked, open, close, board, Controls };
 }

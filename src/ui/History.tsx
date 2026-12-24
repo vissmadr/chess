@@ -1,4 +1,4 @@
-import { createEffect, For, onCleanup, Show } from "solid-js";
+import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import type { AnalyzedPosition } from "./analysis/game-analysis";
@@ -16,25 +16,30 @@ export function MoveList(props: HistoryProps & {
 }) {
   let list!: HTMLDivElement;
 
-  function reveal(index: number) {
-    // Measure after Solid has inserted the new move into the list.
-    const frame = requestAnimationFrame(() => {
-      if (!index) {
-        list.scrollTop = 0;
-        return;
-      }
-      const selected = list.querySelectorAll("button")[index - 1];
-      if (!selected) return;
-      const padding = parseFloat(getComputedStyle(list).paddingTop);
-      const top = selected.offsetTop - padding;
-      const bottom = selected.offsetTop + selected.offsetHeight + padding;
-      if (top < list.scrollTop) list.scrollTop = top;
-      if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
-    });
-    onCleanup(() => cancelAnimationFrame(frame));
+  function reveal() {
+    const selected = list.querySelector<HTMLButtonElement>('button[aria-current="true"]');
+    if (!selected) {
+      list.scrollTop = 0;
+      return;
+    }
+    const padding = parseFloat(getComputedStyle(list).paddingTop);
+    const top = selected.offsetTop - padding;
+    const bottom = selected.offsetTop + selected.offsetHeight + padding;
+    if (top < list.scrollTop) list.scrollTop = top;
+    if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   }
 
-  if (props.analysis) createEffect(() => reveal(props.cursor));
+  onMount(() => {
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    onCleanup(() => observer.disconnect());
+  });
+
+  // Wait for Solid to insert the selected move and its score before measuring.
+  createEffect(on([() => props.cursor, () => props.analysis?.length], () => {
+    const frame = requestAnimationFrame(reveal);
+    onCleanup(() => cancelAnimationFrame(frame));
+  }));
 
   return (
     <div ref={list} class={styles.moves} role="group" aria-label={props.analysis ? "Analyzed moves" : "Move history"}>

@@ -118,27 +118,10 @@
   .progress {
     order: -1;
   }
-
-  .tools {
-    --title-height: 1.625rem;
-    --header-height: clamp(2.75rem, var(--panel-height) / var(--tool-count) - .6rem, 3.75rem);
-    gap: calc((var(--panel-height) - var(--tool-count) * var(--header-height)) / (var(--tool-count) - 1));
-  }
-
-  .tools > .panel {
-    --panel-padding: calc((var(--header-height) - var(--title-height)) / 2);
-    /* Keep device-pixel rounding of borders out of the column height at fractional zoom. */
-    border: none;
-    box-shadow: inset 0 0 0 1px var(--edge);
-  }
-
-  .tools .panel h2 {
-    line-height: var(--title-height);
-  }
 }
 
 @media (min-width: 75rem) and (min-height: 45rem) {
-  .progress {
+  .progress, .tools {
     position: sticky;
     top: calc(var(--inset) + var(--panel-offset));
   }
@@ -189,8 +172,128 @@
   padding-bottom: .5rem;
 }
 
-.tools .panel {
-  gap: max(.875rem, var(--panel-padding));
+.tools > .panel {
+  container-type: size;
+  height: var(--panel-height, clamp(26rem, 100svh - 7rem, 48rem));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.navigation {
+  flex: none;
+  display: flex;
+  gap: .125rem;
+  padding: .4rem;
+  border-bottom: 1px solid var(--edge);
+  background: #1b1f22;
+}
+
+.navigation button {
+  position: relative;
+  flex: 1;
+  padding: 0;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+
+.navigation button[aria-pressed="false"]:hover {
+  background: #30363a;
+  color: #fff;
+  border-color: transparent;
+}
+
+.navigation button[data-preview="true"] {
+  z-index: 1;
+}
+
+.navigation button[data-preview="true"]::after {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + .25rem);
+  width: max-content;
+  pointer-events: none;
+  padding: .4rem .5rem;
+  border: 1px solid #485156;
+  border-radius: var(--control-radius);
+  background: #15191b;
+  box-shadow: 0 .25rem .75rem #0005;
+  color: var(--gold);
+  font-size: .75rem;
+}
+
+.navigation button:first-child::after {
+  left: 0;
+}
+
+.navigation button:last-child::after {
+  right: 0;
+}
+
+.navigation svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.navigation span {
+  position: absolute;
+  bottom: 0;
+  font-size: .65rem;
+  color: var(--gold);
+}
+
+.navigation button[aria-keyshortcuts] svg {
+  transform: translateY(-.35rem);
+}
+
+.modes {
+  display: flex;
+  padding: .2rem;
+  gap: .2rem;
+  margin: .875rem var(--panel-padding) 0;
+  background: #15191b;
+  border-radius: var(--control-radius);
+}
+
+.modes button {
+  position: relative;
+  flex: 1;
+  padding: .25rem;
+  min-height: 2rem;
+  font-size: .875rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.modes .spinner {
+  position: absolute;
+  right: .35rem;
+  width: .75rem;
+  height: .75rem;
+}
+
+.tool {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .875rem;
+  padding: var(--panel-padding);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #50585d transparent;
+}
+
+:where(.tool) > * {
+  flex-shrink: 0;
+}
+
+@container (height < 44rem) {
+  .tool {
+    padding-block: .625rem;
+    gap: .5rem;
+  }
 }
 
 .toggle[aria-keyshortcuts] .shortcut {
@@ -276,7 +379,8 @@
   border-radius: 50%;
 }
 
-.panel:has([aria-busy="true"]) h2 .spinner {
+.panel:has([aria-busy="true"]) h2 .spinner,
+.panel:has([aria-busy="true"]) .modes [aria-pressed="true"] .spinner {
   opacity: 1;
   visibility: visible;
 }
@@ -294,7 +398,7 @@
     transition: box-shadow .15s, opacity .18s, background-color .18s, border-color .18s, filter .18s;
   }
 
-  h2 .spinner {
+  .spinner {
     animation: spin .8s linear infinite;
   }
 }
@@ -344,6 +448,11 @@
 }
 
 .moves {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #50585d transparent;
   display: grid;
   grid-template-columns: minmax(2rem, auto) 1fr 1fr;
   align-content: start;
@@ -437,10 +546,6 @@
   .table {
     width: min(100%, 53svh);
     margin-inline: auto;
-  }
-
-  .moves {
-    min-height: 9rem;
   }
 }
 

@@ -184,7 +184,7 @@ export function createPractice(
   }
 
   return {
-    solution, reply, solved, offSolution, boardAction, startOrAdvance, retry,
+    solution, filtering, reply, solved, offSolution, boardAction, startOrAdvance, retry,
     Controls, PuzzleControls, ProgramControls: woodpecker.Controls,
   };
 }
