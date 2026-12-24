@@ -3,13 +3,15 @@
   --book-color: #d5a47d;
   --muted: #aab2b8;
   --edge: #343a3e;
-  --panel-radius: .75rem;
+  --panel-radius: .5rem;
   --error-border: #ffad95;
   --inset: .75rem;
   --strip-height: 3.25rem;
+  --board-gap: 3px;
+  --player-height: calc(var(--strip-height) + var(--board-gap));
   --player-icon-size: 2rem;
   --panel-offset: calc((var(--strip-height) - var(--player-icon-size)) / 2);
-  --size: min(48rem, 100svh - 2 * (var(--strip-height) + var(--inset)));
+  --size: min(48rem, 100svh - 2 * (var(--player-height) + var(--inset)));
   margin: 0 auto;
   width: min(calc(var(--size) + 24rem), 100% - 2rem);
   display: grid;
@@ -48,6 +50,9 @@
 }
 
 .table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--board-gap);
   container-type: inline-size;
 }
 
@@ -59,6 +64,15 @@
 
   .panels {
     margin-block-start: var(--panel-offset);
+  }
+
+  .navigation {
+    height: calc(var(--player-height) - var(--panel-offset) - 1px);
+    --navigation-padding: .1875rem;
+  }
+
+  .navigation button {
+    min-height: 0;
   }
 }
 
@@ -96,7 +110,7 @@
 @media (min-width: 75rem) and (min-height: 41rem) {
   .game {
     --board-width: min(var(--size), 100vw - 26rem);
-    --panel-height: calc(var(--board-width) + var(--strip-height) + var(--player-icon-size));
+    --panel-height: calc(var(--board-width) + 2 * (var(--player-height) - var(--panel-offset)));
   }
 
   .game:has(.progress) {
@@ -156,7 +170,7 @@
   flex: none;
   display: flex;
   gap: .125rem;
-  padding: .4rem;
+  padding: var(--navigation-padding, .4rem) .4rem;
   border-bottom: 1px solid var(--edge);
   background: #1b1f22;
 }
@@ -170,10 +184,21 @@
   background: transparent;
 }
 
+.navigation button[aria-pressed="true"],
+.navigation button[aria-pressed="true"]:hover {
+  filter: none;
+  background: transparent;
+  border-color: transparent;
+}
+
 .navigation button[aria-pressed="false"]:hover {
-  background: #30363a;
   color: #fff;
   border-color: transparent;
+  filter: none;
+}
+
+.navigation button[aria-pressed="true"] svg {
+  stroke-width: 2.2;
 }
 
 .navigation button[data-preview="true"] {
@@ -544,7 +569,7 @@
   }
 
   .table {
-    width: min(100%, 100svh - 6rem);
+    width: min(100%, var(--size));
     margin-inline: auto;
   }
 
