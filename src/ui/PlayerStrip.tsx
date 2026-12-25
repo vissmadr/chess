@@ -11,6 +11,9 @@ export function PlayerStrip(props: {
   game: Game;
   players: ReturnType<typeof material>;
   playing: boolean;
+  bot: boolean;
+  canToggle: boolean;
+  onToggle: () => void;
   completed: Color | undefined;
   children?: JSX.Element;
 }) {
@@ -21,7 +24,9 @@ export function PlayerStrip(props: {
     }
     const { result, position } = props.game;
     if (!result) {
-      return position.turn === color && <span class={styles.dot} role="img" aria-label="To move" />;
+      const active = position.turn === color;
+      return <span class={styles.dot} data-active={active}
+        role="img" aria-label="To move" aria-hidden={!active} />;
     }
     if (result !== "Checkmate") {
       return <span class={styles.result} title={result} aria-label="Draw" role="img">½</span>;
@@ -30,16 +35,19 @@ export function PlayerStrip(props: {
     return <span class={styles.result} role="img" aria-label="Winner" title="Checkmate"><Icon name="trophy" /></span>;
   }
 
+  const side = () => props.color === "white" ? "White" : "Black";
+  const name = () => props.bot ? "Bot" : "User";
   const player = () => props.players[props.color];
   const captures = () => player().captures;
   const label = () => "Captured " + captures().map(describe).join(", ");
   return (
     <div class={styles.strip}>
-      <PieceIcon piece={props.color === "white" ? "K" : "k"} />
-      <strong class={styles.player}>
-        {props.color === "white" ? "White" : "Black"}
-        {playerMarker(props.color)}
-      </strong>
+      <button class={styles.player} disabled={!props.canToggle} onClick={props.onToggle}
+        aria-label={side() + " player: " + name()}>
+        <PieceIcon piece={props.color === "white" ? "K" : "k"} />
+        <span>{name()}</span>
+      </button>
+      <span class={styles.marker}>{playerMarker(props.color)}</span>
       <div class={styles.material} hidden={!props.playing || (captures().length === 0 && player().advantage <= 0)}>
         <Show when={captures().length > 0}>
           <span class={styles.captures} role="img" aria-label={label()} title={label()}>

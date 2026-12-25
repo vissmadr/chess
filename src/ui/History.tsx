@@ -39,7 +39,7 @@ export function MoveList(props: HistoryProps & {
   });
 
   // Wait for Solid to insert the selected move before measuring.
-  createEffect(on([() => props.cursor, () => props.analysis?.length], () => {
+  createEffect(on(() => props.cursor, () => {
     const frame = requestAnimationFrame(reveal);
     onCleanup(() => cancelAnimationFrame(frame));
   }));

@@ -20,23 +20,37 @@
   filter: none;
 }
 
-.strip > canvas {
-  flex-shrink: 0;
+.strip .player {
+  flex: none;
+  padding: 0;
+  border: none;
+  color: inherit;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.player:enabled:hover {
+  color: var(--gold);
+}
+
+.player span {
+  width: 2.5em;
+  text-align: left;
+}
+
+.player canvas {
   width: var(--player-icon-size);
   background: #61696e;
   border-radius: .45rem;
 }
 
-.player, .material, .captures {
+.material, .captures {
   display: flex;
   align-items: center;
 }
 
-.player, .material {
-  gap: .4rem;
-}
-
 .material {
+  gap: .4rem;
   min-width: 0;
   font-size: .8rem;
   font-weight: 600;
@@ -60,12 +74,22 @@
   margin-left: -.55rem;
 }
 
+.marker {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.125rem;
+  font-weight: 700;
+}
+
 .dot {
-  background: var(--gold);
+  border: 1px solid var(--gold);
   width: .5rem;
   height: .5rem;
   border-radius: 50%;
-  flex-shrink: 0;
+}
+
+.dot[data-active="true"] {
+  background: var(--gold);
 }
 
 .result {
@@ -88,7 +112,7 @@
     min-width: 2rem;
   }
 
-  .strip > canvas {
+  .player canvas {
     width: 1.5rem;
   }
 

@@ -18,7 +18,7 @@ The control panel starts on **Play**, with computer controls above the move list
 | Coordinates | Timed practice and the session heat map |
 | Analysis | Game review and position evaluation |
 | Workout | Practice missed chances |
-| Settings | Board and piece appearance, night light, engine, difficulty and calculation time |
+| Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation time |
 
 Selecting the active icon again keeps the current view open. Select **Play** to return to the game controls. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
 
@@ -28,11 +28,13 @@ Select a swatch to change board colors. The first swatch restores the colors fro
 
 Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 20% and ranges from 0% (off) to 100%. All settings apply immediately and stay in this browser.
 
+**Settings → Sound volume** starts at 80%. Set it to 0% to mute the board. Moves sound like a piece landing on wood. Captures have a sharp snap. Check sounds like a short, firm wooden knock. Castling, promotions, checkmate and draws have their own wooden sounds. Undo and history navigation stay silent.
+
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
 Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
-In **Play**, **Move** asks the computer to play one turn. **AI White** and **AI Black** each control one side automatically. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. The Endgames panel controls its own replies.
+In **Play**, **Move** asks the computer to play one turn. Click a king or its **User** label to switch that side to **Bot**. Click again to take control. These buttons stay in sync with **AI White** and **AI Black**. The filled circle marks the side to move and the other circle stays hollow. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. The Endgames panel controls its own replies.
 
 In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Endgames and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Workout uses the selected engine with its own report timing.
 

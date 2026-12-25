@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Engines } from "../engines/types.ts";
 import { dim } from "./board/brightness";
 import type { BoardConfig } from "./board/config";
+import { createBoardSounds } from "./board/sounds";
 import { ErrorNotice } from "./ErrorNotice";
 import { ToolPanel } from "./ToolPanel";
 import layout from "./GameView.module.css";
@@ -13,6 +14,7 @@ const timeKey = "chess.calculationMs";
 const colorsKey = "chess.boardColors";
 const styleKey = "chess.boardStyle";
 const minBrightness = 60;
+const maxSoundGain = 0.75;
 
 function readSetting(key: string) {
   try {
@@ -21,6 +23,13 @@ function readSetting(key: string) {
     console.warn("Could not read settings.", error);
     return null;
   }
+}
+
+function initialVolume() {
+  // The original slider stored the gain as a percentage of full output.
+  const previous = Number(readSetting("chess.volume") ?? NaN);
+  if (!Number.isInteger(previous) || previous < 0 || previous > 100) return 80;
+  return Math.min(100, Math.round(previous / maxSoundGain));
 }
 
 function createSlider(key: string, min: number, fallback: number, max = 100) {
@@ -65,6 +74,11 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   const pieces = createSlider("chess.pieceBrightness", minBrightness, 90);
   const pieceSize = createSlider("chess.pieceSize", 60, 100, 110);
   const nightLight = createSlider("chess.nightLight", 0, 20);
+  const volume = createSlider("chess.soundVolume", 0, initialVolume());
+  const soundEnabled = createMemo(() => volume.value() > 0 && !!window.AudioContext);
+  const sounds = createMemo(() => soundEnabled()
+    ? createBoardSounds(() => maxSoundGain * volume.value() / 100)
+    : undefined);
   const [selected, setSelected] = createSignal(presets.find(preset => preset.name === saved) ?? original);
   const [failed, setFailed] = createSignal(false);
   const config = createMemo(() => ({
@@ -110,7 +124,10 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
         <input type="range" min={min - offset} max={max - offset} value={displayed()}
           aria-label={props.label} aria-valuetext={label()}
           onInput={event => setValue(event.currentTarget.valueAsNumber + offset)}
-          onChange={() => save(key, String(value()))} />
+          onChange={() => {
+            save(key, String(value()));
+            if (props.setting === volume) void sounds()?.play();
+          }} />
       </label>
     );
   }
@@ -138,6 +155,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
         <Slider label="Piece size" setting={pieceSize} offset={10} />
         <Slider label="Night light" setting={nightLight} />
         <Slider label="Board tilt" setting={tilt} unit="°" />
+        <Slider label="Sound volume" setting={volume} />
         <section class={styles.engine} aria-labelledby="engine-title">
           <h2 id="engine-title">Engine</h2>
           <div class={layout.pair}>
@@ -171,7 +189,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   }
 
   return {
-    engine, milliseconds, config, Panel, unavailable, fallback,
+    engine, milliseconds, config, Panel, unavailable, fallback, sounds,
     boardTilt: () => use3D() ? tilt.value() : 0,
     playSearch: () => preset().search,
     endgameSearch: () => computer().endgameSearch,

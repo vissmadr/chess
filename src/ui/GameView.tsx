@@ -162,7 +162,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!trainingCoordinates()) return keyboard.preview() ?? drills.hintMove() ?? previewMove();
   });
   const computer = createComputer(settings.playSearch, game,
-    () => !promoting() && inPlayMode() && !!game().moves.length,
+    () => tool() === "Play" && !promoting() && !!game().moves.length,
     next => record(next, true));
   const players = createMemo(() => material(game()));
   const claim = createMemo(() => {
@@ -241,6 +241,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     }
     undoReply = computer.replied() || (engine && !!activeDrill()) || openings.step()?.status === "play";
     const result = previousResult ? undefined : practiceResult();
+    void settings.sounds()?.play(next);
     setFeedback(result);
     if (!result) return;
     if (current?.kind === "drill" && result === "success") current.finish();
@@ -381,7 +382,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function playerStrip(color: Color) {
     return (
       <PlayerStrip color={color} game={game()} players={players()} playing={inPlayMode()}
-        completed={completedSide()}>
+        completed={completedSide()} bot={computer.automatic()[color]}
+        canToggle={computer.canRequest()} onToggle={() => computer.toggleSide(color)}>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
             <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>

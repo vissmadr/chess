@@ -101,7 +101,7 @@ export function createComputer(
   }
 
   return {
-    Controls, stop, manualMove,
+    Controls, stop, manualMove, automatic, toggleSide, canRequest,
     replied: () => game().previous === awaitingReply,
   };
 }
