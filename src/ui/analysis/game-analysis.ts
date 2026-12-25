@@ -12,7 +12,6 @@ type Quality = "Book" | "Brilliant" | "Great" | "Best" | "Good" | "Inaccuracy" |
 export type AnalyzedPosition = Readonly<{
   score?: string;
   outcomes?: readonly [number, number];
-  evaluation?: number;
   advantage?: number;
   quality: Quality | undefined;
 }>;
@@ -21,12 +20,6 @@ type Suggestion = Readonly<{
   label: string;
   quality: "Book" | "Best" | "Good";
 }>;
-
-export function moveMark(quality: Quality | undefined) {
-  if (quality === "Brilliant") return "!!";
-  if (quality === "Great") return "!";
-  return "";
-}
 
 function valueAt(game: Game, square: number) {
   const piece = pieceAt(game.position.squares, square);
@@ -47,14 +40,18 @@ function offersSacrifice(game: Game, square: number, cost: number) {
   });
 }
 
+function candidateAdvantage(game: Game, evaluation: Evaluation) {
+  const [white, black] = chances(game, evaluation);
+  return white - black;
+}
+
 function gradeBest(game: Game, second: Candidate | undefined, baseline: number, advantage: number): Quality {
   const { previous, lastMove: move } = game;
   if (!previous || !move || !second || game.result || move.promotion) return "Best";
 
   const direction = previous.position.turn === "white" ? 1 : -1;
   const expected = (value: number) => 50 + direction * value / 2;
-  const [white, black] = chances(previous, second);
-  const alternative = expected(white - black);
+  const alternative = expected(candidateAdvantage(previous, second));
   const best = expected(baseline);
   const score = Math.min(best, expected(advantage));
   if (score < 40 || best - score >= 5 || alternative >= 80) return "Best";
@@ -77,52 +74,50 @@ function gradeLoss(before: Game, change: number) {
   return "Good";
 }
 
-// Mate outranks any centipawn score, even when both win estimates round to 100%.
-function evaluation(candidate: Evaluation) {
-  if (candidate.forcedDraw) return 0;
-  if (candidate.mate) return candidate.score > 0 ? Infinity : -Infinity;
-  return candidate.score;
+function bookSuggestions(
+  before: Game, played: string | null, book: OpeningBook, order: "score" | "frequency",
+): Suggestion[] {
+  const rows = book.positions.get(before.key)?.moves ?? [];
+  const choices = rows.flatMap(row => row.book ? [{ uci: row.uci, score: row.book.after, mate: false }] : []);
+  if (played && !choices.some(choice => choice.uci === played)) throw new Error("Missing opening score for " + played);
+  if (order === "score") {
+    const direction = before.position.turn === "white" ? 1 : -1;
+    choices.sort((a, b) => direction * (b.score - a.score));
+  }
+  const best = choices[0];
+  if (!best) return [];
+  const baseline = candidateAdvantage(before, best);
+  const suggestions: Suggestion[] = [];
+  const limit = played ? 2 : 3;
+  for (const choice of choices) {
+    if (suggestions.length === limit) break;
+    if (choice.uci === played) continue;
+    if (order === "score" && gradeLoss(before, candidateAdvantage(before, choice) - baseline) !== "Good") break;
+    const move = findUciMove(before, choice.uci);
+    if (!move) throw new Error("Illegal opening move " + choice.uci);
+    suggestions.push({ label: notation(before, move), quality: "Book" });
+  }
+  return suggestions;
 }
 
-const maxAlternativeLossCp = 30;
-
-function suggestions(
-  before: Game, move: LegalMove | null, position: AnalyzedPosition,
-  candidates: readonly Candidate[], book?: OpeningBook,
-): Suggestion[] {
-  if (book) {
-    const choices = book.positions.get(before.key)?.moves.filter(row => row.book) ?? [];
-    return choices.slice(0, 3).map(row => {
-      const move = findUciMove(before, row.uci);
-      if (!move) throw new Error("Illegal opening move " + row.uci);
-      return { label: notation(before, move), quality: "Book" };
-    });
-  }
-
+function engineSuggestions(before: Game, played: string | null, candidates: readonly Candidate[]): Suggestion[] {
   const best = candidates[0];
   if (!best) return [];
-  const { quality, advantage } = position;
-  const corrections = quality === "Inaccuracy" || quality === "Mistake" || quality === "Blunder";
-  const played = move && uci(move);
-  const direction = before.position.turn === "white" ? 1 : -1;
-  const playedValue = position.evaluation;
-  const [bestWhite, bestBlack] = chances(before, best);
-  const baseline = bestWhite - bestBlack;
+  const baseline = candidateAdvantage(before, best);
   const suggestions: Suggestion[] = [];
+  const limit = played ? 2 : 3;
+  // A higher-ranked correction can still help even if only the first choice forces mate.
+  let aheadOfPlayed = !!played;
   for (const candidate of candidates) {
-    if (suggestions.length === 3) break;
-    const [white, black] = chances(before, candidate);
-    const value = white - black;
-    if (corrections) {
-      if (!played || advantage === undefined) throw new Error("Missing move analysis.");
-      if (uci(candidate.move) === played) break;
-      if (before.position.turn === "white" ? value <= advantage : value >= advantage) continue;
+    if (suggestions.length === limit) break;
+    if (played && uci(candidate.move) === played) {
+      aheadOfPlayed = false;
+      continue;
     }
-    if (played && playedValue !== undefined && evaluation(candidate) * direction < playedValue * direction - maxAlternativeLossCp) continue;
-    const grade = candidate === best ? "Best" : gradeLoss(before, value - baseline);
-    if (grade !== "Best" && grade !== "Good") continue;
-    if (candidate.mate !== best.mate) continue;
-    suggestions.push({ label: notation(before, candidate.move), quality: grade });
+    if (!aheadOfPlayed && candidate.mate !== best.mate) continue;
+    const quality = candidate === best ? "Best" : gradeLoss(before, candidateAdvantage(before, candidate) - baseline);
+    if (quality !== "Best" && quality !== "Good") continue;
+    suggestions.push({ label: notation(before, candidate.move), quality });
   }
   return suggestions;
 }
@@ -131,16 +126,51 @@ export function reviewCards(
   before: Game, move: LegalMove | null, position: AnalyzedPosition,
   candidates: readonly Candidate[], book?: OpeningBook,
 ) {
-  if (!move) return suggestions(before, null, position, candidates, book);
+  const cards = move ? [{ label: notation(before, move), quality: position.quality }] : [];
+  const played = move && uci(move);
+  const alternatives = book
+    ? bookSuggestions(before, played, book, played ? "score" : "frequency")
+    : engineSuggestions(before, played, candidates);
+  return [...cards, ...alternatives];
+}
 
-  const label = notation(before, move);
-  const played = { label, quality: position.quality };
-  if (!played.quality) return [played];
+export function replyCards(game: Game, candidates: readonly Candidate[], book?: OpeningBook) {
+  if (game.result) return [];
+  if (book) {
+    const replies = bookSuggestions(game, null, book, "score");
+    if (replies.length) return replies;
+  }
+  return engineSuggestions(game, null, candidates);
+}
 
-  const alternatives = suggestions(before, move, position, candidates, book)
-    .filter(option => option.label !== label)
-    .slice(0, 2);
-  return [played, ...alternatives];
+export function reviewSearches(
+  line: readonly Game[], cursor: number, pending: ReadonlySet<Game>, running: readonly Game[], limit: number,
+) {
+  const queue = running.filter(game => pending.has(game));
+  const current = line[cursor];
+  const before = line[cursor - 1];
+  const waitingForRanking = before && pending.has(before);
+  let priority = waitingForRanking ? before : current;
+  // A search through a forced sequence also finds the replies at its end.
+  while (priority?.previous?.moves.length === 1 && pending.has(priority.previous)) priority = priority.previous;
+  if (priority && pending.has(priority) && !queue.includes(priority) && queue.length < limit) queue.push(priority);
+  for (const game of pending) {
+    if (queue.length === limit) break;
+    if (game === current && waitingForRanking) continue;
+    if (game.previous?.moves.length === 1 && pending.has(game.previous)) continue;
+    if (!queue.includes(game)) queue.push(game);
+  }
+  return queue;
+}
+
+// A ranked move already has a score. Its mate distance includes the move just played.
+function playedScore(game: Game, candidates: readonly Candidate[]) {
+  if (!game.previous || !game.lastMove) throw new Error("Missing move history.");
+  const played = uci(game.lastMove);
+  const candidate = candidates.find(choice => uci(choice.move) === played);
+  const side = game.previous.position.turn === "white" ? 1 : -1;
+  if (!candidate?.mate || Math.sign(candidate.score) !== side) return candidate;
+  return { ...candidate, score: candidate.score - side };
 }
 
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonly Candidate[]>, book?: OpeningBook | null) {
@@ -156,15 +186,21 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonl
   }
 
   const lastBook = Math.max(0, opening.length - 1);
-  const hasDeviation = line.length > lastBook + 1;
+  const allBook = opening.length === line.length;
   for (const [index, game] of line.entries()) {
     const stored = opening[index];
     let quality: Quality | undefined = index > 0 && stored !== undefined ? "Book" : undefined;
     // Search both sides of the first deviation with the same engine and budget.
-    const live = hasDeviation && index >= lastBook;
-    const candidate = live ? results.get(game)?.[0] : undefined;
-    if (live && !candidate && !game.result) pending.add(game);
-    const best = candidate ?? (stored === undefined ? undefined : { score: stored, mate: false });
+    const live = !allBook && index >= lastBook;
+    // At a book endpoint search only for replies. Keep the stored graph score.
+    const needsReplies = allBook && index === lastBook && !book?.positions.get(game.key)?.moves.some(move => move.book);
+    const top = results.get(game)?.[0];
+    if ((live || needsReplies) && !game.result && !top) pending.add(game);
+
+    const candidates = index > lastBook && game.previous ? results.get(game.previous) : undefined;
+    let best: Evaluation | undefined = live ? top : undefined;
+    if (!best && stored !== undefined) best = { score: stored, mate: false };
+    if (!best && !game.result && candidates) best = playedScore(game, candidates);
     if (!best && !game.result) {
       positions.push({ quality });
       continue;
@@ -173,20 +209,16 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonl
     const outcomes = chances(game, best);
     const [white, black] = outcomes;
     const advantage = white - black;
-    const before = positions.at(-1);
-    if (index > lastBook && before?.advantage !== undefined) {
+    const baseline = positions.at(-1)?.advantage;
+    if (candidates?.[0] && baseline !== undefined) {
       if (!game.previous || !game.lastMove) throw new Error("Missing move history.");
-      const candidates = results.get(game.previous);
-      if (candidates?.[0]) {
-        const isBest = game.result === "Checkmate" || uci(game.lastMove) === uci(candidates[0].move);
-        quality = isBest
-          ? gradeBest(game, candidates[1], before.advantage, advantage)
-          : gradeLoss(game.previous, advantage - before.advantage);
-      }
+      const isBest = game.result === "Checkmate" || uci(game.lastMove) === uci(candidates[0].move);
+      quality = isBest
+        ? gradeBest(game, candidates[1], baseline, advantage)
+        : gradeLoss(game.previous, advantage - baseline);
     }
     const outcome = game.result === "Checkmate" ? (white ? "1–0" : "0–1") : "½–½";
-    const value = best ? evaluation(best) : game.result === "Checkmate" ? (white ? Infinity : -Infinity) : 0;
-    positions.push({ score: best ? scoreText(best) : outcome, evaluation: value, outcomes, advantage, quality });
+    positions.push({ score: best ? scoreText(best) : outcome, outcomes, advantage, quality });
   }
   return { positions, pending, lastBook };
 }

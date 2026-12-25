@@ -21,14 +21,13 @@ function chooseRank(game: Game, variation: Difficulty["variation"], random: () =
   return 2 + Math.floor(random() * (lines - 1));
 }
 
-function selectAlternative(report: readonly Evaluation[], rank: number, resets: readonly string[],
-  variation: Difficulty["variation"]) {
+function winningReset(report: readonly Evaluation[], resets: readonly string[]) {
+  return report.find(line => line.move && line.score > 0 && resets.includes(line.move))?.move;
+}
+
+function selectAlternative(report: readonly Evaluation[], rank: number, variation: Difficulty["variation"]) {
   const best = report[0];
-  if (!best || (best.mate && best.score === 1)) return;
-  if (resets.length) {
-    return report.find(line => line.move && line.score > 0 && resets.includes(line.move))?.move;
-  }
-  if (!variation || rank === 1 || best.mate) return;
+  if (!best || !variation || rank === 1 || best.mate) return;
   const candidate = report[rank - 1];
   if (!candidate || candidate.mate || best.score - candidate.score > variation.maxLossCp) return;
   return candidate.move;
@@ -54,13 +53,26 @@ export function startPlay(
   const resets = resetMoves(game);
   // Pick a rank up front so most searches only need one line.
   const rank = resets.length ? Math.min(12, game.moves.length) : chooseRank(game, variation, random);
+  // A partial final iteration can omit a winning reset from the last complete report.
+  let lastReset: string | undefined;
+  function rememberReset(report: readonly Evaluation[]) {
+    lastReset = winningReset(report, resets);
+  }
+
   return startSearch<EngineReply>(game, difficulty, rank, send, (move, report) => {
     const mate = mateBeforeClaim(game);
     if (mate) return { move: mate };
-    if (shouldClaim(game, report[0])) return { claim: true };
-    const alternative = selectAlternative(report, rank, resets, variation);
+    const best = report[0];
+    if (best?.mate && best.score === 1) return { move };
+    if (shouldClaim(game, best)) return { claim: true };
+    if (resets.length) {
+      const last = report.at(-1);
+      const reset = winningReset(report, resets) ?? (last && last.score > 0 ? lastReset : undefined);
+      return { move: reset ? legalMove(game, reset) : move };
+    }
+    const alternative = selectAlternative(report, rank, variation);
     return { move: alternative ? legalMove(game, alternative) : move };
-  });
+  }, resets.length ? rememberReset : undefined);
 }
 
 // Search one line without Play's variation or alternative move selection.
@@ -104,8 +116,16 @@ export function startAnalysis(game: Game, milliseconds: number, send: (command: 
 }
 
 export function createAnalysis(createWorker: () => Worker): Analyze {
+  // A forced position has exactly one successor, even when play creates a new snapshot for it.
+  const continuations = new WeakMap<Game, { next: Game; milliseconds: number; replies: readonly Candidate[] }>();
   return async function analyze(game, milliseconds, signal): Promise<readonly Candidate[]> {
     signal.throwIfAborted();
+    const cached = game.previous && continuations.get(game.previous);
+    if (cached && cached.milliseconds === milliseconds && !game.result) {
+      const further = continuations.get(cached.next);
+      if (further) continuations.set(game, further);
+      return cached.replies.map(reply => ({ ...reply, move: legalMove(game, uci(reply.move)) }));
+    }
     const forced = game.moves.length === 1 ? game.moves[0] : undefined;
     if (!forced) {
       return searchWorker(
@@ -121,8 +141,10 @@ export function createAnalysis(createWorker: () => Worker): Analyze {
     const side = game.position.turn === "white" ? 1 : -1;
     if (next.result === "Checkmate") return [{ move: forced, score: side, mate: true }];
     if (next.result) return [{ move: forced, score: 0, mate: false, forcedDraw: true }];
-    const [best] = await analyze(next, milliseconds, signal);
+    const replies = await analyze(next, milliseconds, signal);
+    const best = replies[0];
     if (!best) throw new Error("Missing evaluation after a forced move.");
+    continuations.set(game, { next, milliseconds, replies });
     const winningMove = best.mate && Math.sign(best.score) === side;
     return [{ ...best, move: forced, score: winningMove ? best.score + side : best.score }];
   };

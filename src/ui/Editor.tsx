@@ -1,8 +1,11 @@
 import { batch, createMemo, createSignal, For } from "solid-js";
-import { castles, colorOf, createGame } from "../rules/index.ts";
+import { castles, colorOf } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
 import { editorDraft, movePiece, placePiece } from "./editor-draft";
 import { describe } from "./board/piece-art";
+import { editorPresets } from "./editor-presets";
+import { Pieces } from "./Pieces";
+import pieceList from "./PieceList.module.css";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
 
@@ -58,10 +61,9 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
               onClick={() => setTool(tool() === piece ? null : piece)}><PieceIcon piece={piece} /></button>
           )}</For>
         </div>
-        <div class={styles.row}>
+        <div class={styles.pair}>
           <button aria-pressed={!tool()} onClick={() => setTool(null)}>Select</button>
           <button onClick={clear}>Clear</button>
-          <button onClick={() => edit(createGame().position)}>Initial</button>
         </div>
         <div class={styles.checkboxes} role="group" aria-label="Castling and side to move">
           <For each={castles}>{castle => (
@@ -89,6 +91,14 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
         <textarea aria-label="FEN" rows="3" spellcheck={false} value={draft()?.fen}
           aria-invalid={!draft()?.game} onFocus={event => event.currentTarget.select()}
           onInput={event => edit(position(), event.currentTarget.value)} />
+        <div class={pieceList.presets} role="group" aria-label="Position presets">
+          <For each={editorPresets}>{preset => (
+            <button class={pieceList.row} aria-pressed={draft()?.fen === preset.fen}
+              onClick={() => edit(position(), preset.fen)}>
+              <Pieces pieces={preset.icon} />{preset.name}
+            </button>
+          )}</For>
+        </div>
       </>
     );
   }

@@ -63,13 +63,13 @@ export function MoveList(props: HistoryProps & {
               </Show>
               <button data-quality={quality()} aria-description={props.analysis ? status() : undefined}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
-                {lastMoveText(game)}
                 <Show when={props.analysis}>
                   <span class={styles.moveGrade}>
                     <Show when={analyzing()}><PanelSpinner /></Show>
                     <Show when={!analyzing() && quality()}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
                   </span>
                 </Show>
+                {lastMoveText(game)}
               </button>
             </>
           );

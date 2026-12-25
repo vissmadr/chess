@@ -1,13 +1,14 @@
-import { batch, createEffect, createMemo, createSignal, createUniqueId, For, Match, on, onCleanup, Show, Switch } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js";
 import type { JSX } from "solid-js";
 import { drills, themes } from "../endgames/catalog.ts";
-import type { Drill, Theme } from "../endgames/catalog.ts";
+import type { Theme } from "../endgames/catalog.ts";
 import { createDrillPicker, drillPosition, drillResult } from "../endgames/drills.ts";
 import type { DrillSession } from "../endgames/drills.ts";
 import type { EndgameSearch } from "../engines/types.ts";
-import { colorOf, lastMoveText } from "../rules/index.ts";
+import { lastMoveText } from "../rules/index.ts";
 import type { Game, Piece } from "../rules/index.ts";
-import { pieceArtwork } from "./board/piece-art";
+import { Pieces } from "./Pieces";
+import pieceList from "./PieceList.module.css";
 import { Icon } from "./Icon";
 import layout from "./GameView.module.css";
 import styles from "./EndGames.module.css";
@@ -17,39 +18,6 @@ type Page = "Themes" | Theme | "Board";
 const symbols: Record<Theme, Piece> = {
   Checkmates: "K", Pawn: "P", "Minor Piece": "N", Rook: "R", Queen: "Q", Imbalances: "B",
 };
-
-// Draw the farthest piece first, leaving each silhouette visible above the next.
-const placements = {
-  1: ["translate(0 0)"],
-  2: ["translate(27 0) scale(.8)", "translate(-8 16) scale(.84)"],
-  3: ["translate(-6 -1) scale(.65)", "translate(41 -1) scale(.65)", "translate(14 31) scale(.72)"],
-};
-
-function Pieces(props: { pieces: Drill["icon"] }) {
-  return (
-    <svg class={styles.pieces} viewBox="0 0 100 100" aria-hidden="true">
-      <For each={props.pieces}>{(piece, index) => {
-        const { svg, colors } = pieceArtwork(piece);
-        return (
-          <g transform={placements[props.pieces.length][index()]} class={colorOf(piece) === "black" ? styles.dark : ""}>
-            <For each={svg.layers}>{([body, shade]) => {
-              const id = createUniqueId();
-              return (
-                <>
-                  <clipPath id={id}><path d={body} clip-rule="evenodd" /></clipPath>
-                  <path d={body} fill={colors.fill} fill-rule="evenodd" />
-                  <path d={shade} fill={colors.shade} clip-path={`url(#${id})`} />
-                  <path d={body} fill="none" stroke={colors.edge} stroke-width="3.2" stroke-linejoin="round" />
-                </>
-              );
-            }}</For>
-            <Show when={svg.detail}>{detail => <path d={detail()} fill={colors.edge} />}</Show>
-          </g>
-        );
-      }}</For>
-    </svg>
-  );
-}
 
 export function createEndGames(
   endgameSearch: () => EndgameSearch,
@@ -137,8 +105,8 @@ export function createEndGames(
 
   function Back(props: { to: Theme | "Themes"; children?: JSX.Element }) {
     return (
-      <button class={styles.row} aria-label={"Back to " + props.to} onClick={() => setPage(props.to)}>
-        <span class={styles.back}><Icon name="previous" /></span>
+      <button class={pieceList.row} aria-label={"Back to " + props.to} onClick={() => setPage(props.to)}>
+        <span class={pieceList.back}><Icon name="previous" /></span>
         Back
         {props.children}
       </button>
@@ -147,9 +115,9 @@ export function createEndGames(
 
   function Home() {
     return (
-      <div class={styles.list}>
+      <div class={pieceList.list}>
         <For each={themes}>{theme => (
-          <button class={styles.row} onClick={() => setPage(theme)}>
+          <button class={pieceList.row} onClick={() => setPage(theme)}>
             <Pieces pieces={[symbols[theme]]} />{theme}<Icon name="next" />
           </button>
         )}</For>
@@ -200,10 +168,10 @@ export function createEndGames(
       <Switch fallback={<Home />}>
         <Match when={active()}>{current => <Topic current={current()} />}</Match>
         <Match when={themes.find(theme => theme === page())}>{theme => (
-          <div class={styles.list}>
+          <div class={pieceList.list}>
             <Back to="Themes" />
             <For each={drills.filter(item => item.group === theme())}>{drill => (
-              <button class={styles.row} onClick={() => begin(pick(drill))}>
+              <button class={pieceList.row} onClick={() => begin(pick(drill))}>
                 <Pieces pieces={drill.icon} />{drill.name}<Icon name="next" />
               </button>
             )}</For>

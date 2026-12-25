@@ -22,6 +22,7 @@
 
 .strip .player {
   flex: none;
+  gap: .55rem;
   padding: 0;
   border: none;
   color: inherit;
@@ -34,8 +35,8 @@
 }
 
 .player span {
-  width: 2.5em;
-  text-align: left;
+  width: 2.25em;
+  text-align: center;
 }
 
 .player canvas {
@@ -78,6 +79,7 @@
   display: grid;
   place-items: center;
   flex: 0 0 1.125rem;
+  margin-left: -.25rem;
   font-weight: 700;
 }
 

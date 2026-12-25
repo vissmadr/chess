@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Script } from "node:vm";
 
-import { startAnalysis, startPlay } from "../src/engines/search.ts";
+import { createAnalysis, startAnalysis, startPlay } from "../src/engines/search.ts";
 import { createEngines } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
 import { applyMove, createGame, drawClaim, toFen, uci } from "../src/rules/index.ts";
@@ -117,8 +117,17 @@ test("a forced defense uses the evaluation after the move, keeping the original 
   assert.match(worker.commands.at(-2), / moves c4f1$/);
   assert.equal(worker.commands.at(-1), "go movetime 2500");
   worker.onmessage({ data: "info multipv 1 score mate 2 pv f4e2" });
+  worker.onmessage({ data: "info multipv 2 score cp 100 pv f4h3" });
   worker.onmessage({ data: "bestmove f4e2" });
   assert.deepEqual(await pending, [{ move: game.moves[0], mate: true, score: -2 }]);
+  const next = play(game, "c4f1");
+  globalThis.Worker = function Worker() {
+    throw new Error("New engine search");
+  };
+  const replies = await analyze(next, 2500, new AbortController().signal);
+  assert.deepEqual(replies.map(reply => [uci(reply.move), reply.score]), [["f4e2", -2], ["f4h3", -100]]);
+  assert.ok(replies.every(reply => next.moves.includes(reply.move)));
+  await assert.rejects(analyze(next, 1000, new AbortController().signal), /New engine search/);
   assert.equal(worker.terminations, 1);
 });
 
@@ -127,6 +136,28 @@ test("a forced move ending the game needs no engine search", async () => {
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 149 1");
   const result = await analyze(game, 2500, new AbortController().signal);
   assert.deepEqual(result, [{ move: game.moves[0], mate: false, score: 0, forcedDraw: true }]);
+});
+
+test("successive forced moves reuse one search and keep the mating side's move count", async () => {
+  const game = createGame("6q1/8/4R2K/8/8/8/1Q5r/7k w - - 0 1");
+  const first = play(game, "b2h2");
+  const second = play(first, "h1h2");
+  const worker = fakeWorker();
+  const analyze = createAnalysis(() => {
+    assert.equal(worker.commands.length, 0, "repeated search");
+    return worker;
+  });
+  const { signal } = new AbortController();
+  const pending = analyze(game, 500, signal);
+  for (const data of ["uciok", "readyok", "info score mate 3 pv e6e7", "bestmove e6e7"]) {
+    worker.onmessage({ data });
+  }
+  assert.deepEqual(await pending, [{ move: first.lastMove, score: 4, mate: true }]);
+  assert.deepEqual(await analyze(first, 500, signal), [{ move: second.lastMove, score: 3, mate: true }]);
+  const [reply] = await analyze(second, 500, signal);
+  assert.ok(second.moves.includes(reply.move));
+  assert.equal(uci(reply.move), "e6e7");
+  assert.equal(reply.score, 3);
 });
 
 test("the bundled engine keeps mate in one even on a variation turn", () => {
@@ -142,6 +173,23 @@ test("Lozza avoids giving the opponent an intended fifty-move claim when a winni
   assert.ok(drawClaim(play(game, "c5g1")).intended);
   const reply = search(game, easy);
   assert.equal(applyMove(game, reply.move).position.halfmoves, 0);
+});
+
+test("a partial report keeps a winning clock reset unless the new score rules it out", () => {
+  const game = createGame("7k/8/8/8/8/8/1P6/K7 w - - 98 50");
+  for (const [move, score, expected] of [["a1b1", 90, "b2b3"], ["b2b3", 0, "a1a2"], ["b2b4", 80, "b2b4"]]) {
+    const { read } = uciSession(game);
+    read("uciok");
+    read("readyok");
+    read("info multipv 1 score cp 110 pv a1a2");
+    read("info multipv 2 score cp 100 pv a1b1");
+    read("info multipv 3 score cp 90 pv b2b3");
+    read("info multipv 4 score cp 80 pv b2b4");
+    read("info multipv 1 score cp 100 pv a1a2");
+    read(`info multipv 2 score cp ${score} pv ${move}`);
+    read("info multipv 3 score cp 0 pv a1a2");
+    assert.equal(uci(read("bestmove a1a2").move), expected);
+  }
 });
 
 test("mate in one takes precedence when Lozza scores a quiet move as a draw", () => {

@@ -10,7 +10,7 @@ The control panel starts on **Play**, with computer controls above the move list
 
 | Icon | Controls |
 | --- | --- |
-| Editor | Pieces and FEN |
+| Editor | Pieces, FEN and position presets |
 | Play | Computer, moves, Undo and Previous board |
 | Puzzles | Practice and, with a local profile, Programs |
 | Endgames | Randomized practice as White with hints |
@@ -89,9 +89,11 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 ## Analysis
 
-Open **Analysis** to review the whole game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
+Open **Analysis** to evaluate the displayed position, even before you play a move. You can start from a puzzle, an edited board or the initial position. With no moves recorded, the panel shows the score from White’s perspective and up to three suggested moves. Play a move to start the graph.
 
-The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. While a new evaluation runs, the bar keeps its previous proportions and hides the percentages. Before the first move, the analysis layout stays empty. The graph reserves space for at least ten individual moves.
+Analysis reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
+
+The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. When no score is available yet, the bar keeps its previous proportions and hides the percentages. The graph reserves space for at least ten individual moves.
 
 Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board.
 
@@ -101,9 +103,15 @@ Analysis marks only the uninterrupted opening sequence as Book. From the first n
 
 When the game leaves the book, the selected engine evaluates the last book position again. Its live score replaces the stored estimate. The move keeps its Book label. The first move out of book gets its grade and alternatives from the same engine and calculation time as later moves.
 
-Each graded move in the Analysis list has a colored icon. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
+The Analysis move list and both rows of cards show a grade icon before each move. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
-Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. The other two slots show available alternatives from the same starting position. Book alternatives follow popularity. Engine alternatives must be better than the played result or within 0.30 pawns of it from the mover’s perspective. The engine’s first choice appears in green. Other suggestions appear in lighter green only if they lose less than five percentage points of expected score for the mover. If the engine finds a forced mate, only mating lines appear. After an Inaccuracy, Mistake or Blunder, engine suggestions must also improve on the played move. Each alternative shows its grade. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. If the engine ranked another move first, the next card shows **Best**. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
+
+Analysis uses the engine’s ranking from before your move. For **Book** moves it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+
+The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. At the starting position the larger cards already show your options. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
+
+Analysis checks the played move first. Play a ranked reply and its cached score and alternatives appear immediately in the top row. The search for the new side to move can refine that grade. For a move outside the rankings, the better alternatives appear first. One search then supplies the missing grade and the replies.
 
 Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. A spinning ring marks each move whose resulting position the engine is evaluating. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
@@ -204,7 +212,9 @@ Select a piece in the panel to preview it under the pointer. The outline shows w
 
 Choose **White Move** or **Black Move** below the castling rights. Exactly one side stays checked. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one to update the board immediately. A red border marks an invalid FEN.
 
-Piece edits, **Clear**, **Initial** and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
+Choose a preset below the FEN to replace the draft and keep editing. **Initial** restores the starting position. **King’s Indian · White** opens the Attack against the French setup. **King’s Indian · Black** and **Pirc Defense** open their Classical lines with Black to move. **King and Pawn** and **Rook Ending** start with White to move. Presets keep your board orientation.
+
+Piece edits, **Clear**, presets and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
 
 Turn off **Editor** to apply a valid position. If the FEN is invalid, turning off **Editor** discards the draft and restores the original board. Selecting another tool also closes Editor. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
 

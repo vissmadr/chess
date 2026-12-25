@@ -1,15 +1,16 @@
-import { createEffect, createMemo, createSignal, For, mapArray, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Index, mapArray, on, onCleanup, Show } from "solid-js";
 import type { Analyze, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
-import { moveMark, reviewLine, reviewCards } from "./game-analysis";
-import { OutcomeBar } from "./OutcomeBar";
-import { AnalysisGraph } from "./AnalysisGraph";
+import { replyCards, reviewCards, reviewLine, reviewSearches } from "./game-analysis";
+import { ErrorNotice } from "../ErrorNotice";
 import { MoveList } from "../History";
 import type { HistoryProps } from "../History";
 import { ToolPanel, useTool } from "../ToolPanel";
+import { AnalysisGraph } from "./AnalysisGraph";
+import { MoveGradeIcon } from "./MoveGradeIcon";
+import { OutcomeBar } from "./OutcomeBar";
 import styles from "./Analysis.module.css";
-import { ErrorNotice } from "../ErrorNotice";
 
 export function Analysis(props: HistoryProps & {
   analyze: Analyze;
@@ -20,31 +21,45 @@ export function Analysis(props: HistoryProps & {
   const [results, setResults] = createSignal(new WeakMap<Game, readonly Candidate[]>(), { equals: false });
   const [failed, setFailed] = createSignal<Game>();
   const count = () => props.line.length - 1;
-  const active = () => open() && count() > 0 && props.book !== undefined;
+  const waitingForBook = () => count() > 0 && props.book === undefined;
   const review = createMemo(() => {
-    const line = active() ? props.line : [];
+    const line = open() && !waitingForBook() ? props.line : [];
     return reviewLine(line, results(), props.book);
   });
   const selected = () => props.line[props.cursor];
-  const inBook = (index: number) => review().lastBook > 0 && index <= review().lastBook;
+  const position = () => review().positions[props.cursor];
+  function bookForMove(index: number) {
+    if (review().lastBook > 0 && index <= review().lastBook) return props.book ?? undefined;
+  }
+
   const cards = createMemo(() => {
     const game = selected();
-    const position = review().positions[props.cursor];
-    if (!game || !position) return;
+    const current = position();
+    if (!game || !current) return;
     // A puzzle or workout can start after a setup move outside this line.
     const before = props.line[props.cursor - 1] ?? game;
     const move = props.cursor ? game.lastMove : null;
     const candidates = results().get(before) ?? [];
-    const book = inBook(props.cursor) ? props.book ?? undefined : undefined;
-    return reviewCards(before, move, position, candidates, book);
+    return reviewCards(before, move, current, candidates, bookForMove(props.cursor));
+  });
+  const replies = createMemo(() => {
+    const game = selected();
+    if (!game || !props.cursor || game.result || !position()?.quality) return [];
+    // The last book position gets a live search when the recorded line leaves theory.
+    const replyIndex = Math.min(props.cursor + 1, count());
+    return replyCards(game, results().get(game) ?? [], bookForMove(replyIndex));
   });
   const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
-  const pending = createMemo(() => Array.from(review().pending));
   const hasError = () => {
     const game = failed();
-    return !!game && pending().includes(game);
+    return !!game && review().pending.has(game);
   };
-  const searches = createMemo(() => hasError() ? [] : pending().slice(0, limit));
+  const searches = createMemo<Game[]>(running => {
+    if (!open() || hasError()) return [];
+    // Keep an in-flight starting search if the first move beats the opening download.
+    if (waitingForBook()) return running.filter(game => game === props.line[0] && !results().has(game));
+    return reviewSearches(props.line, props.cursor, review().pending, running, limit);
+  }, []);
 
   createEffect(on([() => props.analyze, () => props.milliseconds], () => setResults(new WeakMap()), { defer: true }));
 
@@ -84,18 +99,36 @@ export function Analysis(props: HistoryProps & {
             <div aria-hidden="true" />
             <div aria-hidden="true" />
           </Show>
-          <For each={cards()}>{(option, index) => (
-            <div role="listitem" data-quality={option.quality} aria-current={props.cursor > 0 && index() === 0 ? "true" : undefined}>
-              <strong>{option.label}<span aria-hidden="true">{moveMark(option.quality)}</span></strong>
-              <small>{option.quality ?? "…"}</small>
+          <Index each={cards()}>{(option, index) => (
+            <div role="listitem" data-quality={option().quality} aria-current={props.cursor > 0 && index === 0 ? "true" : undefined}>
+              <strong class={styles.gradedMove}>
+                <Show when={option().quality}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
+                {option().label}
+              </strong>
+              <small>{option().quality ?? "…"}</small>
             </div>
-          )}</For>
+          )}</Index>
         </div>
-        <Show when={count()} fallback={<div class={styles.graph} />}>
+        <div class={`${styles.alternatives} ${styles.replies}`} role="list" aria-hidden={!replies().length}
+          aria-label={selected()?.position.turn === "white" ? "Next moves for White" : "Next moves for Black"}>
+          <Index each={replies().length ? replies() : [undefined]}>{option => (
+            <div role="listitem" data-quality={option()?.quality} aria-description={option()?.quality}>
+              <Show when={option()}>{move => (
+                <strong class={styles.gradedMove}>
+                  <MoveGradeIcon quality={move().quality} />
+                  {move().label}
+                </strong>
+              )}</Show>
+            </div>
+          )}</Index>
+        </div>
+        <Show when={count()} fallback={
+          <div class={styles.graph} role="status">{position()?.score}</div>
+        }>
           <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go}
             positions={review().positions} lastBook={review().lastBook} />
         </Show>
-        <OutcomeBar active={count() > 0} chances={review().positions[props.cursor]?.outcomes} />
+        <OutcomeBar active={open()} chances={position()?.outcomes} />
       </div>
       <Show when={hasError()}>
         <ErrorNotice message="Analysis unavailable." action={{ label: "Retry analysis", run: () => setFailed(undefined) }} />

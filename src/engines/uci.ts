@@ -29,7 +29,7 @@ function ranksAhead(line: Evaluation, previous: Evaluation) {
   return line.score < previous.score;
 }
 
-function createReport() {
+function createReport(count: number, onComplete?: (report: readonly Evaluation[]) => void) {
   const lines: Evaluation[] = [];
   let interrupted = false;
 
@@ -58,6 +58,7 @@ function createReport() {
       return;
     }
     lines.push(entry);
+    if (lines.length === count && entry.move) onComplete?.(lines);
   }
 
   return { lines, read };
@@ -69,8 +70,9 @@ export function startSearch<T>(
   rank: number,
   send: (command: string) => void,
   finish: (best: LegalMove, report: readonly Evaluation[]) => T,
+  onCompleteReport?: (report: readonly Evaluation[]) => void,
 ) {
-  const report = createReport();
+  const report = createReport(rank, onCompleteReport);
   let phase: "uci" | "ready" | "search" = "uci";
   send("uci");
 
