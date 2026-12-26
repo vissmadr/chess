@@ -12,7 +12,6 @@ const engineKey = "chess.engine";
 const difficultyKey = "chess.difficulty";
 const colorsKey = "chess.boardColors";
 const styleKey = "chess.boardStyle";
-const minBrightness = 60;
 const maxSoundGain = 0.75;
 
 function readSetting(key: string) {
@@ -66,8 +65,8 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   const [use3D, setUse3D] = createSignal(readSetting(styleKey) === "3D");
   const [unavailable, setUnavailable] = createSignal(false);
   const tilt = createSlider("chess.boardTilt", 22, 34, 42);
-  const board = createSlider("chess.boardBrightness", minBrightness, 80);
-  const pieces = createSlider("chess.pieceBrightness", minBrightness, 90);
+  const board = createSlider("chess.boardBrightness", 40, 80);
+  const pieces = createSlider("chess.pieceBrightness", 60, 90);
   const pieceSize = createSlider("chess.pieceSize", 60, 100, 110);
   const nightLight = createSlider("chess.nightLight", 0, 20);
   const volume = createSlider("chess.soundVolume", 0, initialVolume());

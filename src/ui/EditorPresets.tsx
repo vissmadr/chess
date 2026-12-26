@@ -2,7 +2,7 @@ import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { editorPieces, presetNameLength } from "../editor-presets.ts";
 import { toFen, type Piece } from "../rules/index.ts";
 import { describe } from "./board/piece-art";
-import type { editorDraft } from "./editor-draft";
+import type { EditorDraft } from "./editor-draft";
 import type { createEditorPresets } from "./editor-presets";
 import { ErrorNotice } from "./ErrorNotice";
 import { Icon } from "./Icon";
@@ -10,17 +10,15 @@ import { Pieces } from "./Pieces";
 import layout from "./GameView.module.css";
 import styles from "./EditorPresets.module.css";
 
-type Draft = ReturnType<typeof editorDraft>;
-
 export function EditorPresets(props: {
   store: ReturnType<typeof createEditorPresets>;
-  draft: Draft;
+  draft: EditorDraft;
   load: (fen: string) => void;
-  restore: (draft: Draft) => void;
+  restore: (draft: EditorDraft) => void;
   stale: boolean;
 }) {
   const { presets, saving, save, error } = props.store;
-  const [editing, setEditing] = createSignal<{ index: number; previous: Draft }>();
+  const [editing, setEditing] = createSignal<{ index: number; previous: EditorDraft }>();
   const [confirmRemoval, setConfirmRemoval] = createSignal(false);
   const [name, setName] = createSignal("");
   const [icon, setIcon] = createSignal<Piece>("N");
@@ -56,9 +54,8 @@ export function EditorPresets(props: {
 
   async function submit() {
     const active = editing();
-    const game = props.draft.game;
-    if (!active || !game || !name().trim()) return;
-    const preset = { name: name().trim(), fen: toFen(game.position), icon: icon() };
+    if (!active || props.draft.invalid || !name().trim()) return;
+    const preset = { name: name().trim(), fen: toFen(props.draft.position), icon: icon() };
     if (await save(active.index, preset)) {
       reveal = active.index;
       setEditing(undefined);
@@ -115,7 +112,7 @@ export function EditorPresets(props: {
             )}</For>
           </div>
           <div class={layout.pair}>
-            <button type="submit" disabled={!props.draft.game || !name().trim() || saving() || props.stale}>
+            <button type="submit" disabled={!!props.draft.invalid || !name().trim() || saving() || props.stale}>
               {saving() ? "Saving…" : "Save"}
             </button>
             <button type="button" disabled={saving()} onClick={cancel}>Cancel</button>

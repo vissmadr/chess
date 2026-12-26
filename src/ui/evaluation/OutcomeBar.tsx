@@ -1,9 +1,8 @@
 import { createMemo, For } from "solid-js";
 import styles from "./OutcomeBar.module.css";
 
-export function OutcomeBar(props: { active: boolean; neutral: boolean; chances: readonly [number, number] | undefined }) {
+export function OutcomeBar(props: { active: boolean; chances: readonly [number, number] | undefined }) {
   const outcomes = createMemo(() => {
-    if (props.neutral) return { white: 33, draw: 33, black: 33, label: "White 33%, draw 33%, Black 33%" };
     if (!props.chances) return;
     const [white, black] = props.chances;
     const draw = 100 - white - black;

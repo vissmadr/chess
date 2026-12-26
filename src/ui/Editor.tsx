@@ -2,7 +2,7 @@ import { editorPieces } from "../editor-presets.ts";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { castles, colorOf, startingFen } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
-import { editorDraft, movePiece, placePiece } from "./editor-draft";
+import { type EditorDraft, editFen, editorDraft, editPgn, movePiece, placePiece } from "./editor-draft";
 import { describe } from "./board/piece-art";
 import { createEditorPresets } from "./editor-presets";
 import { EditorPresets } from "./EditorPresets";
@@ -13,16 +13,19 @@ import styles from "./GameView.module.css";
 export function createEditor(current: () => Game, progress: Progress) {
   const store = createEditorPresets(progress);
   const [tool, setTool] = createSignal<Piece | null>(null);
-  const [draft, setDraft] = createSignal<ReturnType<typeof editorDraft>>();
+  let original: EditorDraft | undefined;
+  const [draft, setDraft] = createSignal<EditorDraft>();
   const unlocked = createMemo(() => draft() !== undefined);
   const position = () => draft()?.position ?? current().position;
 
   function edit(position: Game["position"], fen?: string) {
-    setDraft(editorDraft(current(), position, fen));
+    if (original) setDraft(editFen(original, position, fen));
   }
 
-  function open() {
-    edit(current().position);
+  function open(line: readonly Game[]) {
+    original = editorDraft(line);
+    setTool(null);
+    setDraft(original);
   }
 
   function clear() {
@@ -44,9 +47,12 @@ export function createEditor(current: () => Game, progress: Progress) {
   }
 
   function close() {
-    const edited = draft()?.game;
+    const edited = draft();
+    const previous = original;
+    original = undefined;
     setDraft(undefined);
-    if (edited && edited !== current()) return edited;
+    if (!edited || edited.invalid || edited.line === previous?.line || edited.pgn === previous?.pgn) return;
+    return edited.line;
   }
 
   function Controls() {
@@ -58,8 +64,7 @@ export function createEditor(current: () => Game, progress: Progress) {
               onClick={() => setTool(tool() === piece ? null : piece)}><PieceIcon piece={piece} /></button>
           )}</For>
         </div>
-        <div class={styles.choices}>
-          <button aria-pressed={!tool()} onClick={() => setTool(null)}>Select</button>
+        <div class={styles.pair}>
           <button onClick={clear}>Clear</button>
           <button onClick={() => edit(position(), startingFen)}>Initial</button>
         </div>
@@ -86,12 +91,21 @@ export function createEditor(current: () => Game, progress: Progress) {
             </label>
           )}</For>
         </div>
-        <textarea aria-label="FEN" rows="3" spellcheck={false} value={draft()?.fen}
-          aria-invalid={!draft()?.game} onFocus={event => event.currentTarget.select()}
-          onInput={event => edit(position(), event.currentTarget.value)} />
         <Show when={draft()}>{active => (
-          <EditorPresets store={store} draft={active()} stale={progress.stale()}
-            load={fen => edit(position(), fen)} restore={setDraft} />
+          <>
+            <label class={styles.notation}>FEN
+              <textarea aria-label="FEN" rows="3" spellcheck={false} value={active().fen}
+                aria-invalid={active().invalid === "fen"} onFocus={event => event.currentTarget.select()}
+                onInput={event => edit(position(), event.currentTarget.value)} />
+            </label>
+            <label class={styles.notation}>PGN
+              <textarea aria-label="PGN" rows="3" spellcheck={false} value={active().pgn}
+                aria-invalid={active().invalid === "pgn"} onFocus={event => event.currentTarget.select()}
+                onInput={event => setDraft(editPgn(active(), event.currentTarget.value))} />
+            </label>
+            <EditorPresets store={store} draft={active()} stale={progress.stale()}
+              load={fen => edit(position(), fen)} restore={setDraft} />
+          </>
         )}</Show>
       </>
     );

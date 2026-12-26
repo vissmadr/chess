@@ -53,7 +53,7 @@ export function MoveList(props: HistoryProps & {
           const { turn, fullmove } = previous.position;
           const ply = () => index() + 1;
           const quality = () => props.evaluation?.[ply()]?.quality;
-          const evaluating = () => props.searches?.includes(game);
+          const evaluating = () => quality() !== "Book" && props.searches?.includes(game);
           const status = () => evaluating() ? "Evaluating" : quality() ?? "Pending";
           return (
             <>

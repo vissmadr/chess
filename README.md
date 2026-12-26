@@ -10,7 +10,7 @@ The control panel reopens the last tab saved in your profile. Without a profile,
 
 | Icon | Controls |
 | --- | --- |
-| Editor | Pieces, FEN and position presets |
+| Editor | Pieces, FEN, PGN and position presets |
 | Evaluation | Game review and position evaluation |
 | Puzzles | Free practice and scheduled reviews |
 | Programs | Woodpecker training with a local profile |
@@ -25,13 +25,13 @@ Selecting the active icon again keeps the current view open. Select **Evaluation
 
 In **Settings**, click the rightmost square in the color row to switch between **2D** (default) and **3D** without changing the position. **Board tilt** below **Night light** sets the 3D view from 22° to 42° away from overhead. You can set the angle while playing in 2D. The browser remembers the style and angle. The 3D renderer loads on demand and switches back to 2D with a notice if WebGL 2 is unavailable or the graphics context is lost.
 
-Select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** and **Piece brightness** start at 80% and 90% respectively. Both adjust independently from 60% to 100% and leave move highlights unchanged. **Piece size** ranges from 50% to 100%. The default of 90% keeps the original piece size.
+Select a swatch to change board colors. The first swatch restores the colors from the [board config](public/config/board.json). **Board brightness** ranges from 40% to 100% and defaults to 80%. **Piece brightness** ranges from 60% to 100% and defaults to 90%. Both sliders work independently and leave move highlights unchanged. **Piece size** ranges from 50% to 100%. The default of 90% keeps the original piece size.
 
 Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 20% and ranges from 0% (off) to 100%. All settings apply immediately and stay in this browser.
 
 **Settings → Sound volume** starts at 80%. Set it to 0% to mute the board. Moves sound like a piece landing on wood. Captures have a sharp snap. Check sounds like a short, firm wooden knock. Castling, promotions, checkmate and draws have their own wooden sounds. History navigation stays silent.
 
-Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
+Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN or PGN.
 
 Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
@@ -90,9 +90,9 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 ## Evaluation
 
-On the standard starting board, **Evaluation** shows the three most common approved book moves. The graph starts with a dotted center line. The bar shows three equal segments labeled 33% as a neutral starting point before any engine search. Other starting positions, including puzzles and edited boards, show a score from White’s perspective and up to three suggested moves immediately.
+On the standard starting board, **Evaluation** shows the three most common approved book moves. The graph starts at **+0.21** for White, the [published Stockfish 16 evaluation at depth 50](https://www.scacco.it/data/attachments/12941/chess-960-yearbook-2025.pdf#page=18). The app converts that score to estimates of 22% White win, 61% draw and 17% Black win without running a search. Other starting positions, including puzzles and edited boards, show a score from White’s perspective and up to three suggested moves immediately.
 
-Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
+Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. Each played move adds one dot to the graph. The graph grows upward when White gains ground and downward when Black does.
 
 The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. When no score is available yet, the bar keeps its previous proportions and hides the percentages. The graph reserves space for at least ten individual moves.
 
@@ -100,27 +100,31 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Evaluation marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. The graph and outcome bar use stored Stockfish evaluations at depth 16 for played opening moves. The percentages estimate the chances from the board position. Explore shows historical game results.
+Evaluation checks each move against the book for the position it was played from. A suggested **Book** move keeps that label in the played card, move list and graph, even if an earlier move left the book. For example, after 1.g4 the engine grades g4, and 1...d5 is Book. Bronze shading on the graph covers each stretch of Book moves.
 
-When the game leaves the book, the selected engine evaluates the last book position again. Its live score replaces the stored estimate. The move keeps its Book label. The first move out of book gets its grade and alternatives from the same engine and calculation time as later moves.
+Both suggestion rows show approved moves when available and use engine suggestions otherwise. The graph and outcome bar use stored Stockfish evaluations at depth 16 for Book moves. To grade a move outside the book, the selected engine evaluates the positions before and after it. This can update the preceding position’s score while its Book label stays in place. The percentages estimate the chances from the board position. Explore shows historical game results.
 
 The Evaluation move list and both rows of cards show a grade icon before each move. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
-Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. If the engine ranked another move first, the next card shows **Best**. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
+Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. When there are no approved book moves and the engine ranked another move first, the next card shows **Best**. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
 
-Evaluation uses the engine’s ranking from before your move. For **Book** moves it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Evaluation uses the engine’s ranking from before your move. For **Book** suggestions it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. Rewinding to the standard starting position restores the opening suggestions and equal percentages while keeping the graded move list and graph available for navigation. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
+The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. Rewinding to the standard starting position restores the opening suggestions and starting percentages while keeping the graded move list and graph available for navigation. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
 
 Evaluation checks the played move first. Play a ranked reply and its cached score and alternatives appear immediately in the top row. The search for the new side to move can refine that grade. For a move outside the rankings, the better alternatives appear first. One search then supplies the missing grade and the replies.
 
-Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks each move whose resulting position the engine is evaluating. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
+Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks moves under engine review. Book icons stay visible while the engine searches for replies. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
 Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
 ## Analysis
 
-Open **Analysis**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The player list puts the most frequent names first and selects the first one. Repeated game links count once.
+Open **Analysis** and paste a game or move list into **PGN or FEN**, then choose **Import PGN**. You can also choose a color for the current game or use **Import PGN / report** to open a local file.
+
+For a single position, paste a six-field FEN and choose **Open in Evaluation**. This replaces the current board and move history. A report needs moves to review.
+
+A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The player list puts the most frequent names first and selects the first one. Repeated game links count once.
 
 Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Analysis open until the report is ready. Closing setup cancels a running search. For imported games **Save report** downloads `analysis.json` with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Analysis never contacts a chess site or updates profile Stats.
 
@@ -134,7 +138,7 @@ Play on the board or type a move. A wrong answer returns the piece and closes an
 
 **Explore** follows the current board. Switch back to **Repertoire** to resume practice. Hover over a reply to preview it or click to play. The arrows step through history. **Load line** jumps to a variation from the King’s Indian Attack, King’s Indian Defense or Pirc Defense. To practice a variation, step back to a position you want to try and choose your color in Repertoire.
 
-The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves show book choices for the displayed position, even after Evaluation has started grading moves.
+The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves show book choices for the displayed position.
 
 The bundled data covers 3,865 lines from [Lichess openings](https://github.com/lichess-org/chess-openings) and 265,100 [Lichess broadcast games](https://database.lichess.org/#broadcasts) with both players rated 2200–2999. The sample includes online and over-the-board games from January 2020 through November 2026. See [data credits and licenses](public/openings/CREDITS.txt) and [rebuild instructions](docs/plan.md#opening-data).
 
@@ -211,11 +215,15 @@ Turning on Coordinates stops computer play and applies a valid editor draft. Puz
 
 ## Editor
 
-Turn on the **Editor** panel to edit the current position. With **Select** active, drag either color to any square or click a piece to erase it. Dropping on an occupied square replaces its piece. Drop back on the starting square or outside the board to cancel.
+Turn on the **Editor** panel to edit the current position. With no palette piece selected, drag either color to any square or click a piece to erase it. Dropping on an occupied square replaces its piece. Drop back on the starting square or outside the board to cancel.
 
-Select a piece in the panel to preview it under the pointer. The outline shows where a click will place it. Click a matching piece on the board to remove it. Select the same panel piece again or choose **Select** to resume dragging.
+Select a piece in the panel to preview it under the pointer. The outline shows where a click will place it. Click a matching piece on the board to remove it. Select the same panel piece again to resume dragging.
 
-Choose **White Move** or **Black Move** below the castling rights. Exactly one side stays checked. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one to update the board immediately. A red border marks an invalid FEN.
+Choose **White Move** or **Black Move** below the castling rights. Exactly one side stays checked. Editing pieces clears the en passant target and halfmove clock.
+
+Click **FEN** or **PGN** to select the text for copying or pasting. FEN shows the current position. PGN includes the moves up to the position you’re viewing and the starting FEN for custom setups.
+
+Paste a six-field FEN to set a position or paste one PGN game or move list to replay its main line. The board and the other field update immediately. A red border marks invalid input.
 
 **Initial** restores the starting position. Choose **Add** in **Presets** to save the current board. Keep the suggested name or enter your own, choose a white or black piece as the icon and click **Save**. The list scrolls beneath the header as you add positions.
 
@@ -223,9 +231,9 @@ Click a saved name to load its position. The pencil opens the saved position for
 
 Presets belong to the selected profile. Without a profile they stay in this browser in a separate list. Each preset stores its name, FEN and a single piece letter for the icon. Loading one keeps the board orientation.
 
-Piece edits, **Clear**, presets and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
+Piece edits, **Clear**, presets and changes to FEN or PGN ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
 
-Select another tool to apply a valid position. If the FEN is invalid, leaving Editor discards the draft and restores the original board. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
+Select another tool to apply a valid position. Invalid input leaves the original game intact. PGN restores the move history, including repetitions. Changing the position with FEN or board edits starts a fresh history.
 
 ## Puzzles
 

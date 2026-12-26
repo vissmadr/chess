@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, Index, mapArray, on, onCleanup,
 import type { Evaluate, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
-import { isStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "./game-evaluation";
+import { replyCards, reviewCards, reviewLine, reviewSearches, startingEvaluation } from "./game-evaluation";
 import { ErrorNotice } from "../ErrorNotice";
 import { MoveList } from "../History";
 import type { HistoryProps } from "../History";
@@ -27,38 +27,32 @@ export function Evaluation(props: HistoryProps & {
     return reviewLine(line, results(), props.book);
   });
   const selected = () => props.line[props.cursor];
-  const standardStart = createMemo(() => open() && isStandardStart(props.line[0]));
-  const atStart = () => standardStart() && props.cursor === 0;
-  const graphPositions = createMemo(() => {
+  const start = createMemo(() => open() ? startingEvaluation(props.line[0]) : undefined);
+  const displayPositions = createMemo(() => {
     const positions = review().positions;
-    if (!standardStart() || !count()) return positions;
-    const graph = positions.slice();
-    graph[0] = { quality: undefined, advantage: 0 };
-    return graph;
+    const initial = start();
+    if (!initial) return positions;
+    const display = positions.slice();
+    display[0] = initial;
+    return display;
   });
-  const position = () => review().positions[props.cursor];
-  function bookForMove(index: number) {
-    if (review().lastBook > 0 && index <= review().lastBook) return props.book ?? undefined;
-  }
+  const position = () => displayPositions()[props.cursor];
 
   const cards = createMemo(() => {
     const game = selected();
     const current = position();
-    if (!game) return;
-    if (atStart()) return reviewCards(game, null, { quality: undefined }, [], props.book ?? undefined);
-    if (!current) return;
+    if (!game || !current) return;
+    if (!props.cursor && start()) return reviewCards(game, null, current, [], props.book ?? undefined);
     // A puzzle or an Analysis exercise can start after a setup move outside this line.
     const before = props.line[props.cursor - 1] ?? game;
     const move = props.cursor ? game.lastMove : null;
     const candidates = results().get(before) ?? [];
-    return reviewCards(before, move, current, candidates, bookForMove(props.cursor));
+    return reviewCards(before, move, current, candidates, props.book ?? undefined);
   });
   const replies = createMemo(() => {
     const game = selected();
     if (!game || !props.cursor || !position()?.quality) return [];
-    // The last book position gets a live search when the recorded line leaves theory.
-    const replyIndex = Math.min(props.cursor + 1, count());
-    return replyCards(game, results().get(game) ?? [], bookForMove(replyIndex));
+    return replyCards(game, results().get(game) ?? [], props.book ?? undefined);
   });
   const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
   const hasError = () => {
@@ -134,8 +128,8 @@ export function Evaluation(props: HistoryProps & {
           )}</Index>
         </div>
         <EvaluationGraph line={props.line} cursor={props.cursor} go={props.go}
-          positions={graphPositions()} lastBook={review().lastBook} />
-        <OutcomeBar active={open()} neutral={atStart()} chances={position()?.outcomes} />
+          positions={displayPositions()} />
+        <OutcomeBar active={open()} chances={position()?.outcomes} />
       </div>
       <Show when={hasError()}>
         <ErrorNotice message="Evaluation unavailable." action={{ label: "Retry evaluation", run: () => setFailed(undefined) }} />

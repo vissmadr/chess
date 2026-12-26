@@ -1,8 +1,8 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import type { Evaluate } from "../../engines/types.ts";
-import { readGames } from "../../pgn.ts";
+import { gameResult, readGames } from "../../pgn.ts";
 import type { RecordedGame } from "../../pgn.ts";
-import { lastMoveText, notation, squareName, uci } from "../../rules/index.ts";
+import { createGame, lastMoveText, notation, squareName, uci } from "../../rules/index.ts";
 import type { Color, Game } from "../../rules/index.ts";
 import { ErrorNotice } from "../ErrorNotice";
 import { ToolPanel } from "../ToolPanel";
@@ -28,9 +28,13 @@ function download(archive: Archive, report: Report) {
 export type AnalysisStep = Readonly<{ set: readonly Exercise[]; index: number; item: Exercise }>;
 
 export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Game[], side: () => Color,
-  active: () => AnalysisStep | undefined, start: (step: AnalysisStep) => void, restore: () => void) {
+  active: () => AnalysisStep | undefined, start: (step: AnalysisStep) => void, restore: () => void, evaluatePosition: (game: Game) => void) {
   const [training, setTraining] = createSignal<Training>();
   const [source, setSource] = createSignal<{ games: RecordedGame[]; pgn: string }>();
+  const [draft, setDraft] = createSignal("");
+  const [invalid, setInvalid] = createSignal(false);
+  const pasted = createMemo(() => draft().trim());
+  const isFen = () => /^[a-zA-Z1-8]+\/[a-zA-Z1-8]+\//.test(pasted());
   const [milliseconds, setMilliseconds] = createSignal(2000);
   const [view, setView] = createSignal<"Practice" | "Patterns" | "Results">("Practice");
   const [player, setPlayer] = createSignal("");
@@ -66,6 +70,34 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
     setTraining({ report, archive, solved: new Set<Exercise>() });
   }
 
+  function editDraft(text: string) {
+    setDraft(text);
+    setInvalid(false);
+    setError(undefined);
+  }
+
+  function importGames(pgn: string) {
+    setSource({ games: readGames(pgn), pgn });
+    setPlayer(names()[0] ?? "");
+    editDraft("");
+  }
+
+  function importText() {
+    const text = pasted();
+    try {
+      if (new Blob([text]).size > 2_000_000) throw new Error("Enter up to 2 MB of PGN or FEN.");
+      if (!isFen()) return importGames(text);
+      const game = createGame(text);
+      editDraft("");
+      setSource(undefined);
+      setPlayer("");
+      evaluatePosition(game);
+    } catch (reason) {
+      setInvalid(true);
+      setError({ message: reason instanceof Error ? reason.message : "Could not read PGN or FEN." });
+    }
+  }
+
   async function importFile(file: File) {
     setError(undefined);
     const controller = new AbortController();
@@ -80,6 +112,7 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
 
       if (saved) {
         const { games, report, archive } = readAnalysis(text);
+        editDraft("");
         setSource({ games, pgn: archive.pgn });
         setPlayer(archive.player);
         setColor(archive.side);
@@ -88,8 +121,7 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
         return;
       }
 
-      setSource({ games: readGames(text), pgn: text });
-      setPlayer(names()[0] ?? "");
+      importGames(text);
     } catch (reason) {
       if (controller.signal.aborted) return;
       setError({ message: reason instanceof Error ? reason.message : "Could not read file." });
@@ -100,8 +132,7 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
 
   async function review() {
     const last = line().at(-1);
-    const winner = last?.position.turn === "white" ? "0-1" : "1-0";
-    const result = last?.result === "Checkmate" ? winner : last?.result ? "1/2-1/2" : "*";
+    const result = last ? gameResult(last) : "*";
     const imported = source();
     const games = imported?.games ?? [{ white: "", black: "", line: line(), result, date: "", link: "" }];
     const selected = color() ?? side();
@@ -153,6 +184,7 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
     if (!step) {
       const current = training();
       if (current) show(practiceSet(current.report, current.solved));
+      else if (!busy() && pasted()) importText();
       else if (!busy()) void review();
     } else if (step.index + 1 < step.set.length) show(step.set, step.index + 1);
     else restore();
@@ -165,7 +197,7 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
       <>
         <div class={common.row}>
           <button aria-pressed={!source()} disabled={!!busy()}
-            onClick={() => { setSource(undefined); setPlayer(""); }}>Current game</button>
+            onClick={() => { editDraft(""); setSource(undefined); setPlayer(""); }}>Current game</button>
           <button aria-pressed={!!source()} disabled={!!busy()} onClick={() => file.click()}>Import PGN / report</button>
           <input hidden ref={file} type="file" accept=".pgn,.json" onChange={event => {
             const selected = event.currentTarget.files?.[0];
@@ -173,6 +205,8 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
             event.currentTarget.value = "";
           }} />
         </div>
+        <textarea aria-label="PGN or FEN" placeholder="Paste PGN or FEN" rows="3" spellcheck={false}
+          disabled={!!busy()} value={draft()} aria-invalid={invalid()} onInput={event => editDraft(event.currentTarget.value)} />
         <Show when={source()?.games.length}>
           <label class={styles.summary}>{source()?.games.length} imported
             <select aria-label="Player" disabled={!!busy()} onChange={event => setPlayer(event.currentTarget.value)}>
@@ -198,8 +232,8 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
           </div>
         </div>
         <Show when={busy()} fallback={
-          <button class={common.primary} disabled={!source() && line().length < 2}
-            onClick={review}>Build report</button>
+          <button class={common.primary} disabled={!pasted() && !source() && line().length < 2}
+            onClick={advance}>{pasted() ? isFen() ? "Open in Evaluation" : "Import PGN" : "Build report"}</button>
         }>
           <div class={styles.summary} aria-busy="true">{busy()}<button onClick={cancel}>Cancel</button></div>
         </Show>

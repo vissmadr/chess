@@ -11,7 +11,7 @@ function moveLabel(game: Game | undefined, index: number) {
   return String(fullmove) + (turn === "white" ? ". " : "… ") + lastMoveText(game);
 }
 
-export function EvaluationGraph(props: HistoryProps & { positions: readonly EvaluatedPosition[]; lastBook: number }) {
+export function EvaluationGraph(props: HistoryProps & { positions: readonly EvaluatedPosition[] }) {
   const [hover, setHover] = createSignal<number>();
   const last = () => props.line.length - 1;
   const index = () => Math.min(hover() ?? props.cursor, last());
@@ -22,7 +22,6 @@ export function EvaluationGraph(props: HistoryProps & { positions: readonly Eval
   // Close each scored stretch independently so missing results never imply a trend.
   const areas = createMemo(() => {
     const stretches: { start: number; end: number; points: string }[] = [];
-    if (!last()) return stretches;
     let start: number | undefined;
     let points = "";
     for (const [i, position] of props.positions.entries()) {
@@ -38,6 +37,16 @@ export function EvaluationGraph(props: HistoryProps & { positions: readonly Eval
       const right = rightEdge(i);
       if (right > start) stretches.push({ start, end: right, points: points + ` ${right},${height} ${right},100` });
       start = undefined;
+    }
+    return stretches;
+  });
+  const bookAreas = createMemo(() => {
+    const stretches: { start: number; end: number }[] = [];
+    let start = 0;
+    for (const [i, position] of props.positions.entries()) {
+      if (position.quality !== "Book") continue;
+      if (props.positions[i - 1]?.quality !== "Book") start = i === 1 ? -5 : x(i - 1);
+      if (props.positions[i + 1]?.quality !== "Book") stretches.push({ start, end: rightEdge(i) });
     }
     return stretches;
   });
@@ -65,26 +74,23 @@ export function EvaluationGraph(props: HistoryProps & { positions: readonly Eval
               <polygon points={curve().points} fill="#f3f2ea" />
             </g>
           )}</Index>
-          <Show when={props.lastBook > 0}>
-            <rect data-quality="Book" x="-5" width={rightEdge(props.lastBook) + 5} height="100"
+          <Index each={bookAreas()}>{area => (
+            <rect data-quality="Book" x={area().start} width={area().end - area().start} height="100"
               fill="var(--quality)" fill-opacity=".34" />
-          </Show>
+          )}</Index>
         </svg>
         <line x2="100%" y1="50%" y2="50%" stroke="#8f999f" stroke-dasharray="3 3" />
-        <Show when={last() > 0}>
-          <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
-            fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />
-          <rect class={styles.marker} x={marker()} width="2" height="100%" fill="var(--gold)" transform="translate(-1)" />
-          <Index each={props.line}>{(_, i) => {
-            const position = () => props.positions[i];
-            return (
-              <Show when={i > 0 || position()?.advantage !== undefined}>
-                <circle cx={x(i) + "%"} cy={y(position()?.advantage ?? 0) + "%"} data-quality={position()?.quality}
-                  data-pending={i > 0 && !position()?.quality} r={index() === i ? 5 : last() > 50 ? 2 : 3.5} />
-              </Show>
-            );
-          }}</Index>
-        </Show>
+        <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
+          fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />
+        <rect class={styles.marker} x={marker()} width="2" height="100%" fill="var(--gold)" transform="translate(-1)" />
+        <Index each={props.line}>{(_, i) => {
+          if (i === 0) return null;
+          const position = () => props.positions[i];
+          return (
+            <circle cx={x(i) + "%"} cy={y(position()?.advantage ?? 0) + "%"} data-quality={position()?.quality}
+              data-pending={!position()?.quality} r={index() === i ? 5 : last() > 50 ? 2 : 3.5} />
+          );
+        }}</Index>
       </svg>
       <Show when={!last() && props.positions[0]?.score}>{score => (
         <span role="status">{score()}</span>

@@ -113,6 +113,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (current?.kind !== "analysis") throw new Error("Missing analysis session.");
     navigate(current.previous.history);
     setFlipped(current.previous.flipped);
+  }, position => {
+    loadLine([position]);
+    selectTool("Evaluation");
   });
   const practicing = () => !!activeAnalysis() || puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
   const endGame = createMemo(() => {
@@ -197,9 +200,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       if (tool() === "Evaluation") computer.stop();
       if (editor.unlocked()) {
         const edited = editor.close();
-        if (edited) navigate({ line: [edited], cursor: 0 });
+        if (edited) loadLine(edited);
       }
-      if (next === "Editor") editor.open();
+      if (next === "Editor") editor.open(line().slice(0, cursor() + 1));
       if (next === "Repertoire" && session()?.kind !== "opening") chooseSide("white", "here");
       setTool(next);
       if (!restore) progress.saveTab(next);

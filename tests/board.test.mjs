@@ -9,7 +9,7 @@ import { parseBoardConfig } from "../src/ui/board/config.ts";
 import {
   coordinateLabel, crossedOptions, nextTarget, scoreTarget, stopwatch, trainingTargets,
 } from "../src/ui/coordinate-training.ts";
-import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
+import { editFen, editorDraft, editPgn, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
 import { boardPointAt, squareAt, squareCenter as center } from "../src/ui/board/geometry.ts";
 import { readModels } from "../src/ui/board/three/models.ts";
@@ -258,24 +258,24 @@ test("the stopwatch displays elapsed tenths across minute boundaries", () => {
 test("editing a FEN previews only the validated text and preserves an unchanged game", () => {
   const startingFen = toFen(createGame().position);
   const game = play(createGame(), "e2e4", "e7e5");
-  const original = toFen(game.position);
-  const edited = editorDraft(game, game.position, startingFen);
-  assert.equal(edited.game.previous, null);
-  assert.equal(edited.position, edited.game.position);
+  const original = editorDraft([game.previous.previous, game.previous, game]);
+  const edited = editFen(original, game.position, startingFen);
+  assert.equal(edited.line[0].previous, null);
+  assert.equal(edited.position, edited.line[0].position);
   assert.equal(toFen(edited.position), startingFen);
 
-  const incomplete = editorDraft(game, edited.position, "8/8");
-  assert.equal(incomplete.game, null);
+  const incomplete = editFen(original, edited.position, "8/8");
+  assert.equal(incomplete.invalid, "fen");
   assert.equal(incomplete.position, edited.position);
   assert.equal(incomplete.fen, "8/8");
-  assert.equal(editorDraft(game, incomplete.position, " " + original).game, game);
+  assert.equal(editFen(original, incomplete.position, " " + original.fen).line, original.line);
 });
 
 test("erasing an empty square preserves history and editing a rook clears only its castling right", () => {
   const game = play(createGame(), "e2e4");
   const unchanged = placePiece(game.position, 44, null);
   assert.equal(unchanged, game.position);
-  assert.equal(editorDraft(game, unchanged).game, game);
+  assert.equal(editFen(editorDraft([game]), unchanged).line[0], game);
 
   const edited = placePiece(game.position, 63, null);
   assert.equal(edited.castling, "Qkq");
@@ -283,20 +283,20 @@ test("erasing an empty square preserves history and editing a rook clears only i
   assert.equal(game.position.castling, "KQkq");
   assert.equal(game.position.enPassant, 44);
   const missingKing = placePiece(edited, 60, null);
-  const invalid = editorDraft(game, missingKing);
+  const invalid = editFen(editorDraft([game]), missingKing);
   assert.equal(invalid.position, missingKing);
-  assert.equal(invalid.game, null);
+  assert.equal(invalid.invalid, "fen");
   assert.equal(invalid.fen, toFen(missingKing));
 });
 
 test("an extra pawn invalidates the draft until removed", () => {
   const game = createGame();
   const extraPawn = placePiece(game.position, 36, "P");
-  const draft = editorDraft(game, extraPawn);
-  assert.equal(draft.game, null);
+  const draft = editFen(editorDraft([game]), extraPawn);
+  assert.equal(draft.invalid, "fen");
   assert.equal(draft.position, extraPawn);
-  assert.equal(editorDraft(game, game.position, draft.fen).game, null);
-  assert.equal(editorDraft(game, placePiece(draft.position, 36, null)).game, game);
+  assert.equal(editFen(editorDraft([game]), game.position, draft.fen).invalid, "fen");
+  assert.equal(editFen(editorDraft([game]), placePiece(draft.position, 36, null)).line[0], game);
 });
 
 test("editor drags ignore turns and move rules while updating both squares' castling rights", () => {
@@ -314,9 +314,47 @@ test("editor drops replace identical pieces and work on incomplete drafts", () =
   assert.equal(toFen(edited), "rnbqkbnr/1ppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
   const missingKing = placePiece(edited, 60, null);
   const moved = movePiece(missingKing, 36, 8);
-  const draft = editorDraft(game, moved);
-  assert.equal(draft.game, null);
+  const draft = editFen(editorDraft([game]), moved);
+  assert.equal(draft.invalid, "fen");
   assert.equal(draft.fen, "rnbqkbnr/Pppppppp/8/8/8/8/PPPP1PPP/RNBQ1BNR b kq - 0 1");
+});
+
+test("the editor replays one PGN main line and exports the displayed moves through mate", () => {
+  const start = editorDraft([createGame()]);
+  assert.equal(start.pgn, "");
+  const draft = editPgn(start, "1.f3 e5 (1...d5) 2.g4 Qh4# 0-1");
+  assert.equal(draft.invalid, null);
+  assert.equal(draft.line.length, 5);
+  assert.equal(draft.fen, toFen(play(createGame(), "f2f3", "e7e5", "g2g4", "d8h4").position));
+  assert.equal(editorDraft(draft.line).pgn, "1. f3 e5 2. g4 Qh4# 0-1");
+  assert.equal(editorDraft(draft.line.slice(0, 4)).pgn, "1. f3 e5 2. g4 *");
+  for (const text of ["1. e5", "1. e4 * 1. d4 *", "1. e4 ("]) {
+    const invalid = editPgn(draft, text);
+    assert.equal(invalid.invalid, "pgn");
+    assert.equal(invalid.pgn, text);
+    assert.equal(invalid.position, draft.position);
+    assert.equal(invalid.fen, draft.fen);
+  }
+});
+
+test("PGN preserves custom positions and numbers Black's first move without hidden setup moves", () => {
+  const first = play(createGame("8/8/8/8/2k5/8/P4K2/8 w - - 32 41"), "a2a3");
+  const setup = editorDraft([first]);
+  assert.equal(editPgn(setup, setup.pgn).fen, setup.fen);
+  const draft = editorDraft([first, play(first, "c4b3")]);
+  assert.equal(draft.pgn, `[SetUp "1"]\n[FEN "${setup.fen}"]\n\n41... Kb3 *`);
+  const loaded = editPgn(setup, draft.pgn);
+  assert.equal(loaded.fen, draft.fen);
+  assert.equal(loaded.line.length, 2);
+  assert.equal(editFen(draft, draft.position, setup.fen).pgn, setup.pgn);
+});
+
+test("PGN restores repetitions even when the final FEN matches a standalone position", () => {
+  const text = "1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *";
+  const original = editorDraft([createGame(toFen(createGame().position).replace("0 1", "8 5"))]);
+  const draft = editPgn(original, text);
+  assert.equal(draft.fen, original.fen);
+  assert.equal(draft.line.at(-1).repetitionCount, 3);
 });
 
 const timing = { ...config.animation, moveDurationMs: 150, captureDurationMs: 300, promotionDurationMs: 380 };

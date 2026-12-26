@@ -472,6 +472,11 @@
   vertical-align: middle;
 }
 
+.notation {
+  display: grid;
+  gap: .25rem;
+}
+
 .panel textarea {
   width: 100%;
   resize: none;

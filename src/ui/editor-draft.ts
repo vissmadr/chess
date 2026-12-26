@@ -1,18 +1,43 @@
+import { readGames, writePgn } from "../pgn.ts";
 import { createGame, pieceAt, remainingCastlingRights, toFen, writeSquare } from "../rules/index.ts";
 import type { BoardSquares, Game, Piece } from "../rules/index.ts";
 
 type Position = Game["position"];
 
-export function editorDraft(current: Game, position: Position, fen = toFen(position)) {
-  const original = toFen(current.position);
+export type EditorDraft = {
+  position: Position;
+  fen: string;
+  pgn: string;
+  line: readonly Game[];
+  invalid: "fen" | "pgn" | null;
+};
+
+export function editorDraft(line: readonly Game[], pgn = writePgn(line)): EditorDraft {
+  const game = line.at(-1);
+  if (!game) throw new Error("Missing editor position.");
+  return { position: game.position, fen: toFen(game.position), pgn, line, invalid: null };
+}
+
+export function editFen(original: EditorDraft, position: Position, fen = toFen(position)): EditorDraft {
   let game: Game;
   try {
-    game = fen === original ? current : createGame(fen);
+    game = createGame(fen);
   } catch {
-    return { position, fen, game: null };
+    return { position, fen, pgn: "", line: [], invalid: "fen" };
   }
-  if (game !== current && toFen(game.position) === original) game = current;
-  return { position: game.position, fen, game };
+  if (toFen(game.position) === original.fen) return { ...original, fen };
+  return { ...editorDraft([game]), fen };
+}
+
+export function editPgn(draft: EditorDraft, pgn: string): EditorDraft {
+  let game;
+  try {
+    [game] = readGames(pgn, "single");
+  } catch {
+    return { ...draft, pgn, invalid: "pgn" };
+  }
+  if (!game) throw new Error("Missing PGN game.");
+  return editorDraft(game.line, pgn);
 }
 
 export function placePiece(position: Position, index: number, tool: Piece | null): Position {

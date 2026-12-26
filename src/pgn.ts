@@ -1,4 +1,4 @@
-import { applyMove, createGame, notation } from "./rules/index.ts";
+import { applyMove, createGame, lastMoveText, notation, startingFen, toFen } from "./rules/index.ts";
 import type { Game } from "./rules/index.ts";
 
 export type RecordedGame = {
@@ -10,12 +10,37 @@ export type RecordedGame = {
   link: string;
 };
 
+export function gameResult(game: Game) {
+  if (game.result === "Checkmate") return game.position.turn === "white" ? "0-1" : "1-0";
+  return game.result ? "1/2-1/2" : "*";
+}
+
+export function writePgn(line: readonly Game[]) {
+  const first = line[0];
+  const last = line.at(-1);
+  if (!first || !last) throw new Error("Missing PGN starting position.");
+  const fen = toFen(first.position);
+  if (line.length === 1 && fen === startingFen) return "";
+  const setup = fen === startingFen ? "" : `[SetUp "1"]\n[FEN "${fen}"]\n\n`;
+  const moves: string[] = [];
+  for (const [index, game] of line.entries()) {
+    if (!index) continue;
+    if (!game.previous) throw new Error("Missing PGN move history.");
+    const { turn, fullmove } = game.previous.position;
+    if (turn === "white") moves.push(fullmove + ".");
+    else if (index === 1) moves.push(fullmove + "...");
+    moves.push(lastMoveText(game));
+  }
+  moves.push(gameResult(last));
+  return setup + moves.join(" ");
+}
+
 export function decodeTag(value: string) {
   return value.replace(/\\(["\\])/g, "$1");
 }
 
 // Read standard chess main lines. Comments may contain clocks, tags and parentheses.
-export function readGames(text: string) {
+export function readGames(text: string, mode: "archive" | "single" = "archive") {
   const games: RecordedGame[] = [];
   let tags = new Map<string, string>();
   let line: Game[] = [];
@@ -23,7 +48,9 @@ export function readGames(text: string) {
   let plies = 0;
 
   function finish(result = tags.get("Result") ?? "*") {
+    if (mode === "single" && !line.length && tags.has("FEN")) line.push(createGame(tags.get("FEN")));
     if (line.length) {
+      if (mode === "single" && games.length) throw new Error("Paste one game.");
       games.push({
         line, white: tags.get("White") ?? "", black: tags.get("Black") ?? "",
         result, date: tags.get("Date") ?? "", link: tags.get("Link") ?? "",
