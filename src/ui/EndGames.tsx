@@ -44,11 +44,17 @@ export function createEndGames(
     if (finish?.result === "Try again" && finish.reply === game()) return finish.result;
     return drillResult(current, game());
   });
-  const complete = () => result() === "Complete";
+  const [solved, setSolved] = createSignal(false);
   const missed = () => result() === "Try again";
+
+  // Reviewing earlier moves keeps the shortcut available for this attempt.
+  createEffect(() => {
+    if (result() === "Complete") setSolved(true);
+  });
 
   function begin(selection: DrillSession) {
     batch(() => {
+      setSolved(false);
       setEarlyFinish(undefined);
       setPage("Board");
       start(selection);
@@ -67,7 +73,7 @@ export function createEndGames(
 
   function advance() {
     if (missed()) retry();
-    else if (complete()) next();
+    else if (solved()) next();
   }
 
   const [showHint, setShowHint] = createSignal(false);
@@ -150,6 +156,8 @@ export function createEndGames(
   function Topic(props: { current: DrillSession }) {
     const shortcut = useShortcut();
     const drill = () => props.current.drill;
+    const canAdvance = () => solved() && !missed();
+    const advanceKey = () => canAdvance() ? shortcut("Start / Advance") : undefined;
     const goal = () => drillPosition(props.current).goal;
     return (
       <>
@@ -176,8 +184,8 @@ export function createEndGames(
               {hint()?.label ?? "Hint"}
             </button>
           </Show>
-          <button class={complete() ? layout.primary : ""} aria-keyshortcuts={complete() ? shortcut("Start / Advance") : undefined}
-            onClick={next}>Next position</button>
+          <button class={canAdvance() ? layout.primary : ""} aria-keyshortcuts={advanceKey()}
+            title={shortcutTitle("Next position", advanceKey())} onClick={next}>Next position</button>
         </div>
       </>
     );

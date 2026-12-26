@@ -104,7 +104,7 @@ export function createPuzzleSet(
   function nextLabel() {
     if (failed() && !remaining()) return "Load more";
     if (loading() && !remaining()) return "Loading…";
-    return current() ? "Next puzzle" : "Load";
+    return "Next puzzle";
   }
 
   return { index, remaining, skipped, filters, apply, previous, next, nextLabel, failed, loadMore };

@@ -36,13 +36,8 @@
   font-size: .875rem;
 }
 
-.body summary span {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
+.body summary[aria-description] {
   color: var(--gold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: .8rem;
 }
 
 .body summary::after {
@@ -50,7 +45,7 @@
   width: .4rem;
   height: .4rem;
   flex: none;
-  margin-right: .25rem;
+  margin: 0 .25rem 0 auto;
   border: solid var(--muted);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);

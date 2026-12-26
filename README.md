@@ -170,7 +170,7 @@ The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring th
 
 - **Hint** shows a best move on the board and in notation, including the promotion piece. Press it again to hide the move. When claiming a draw is best, use **Claim draw**.
 - **Retry** or **Shift+S** restarts the same board. Use history to revisit a move and try another line.
-- **Next position** deals another board from the same topic. After a solve, click or tap any square or press **S** to advance. After a miss, **S** retries the same position.
+- **Next position** deals another board from the same topic. When the board flashes green, press **S** to advance. This still works if you rewind to review your moves. You can also click or tap any square on the solved board. After a miss, **S** retries the same position.
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. With defenders left, a queen or rook promotion finishes the exercise if the selected engine finds a forced mate for White and Black cannot immediately capture the promoted piece or claim a draw. Unresolved races stay in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
@@ -224,11 +224,11 @@ Select another tool to apply a valid position. Invalid input leaves the original
 
 ## Puzzles
 
-Open **Puzzles** and choose **Load** to play the six built-in puzzles. They shuffle each time you reload the page. Choose **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames.
+With no active puzzle, **Puzzles** opens directly to the filters. Choose **Apply** to start with the default 500–1500 rating range, or adjust the range and tags first. Group names turn gold when you select a filter. Expand a group to see your selections. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames.
 
 Every puzzle matching your filters can appear. In free practice and new programs, the initial draw weight rises smoothly with the [Lichess popularity score](https://database.lichess.org/#puzzles). Zero gives the base weight. Negative scores reduce it to 0.325× at −50 and 0.1× at −100. A score of 80 gets 1.28×, 90 gets 1.54× and 100 gets 2×. There’s no minimum play count. Scheduled reviews still follow their due dates.
 
-**Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Position** unset to include every game phase.
+**Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Phase** unset to include every game phase.
 
 **Apply** starts a new set at a random point among the puzzles. **Next puzzle** advances through the matches. **Previous** takes you back to the start of the preceding puzzle in the same set. The browser requests up to 100 puzzles at a time and fetches more when 10 remain. **Filters** opens the settings again. **Cancel** returns to the current puzzle. **Reset** restores the defaults before applying.
 
@@ -238,7 +238,7 @@ A hint or wrong move brings a puzzle back as early as tomorrow. Clean solves on 
 
 Reloading clears the free practice set and filters. Your profile keeps scores and review dates. Opening a puzzle and leaving it untouched has no effect on Stats.
 
-With **Filters** closed, press **S** to load a puzzle or advance after finishing one. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
+On the opening screen, **Load** or **S** starts the current set without applying edits. Initially this set contains six built-in puzzles shuffled on page load. After solving a puzzle, press **S** with **Filters** closed to advance. To retry, press **Shift+S**. To keep your moves for review, hold `,` to return to the setup position.
 
 Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. While waiting, you can select your next piece or start typing your move. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
 

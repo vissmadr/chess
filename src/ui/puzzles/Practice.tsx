@@ -168,8 +168,9 @@ export function createPractice(
     return (
       <>
         <Show when={free.skipped()}><ErrorNotice message="Invalid puzzle skipped." /></Show>
-        <Show when={!filtering()} fallback={
-          <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={free.apply} close={() => setFiltering(false)} />
+        <Show when={freePuzzle() && !filtering()} fallback={
+          <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={free.apply}
+            close={() => setFiltering(false)} load={freePuzzle() ? undefined : free.next} />
         }>
           <div class={styles.pair}>
             <button onClick={() => setFiltering(true)}>Filters</button>

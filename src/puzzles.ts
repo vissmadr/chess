@@ -2,7 +2,7 @@ export const personalOpening = "personalOpening";
 
 export const groups = [
   { title: "Play as", tags: ["white", "black"] },
-  { title: "Position", tags: ["opening", "middlegame", "endgame"] },
+  { title: "Phase", tags: ["opening", "middlegame", "endgame"] },
   { title: "Goal", tags: ["mate", "advantage", "crushing", "equality"] },
   { title: "Tactics", tags: [
     "fork", "sacrifice", "pin", "skewer", "deflection", "discoveredAttack", "hangingPiece",

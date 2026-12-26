@@ -2,6 +2,8 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { defaults, groups, personalOpening, ratingLimits } from "../../puzzles.ts";
 import type { Filters } from "../../puzzles.ts";
 import type { createPuzzleSet } from "./puzzle-set";
+import { shortcutTitle } from "../hotkeys";
+import { useShortcut } from "../ToolPanel";
 import { ErrorNotice } from "../ErrorNotice";
 import styles from "./PuzzleFilters.module.css";
 import game from "../GameView.module.css";
@@ -54,7 +56,9 @@ export function PuzzleFilters(props: {
   filters: Filters;
   apply: ReturnType<typeof createPuzzleSet>["apply"];
   close: () => void;
+  load: (() => void) | undefined;
 }) {
+  const shortcut = useShortcut();
   const [draft, setDraft] = createSignal(props.filters);
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -105,9 +109,8 @@ export function PuzzleFilters(props: {
         </Show>
         <For each={groups}>{group => (
           <details>
-            <summary>
+            <summary aria-description={group.tags.some(tag => draft().tags.includes(tag)) ? "Filters selected" : undefined}>
               {group.title}
-              <span>{group.tags.filter(tag => draft().tags.includes(tag)).map(tagLabel).join(", ")}</span>
             </summary>
             <div class={styles.tags}>
               <For each={group.tags}>{tag => (
@@ -122,7 +125,12 @@ export function PuzzleFilters(props: {
       <Show when={error()}><ErrorNotice message={error()} /></Show>
       <div class={game.choices}>
         <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
-        <button onClick={props.close}>Cancel</button>
+        <Show when={props.load} keyed fallback={<button onClick={props.close}>Cancel</button>}>
+          {load => (
+            <button aria-keyshortcuts={shortcut("Start / Advance")}
+              title={shortcutTitle("Load current set", shortcut("Start / Advance"))} onClick={load}>Load</button>
+          )}
+        </Show>
         <button class={error() ? game.errorBorder : game.primary} disabled={loading()} onClick={apply}>
           {loading() ? "Loading…" : "Apply"}
         </button>
