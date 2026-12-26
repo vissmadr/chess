@@ -1,6 +1,6 @@
 import { applyMove, colorOf, isAttacked, lastMoveText, notation, pieceAt, uci } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
-import type { Exercise, Scores, Selection } from "./workout-report.ts";
+import type { Exercise, Scores, Selection } from "./analysis-report.ts";
 
 export function phaseOf(game: Game): "Opening" | "Middlegame" | "Endgame" {
   const pieces = game.position.squares.flat().filter(piece => piece && !/[pPkK]/.test(piece));
@@ -46,7 +46,7 @@ export function recurringPatterns(moves: Map<Game, Selection>, exercises: Exerci
   for (const [next, source] of moves) {
     const game = next.previous;
     const played = next.lastMove;
-    if (!game || !played) throw new Error("Missing workout move.");
+    if (!game || !played) throw new Error("Missing analysis move.");
     const best = scores.get(game)?.[0];
     if (!best) throw new Error("Missing pattern evaluation.");
     const miss = misses.get(game);

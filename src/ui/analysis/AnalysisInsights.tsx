@@ -1,13 +1,13 @@
 import { For, Show } from "solid-js";
-import { distinctPositions } from "./workout-report.ts";
-import type { Exercise, Report } from "./workout-report.ts";
-import styles from "./Workout.module.css";
+import { distinctPositions } from "./analysis-report.ts";
+import type { Exercise, Report } from "./analysis-report.ts";
+import styles from "./Analysis.module.css";
 
 function record(result: { wins: number; draws: number; losses: number }) {
   return result.wins + " W · " + result.draws + " D · " + result.losses + " L";
 }
 
-export function WorkoutInsights(props: {
+export function AnalysisInsights(props: {
   report: Report;
   patterns: boolean;
   solved: ReadonlySet<Exercise>;

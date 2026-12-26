@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Script } from "node:vm";
 
-import { createAnalysis, startAnalysis, startPlay } from "../src/engines/search.ts";
+import { createEvaluation, startEvaluation, startPlay } from "../src/engines/search.ts";
 import { createEngines } from "../src/engines/presets.ts";
 import { searchWorker } from "../src/engines/search-worker.ts";
 import { applyMove, createGame, drawClaim, toFen, uci } from "../src/rules/index.ts";
@@ -39,10 +39,10 @@ function search(game, difficulty) {
   return reply;
 }
 
-test("analysis requests three lines and normalizes Black scores for White", () => {
+test("evaluation requests three lines and normalizes Black scores for White", () => {
   const commands = [];
   const game = play(createGame(), "f2f3", "e7e5", "g2g4");
-  const read = startAnalysis(game, 750, command => commands.push(command));
+  const read = startEvaluation(game, 750, command => commands.push(command));
   read("uciok");
   read("readyok");
   assert.ok(commands.includes("setoption name MultiPV value 3"));
@@ -58,10 +58,10 @@ test("analysis requests three lines and normalizes Black scores for White", () =
   assert.equal(game.result, null);
 });
 
-test("analysis rejects missing or illegal variations", () => {
+test("evaluation rejects missing or illegal variations", () => {
   const commands = [];
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 0 1");
-  const read = startAnalysis(game, 750, command => commands.push(command));
+  const read = startEvaluation(game, 750, command => commands.push(command));
   read("uciok");
   read("readyok");
   assert.ok(!commands.some(command => command.includes("MultiPV")));
@@ -72,11 +72,11 @@ test("analysis rejects missing or illegal variations", () => {
   assert.throws(() => read("bestmove h8g8"), /Illegal UCI move/);
 });
 
-test("analysis omits stale lower ranks when a partial search contradicts the best move", () => {
+test("evaluation omits stale lower ranks when a partial search contradicts the best move", () => {
   const game = createGame();
   for (const [first, second] of [["cp 30", "cp 50"], ["cp 30", "mate 3"], ["mate 4", "mate 2"],
     ["mate -2", "cp -500"], ["mate -2", "mate -4"]]) {
-    const read = startAnalysis(game, 750, () => {});
+    const read = startEvaluation(game, 750, () => {});
     read("uciok");
     read("readyok");
     read("info multipv 1 score " + first + " pv e2e4");
@@ -86,7 +86,7 @@ test("analysis omits stale lower ranks when a partial search contradicts the bes
 });
 
 test("a gap closes the current report until a new principal line arrives", () => {
-  const read = startAnalysis(createGame(), 750, () => {});
+  const read = startEvaluation(createGame(), 750, () => {});
   read("uciok");
   read("readyok");
   read("info multipv 1 score cp 30 pv e2e4");
@@ -109,9 +109,9 @@ test("a forced defense uses the evaluation after the move, keeping the original 
     if (original) globalThis.Worker = original;
     else delete globalThis.Worker;
   });
-  const { analyze } = createEngines("/chess/")[0];
+  const { evaluate } = createEngines("/chess/")[0];
   const game = createGame("8/pR4p1/2p2N1k/4p2p/2B1Pn1N/1P6/P1P2PPP/3r2K1 w - - 0 2");
-  const pending = analyze(game, 2500, new AbortController().signal);
+  const pending = evaluate(game, 2500, new AbortController().signal);
   worker.onmessage({ data: "uciok" });
   worker.onmessage({ data: "readyok" });
   assert.match(worker.commands.at(-2), / moves c4f1$/);
@@ -124,17 +124,17 @@ test("a forced defense uses the evaluation after the move, keeping the original 
   globalThis.Worker = function Worker() {
     throw new Error("New engine search");
   };
-  const replies = await analyze(next, 2500, new AbortController().signal);
+  const replies = await evaluate(next, 2500, new AbortController().signal);
   assert.deepEqual(replies.map(reply => [uci(reply.move), reply.score]), [["f4e2", -2], ["f4h3", -100]]);
   assert.ok(replies.every(reply => next.moves.includes(reply.move)));
-  await assert.rejects(analyze(next, 1000, new AbortController().signal), /New engine search/);
+  await assert.rejects(evaluate(next, 1000, new AbortController().signal), /New engine search/);
   assert.equal(worker.terminations, 1);
 });
 
 test("a forced move ending the game needs no engine search", async () => {
-  const { analyze } = createEngines("/chess/")[0];
+  const { evaluate } = createEngines("/chess/")[0];
   const game = createGame("7k/8/5K2/5Q2/8/8/8/8 b - - 149 1");
-  const result = await analyze(game, 2500, new AbortController().signal);
+  const result = await evaluate(game, 2500, new AbortController().signal);
   assert.deepEqual(result, [{ move: game.moves[0], mate: false, score: 0, forcedDraw: true }]);
 });
 
@@ -143,18 +143,18 @@ test("successive forced moves reuse one search and keep the mating side's move c
   const first = play(game, "b2h2");
   const second = play(first, "h1h2");
   const worker = fakeWorker();
-  const analyze = createAnalysis(() => {
+  const evaluate = createEvaluation(() => {
     assert.equal(worker.commands.length, 0, "repeated search");
     return worker;
   });
   const { signal } = new AbortController();
-  const pending = analyze(game, 500, signal);
+  const pending = evaluate(game, 500, signal);
   for (const data of ["uciok", "readyok", "info score mate 3 pv e6e7", "bestmove e6e7"]) {
     worker.onmessage({ data });
   }
   assert.deepEqual(await pending, [{ move: first.lastMove, score: 4, mate: true }]);
-  assert.deepEqual(await analyze(first, 500, signal), [{ move: second.lastMove, score: 3, mate: true }]);
-  const [reply] = await analyze(second, 500, signal);
+  assert.deepEqual(await evaluate(first, 500, signal), [{ move: second.lastMove, score: 3, mate: true }]);
+  const [reply] = await evaluate(second, 500, signal);
   assert.ok(second.moves.includes(reply.move));
   assert.equal(uci(reply.move), "e6e7");
   assert.equal(reply.score, 3);
@@ -463,7 +463,7 @@ test("Stockfish limits skill only in Play and always uses its top move in Endgam
   const game = createGame();
   const signal = new AbortController().signal;
   for (const [index, search] of [...presets.map(preset => preset.search),
-    () => engine.analyze(game, 850, signal)].entries()) {
+    () => engine.evaluate(game, 850, signal)].entries()) {
     worker.commands.length = 0;
     const pending = search(game, signal);
     worker.onmessage({ data: "uciok" });

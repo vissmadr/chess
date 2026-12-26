@@ -1,0 +1,204 @@
+.review {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 16rem;
+  gap: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.alternatives {
+  flex: none;
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 3.6875rem;
+  gap: .5rem;
+}
+
+.replies {
+  margin-top: 0;
+  height: 2.1875rem;
+}
+
+.alternatives > div {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .125rem;
+  background: #181c1e;
+  border-radius: var(--control-radius);
+}
+
+.alternatives > div[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 70%, transparent);
+}
+
+.alternatives strong {
+  color: var(--quality, var(--muted));
+}
+
+.gradedMove {
+  display: flex;
+  align-items: center;
+  gap: .25em;
+  white-space: nowrap;
+}
+
+.gradedMove svg {
+  overflow: visible;
+  width: 1em;
+  height: 1em;
+}
+
+.review .alternatives small {
+  font-size: .75rem;
+}
+
+.review [data-quality="Book"] {
+  --quality: var(--book-color);
+}
+
+.review [role="group"] {
+  grid-auto-rows: minmax(2rem, auto);
+  scrollbar-gutter: stable;
+}
+
+.review [role="group"] button {
+  justify-content: flex-start;
+  padding-inline-start: .75rem;
+}
+
+.review [data-quality="Brilliant"] {
+  --quality: #26c2a3;
+}
+
+.review [data-quality="Great"] {
+  --quality: #749bbf;
+}
+
+.review [data-quality="Best"] {
+  --quality: #81b64c;
+}
+
+.review [data-quality="Good"] {
+  --quality: #95b776;
+}
+
+.review [data-quality="Inaccuracy"] {
+  --quality: #f7c631;
+}
+
+.review [data-quality="Mistake"] {
+  --quality: #ffa459;
+}
+
+.review [data-quality="Blunder"] {
+  --quality: #fa412d;
+}
+
+.review button:not([data-quality]) {
+  color: var(--muted);
+}
+
+.review button[data-quality] {
+  color: var(--quality);
+}
+
+.review button[aria-current="true"] {
+  border-color: var(--gold);
+  background: #211e19;
+}
+
+.graph {
+  flex: none;
+  position: relative;
+  height: clamp(6rem, 21cqh, 11rem);
+  background: #15191b;
+  border-radius: var(--control-radius);
+  overflow: hidden;
+}
+
+.graph[role="status"] {
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.graph > svg {
+  padding-inline: 6px;
+  overflow: visible;
+}
+
+.graph circle {
+  fill: var(--quality, var(--gold));
+  stroke: #202427;
+  stroke-width: 1;
+}
+
+.graph circle[data-pending="true"] {
+  fill: #15191b;
+  stroke: var(--muted);
+}
+
+.graph input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  appearance: none;
+}
+
+.graph input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 100%;
+}
+
+.graph input::-moz-range-thumb {
+  width: 12px;
+  border: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .review [role="group"] {
+    scroll-behavior: smooth;
+  }
+
+  .review, .review [role="group"] > span, .review button,
+  .area, .guide {
+    transition: opacity .18s ease-in-out;
+  }
+
+  .review button {
+    transition-property: opacity, color, background-color, border-color;
+  }
+
+  .graph circle {
+    transition: opacity .18s ease-in-out, r .18s ease-out, fill .18s ease-in-out;
+  }
+
+  .marker {
+    transition: x .18s ease-out;
+  }
+
+  .graph:active .marker {
+    transition: none;
+  }
+
+  @starting-style {
+    .review, .review [role="group"] > span, .review button,
+    .area, .graph circle {
+      opacity: 0;
+    }
+
+    .graph circle {
+      r: 0;
+    }
+  }
+}

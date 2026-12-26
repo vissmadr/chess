@@ -11,8 +11,8 @@ const groups = [
   { title: "Endgames", icon: "endgame", views: ["Endgames"] },
   { title: "Openings", icon: "book", views: ["Explore", "Repertoire"] },
   { title: "Coordinates", icon: "coordinates", views: ["Coordinates"] },
+  { title: "Evaluation", icon: "evaluation", views: ["Evaluation"] },
   { title: "Analysis", icon: "analysis", views: ["Analysis"] },
-  { title: "Workout", icon: "workout", views: ["Workout"] },
   { title: "Settings", icon: "settings", views: ["Settings"] },
 ] as const;
 

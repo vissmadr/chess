@@ -1,4 +1,4 @@
-import { createAnalysis, createBestMoveSearch, createPlaySearch } from "./search.ts";
+import { createEvaluation, createBestMoveSearch, createPlaySearch } from "./search.ts";
 import type { Difficulty } from "./search.ts";
 import type { Engine, Engines } from "./types.ts";
 
@@ -22,7 +22,7 @@ const levels: readonly Level[] = [
 function engine(id: "lozza" | "stockfish", label: string, createWorker: () => Worker): Engine {
   return {
     id, label,
-    analyze: createAnalysis(createWorker),
+    evaluate: createEvaluation(createWorker),
     configure(milliseconds) {
       return {
         endgameSearch: createBestMoveSearch(createWorker, { ...master[id], milliseconds }),

@@ -2,12 +2,12 @@ import type { Candidate } from "../../engines/types.ts";
 import { readGames } from "../../pgn.ts";
 import { findUciMove, uci } from "../../rules/index.ts";
 import type { Color, Game } from "../../rules/index.ts";
-import { decisions, summarize } from "./workout-report.ts";
-import type { Scores } from "./workout-report.ts";
+import { decisions, summarize } from "./analysis-report.ts";
+import type { Scores } from "./analysis-report.ts";
 
 export type Archive = { pgn: string; player: string; side: Color; milliseconds: number };
 
-export function writeWorkout(archive: Archive, scores: Scores) {
+export function writeAnalysis(archive: Archive, scores: Scores) {
   const positions = [...scores].map(([game, candidates]) => [
     game.key, candidates.map(candidate => ({ ...candidate, move: uci(candidate.move) })),
   ]);
@@ -19,19 +19,19 @@ function readCandidate(game: Game, value: unknown): Candidate {
     || !("move" in value) || typeof value.move !== "string"
     || !("score" in value) || typeof value.score !== "number" || !Number.isSafeInteger(value.score)
     || !("mate" in value) || typeof value.mate !== "boolean") {
-    throw new Error("Invalid workout evaluation.");
+    throw new Error("Invalid saved evaluation.");
   }
   const move = findUciMove(game, value.move);
-  if (!move) throw new Error("Illegal workout move.");
+  if (!move) throw new Error("Illegal analysis move.");
   const candidate = { move, score: value.score, mate: value.mate };
   if (!("forcedDraw" in value)) return candidate;
   if (value.forcedDraw !== true || value.score || value.mate || game.moves.length !== 1) {
-    throw new Error("Invalid workout draw.");
+    throw new Error("Invalid analysis draw.");
   }
   return { ...candidate, forcedDraw: true };
 }
 
-export function readWorkout(text: string) {
+export function readAnalysis(text: string) {
   const data: unknown = JSON.parse(text);
   if (!data || typeof data !== "object" || !("version" in data) || data.version !== 1
     || !("pgn" in data) || typeof data.pgn !== "string" || data.pgn.length > 2000000
@@ -39,21 +39,21 @@ export function readWorkout(text: string) {
     || !("player" in data) || typeof data.player !== "string"
     || !("milliseconds" in data)
     || (data.milliseconds !== 1000 && data.milliseconds !== 2000)
-    || !("positions" in data) || !Array.isArray(data.positions)) throw new Error("Invalid workout file.");
+    || !("positions" in data) || !Array.isArray(data.positions)) throw new Error("Invalid analysis file.");
   const { pgn, player, side, milliseconds, positions } = data;
   const archive: Archive = { pgn, player, side, milliseconds };
   const games = readGames(pgn);
   const input = decisions(games, player, side);
   const scores: Scores = new Map();
-  if (!input.moves.size || input.positions.length !== positions.length) throw new Error("Invalid workout length.");
+  if (!input.moves.size || input.positions.length !== positions.length) throw new Error("Invalid analysis length.");
   for (const [index, game] of input.positions.entries()) {
     const row: unknown = positions[index];
     if (!Array.isArray(row) || row[0] !== game.key || !Array.isArray(row[1]) || !row[1].length || row[1].length > 3) {
-      throw new Error("Workout evaluations do not match the games.");
+      throw new Error("Saved evaluations do not match the games.");
     }
     const candidates = row[1].map((value: unknown) => readCandidate(game, value));
     if (new Set(candidates.map(candidate => candidate.move)).size !== candidates.length) {
-      throw new Error("Duplicate workout move.");
+      throw new Error("Duplicate analysis move.");
     }
     scores.set(game, candidates);
   }

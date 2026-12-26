@@ -1,9 +1,9 @@
-import type { Analyze, Candidate } from "../../engines/types.ts";
+import type { Evaluate, Candidate } from "../../engines/types.ts";
 import type { RecordedGame } from "../../pgn.ts";
 import { applyMove, lastMoveText, uci } from "../../rules/index.ts";
 import type { Color, Game } from "../../rules/index.ts";
-import { chances } from "./scores.ts";
-import { phaseOf, recurringPatterns } from "./workout-patterns.ts";
+import { chances } from "../scores.ts";
+import { phaseOf, recurringPatterns } from "./analysis-patterns.ts";
 
 const phases = ["Opening", "Middlegame", "Endgame"] as const;
 export const goals = ["Find mate", "Keep the advantage", "Defend", "Improve the position"] as const;
@@ -46,7 +46,7 @@ export function decisions(games: readonly RecordedGame[], player: string, side: 
   return { selected, moves, positions };
 }
 
-export async function buildReport(input: ReturnType<typeof decisions>, analyze: Analyze,
+export async function buildReport(input: ReturnType<typeof decisions>, evaluate: Evaluate,
   signal: AbortSignal, progress: (done: number, total: number) => void, milliseconds = 2000) {
   const scores: Scores = new Map(input.positions.map(game => [game, []]));
   const queue = [...input.positions];
@@ -58,7 +58,7 @@ export async function buildReport(input: ReturnType<typeof decisions>, analyze: 
       signal.throwIfAborted();
       const game = queue.pop();
       if (!game) return;
-      const candidates = await analyze(game, milliseconds, signal);
+      const candidates = await evaluate(game, milliseconds, signal);
       signal.throwIfAborted();
       if (!candidates.length) throw new Error("No engine evaluation.");
       scores.set(game, candidates);
@@ -127,12 +127,12 @@ export function summarize(input: ReturnType<typeof decisions>, scores: Scores) {
   const exercises: Exercise[] = [];
   for (const [next, source] of moves) {
     const game = next.previous;
-    if (!game || !next.lastMove) throw new Error("Missing workout position.");
+    if (!game || !next.lastMove) throw new Error("Missing analysis position.");
     const candidates = scores.get(game);
     const best = candidates?.[0];
     const phase = phaseOf(game);
     const row = rows.find(row => row.phase === phase);
-    if (!row || !candidates || !best) throw new Error("Incomplete workout analysis.");
+    if (!row || !candidates || !best) throw new Error("Incomplete analysis report.");
     row.total++;
     const side = game.position.turn;
     const baseline = points(game, side, best);
@@ -146,7 +146,7 @@ export function summarize(input: ReturnType<typeof decisions>, scores: Scores) {
     row.misses++;
     row.loss += loss;
     const continuation = response && applyMove(next, response.move);
-    if (!continuation && !next.result) throw new Error("Missing workout reply.");
+    if (!continuation && !next.result) throw new Error("Missing analysis reply.");
     const reply = continuation ? lastMoveText(continuation) : next.result ?? "";
     const goal = winningMate ? "Find mate" : baseline >= 70 ? "Keep the advantage"
       : baseline < 40 || response?.mate ? "Defend" : "Improve the position";
@@ -164,7 +164,7 @@ export function summarize(input: ReturnType<typeof decisions>, scores: Scores) {
 
 export type Report = ReturnType<typeof summarize>;
 
-export function workoutSet(report: Report, solved: ReadonlySet<Exercise>, topic?: Phase | Goal) {
+export function practiceSet(report: Report, solved: ReadonlySet<Exercise>, topic?: Phase | Goal) {
   const pending = report.exercises.filter(item => !solved.has(item) && (!topic || topic === item.phase || topic === item.goal));
   if (topic) return distinctPositions(pending);
 

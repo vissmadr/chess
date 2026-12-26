@@ -1,5 +1,5 @@
-import type { Candidate } from "../../engines/types.ts";
-import type { Game } from "../../rules/index.ts";
+import type { Candidate } from "../engines/types.ts";
+import type { Game } from "../rules/index.ts";
 
 export type Evaluation = Pick<Candidate, "score" | "mate" | "forcedDraw">;
 

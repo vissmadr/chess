@@ -1,8 +1,8 @@
 import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
-import type { AnalyzedPosition } from "./analysis/game-analysis";
-import { MoveGradeIcon } from "./analysis/MoveGradeIcon";
+import type { EvaluatedPosition } from "./evaluation/game-evaluation";
+import { MoveGradeIcon } from "./evaluation/MoveGradeIcon";
 import { PanelSpinner } from "./ToolPanel";
 import { Icon } from "./Icon";
 import styles from "./GameView.module.css";
@@ -14,7 +14,7 @@ export type HistoryProps = {
 };
 
 export function MoveList(props: HistoryProps & {
-  analysis?: readonly AnalyzedPosition[];
+  evaluation?: readonly EvaluatedPosition[];
   searches?: readonly Game[];
 }) {
   let list!: HTMLDivElement;
@@ -45,28 +45,28 @@ export function MoveList(props: HistoryProps & {
   }));
 
   return (
-    <div ref={list} class={styles.moves} role="group" aria-label={props.analysis ? "Analyzed moves" : "Move history"}>
+    <div ref={list} class={styles.moves} role="group" aria-label={props.evaluation ? "Evaluated moves" : "Move history"}>
       <For each={props.line.slice(1)}>
         {(game, index) => {
           const previous = game.previous;
           if (!previous) throw new Error("Missing move history.");
           const { turn, fullmove } = previous.position;
           const ply = () => index() + 1;
-          const quality = () => props.analysis?.[ply()]?.quality;
-          const analyzing = () => props.searches?.includes(game);
-          const status = () => analyzing() ? "Analyzing" : quality() ?? "Pending";
+          const quality = () => props.evaluation?.[ply()]?.quality;
+          const evaluating = () => props.searches?.includes(game);
+          const status = () => evaluating() ? "Evaluating" : quality() ?? "Pending";
           return (
             <>
               <Show when={turn === "white" || index() === 0}>
                 <span>{String(fullmove)}.</span>
                 <Show when={turn === "black"}><span>…</span></Show>
               </Show>
-              <button data-quality={quality()} aria-description={props.analysis ? status() : undefined}
+              <button data-quality={quality()} aria-description={props.evaluation ? status() : undefined}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
-                <Show when={props.analysis}>
+                <Show when={props.evaluation}>
                   <span class={styles.moveGrade}>
-                    <Show when={analyzing()}><PanelSpinner /></Show>
-                    <Show when={!analyzing() && quality()}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
+                    <Show when={evaluating()}><PanelSpinner /></Show>
+                    <Show when={!evaluating() && quality()}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
                   </span>
                 </Show>
                 {lastMoveText(game)}

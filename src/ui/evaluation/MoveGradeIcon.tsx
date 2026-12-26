@@ -1,4 +1,4 @@
-import type { AnalyzedPosition } from "./game-analysis";
+import type { EvaluatedPosition } from "./game-evaluation";
 
 const paths = {
   Brilliant: "M7.5 4.5H11l-.4 9H8zM8 16h3v3H8zM13 4.5h3.5l-.5 9h-2.6zM13.2 16h3v3h-3z",
@@ -11,7 +11,7 @@ const paths = {
   Blunder: "M4.5 6q1.4-1.3 3.6-1.3c4.2 0 4.6 4.8 2 6.8L8.8 13v1H6.4v-1.5c0-2 2.8-2.7 2.8-4.1 0-1.5-1.9-1.5-3.5 0zM6.3 16H9v2.8H6.3zM12.5 6q1.4-1.3 3.6-1.3c4.2 0 4.6 4.8 2 6.8L16.8 13v1h-2.4v-1.5c0-2 2.8-2.7 2.8-4.1 0-1.5-1.9-1.5-3.5 0zM14.3 16H17v2.8h-2.7z",
 };
 
-export function MoveGradeIcon(props: { quality: NonNullable<AnalyzedPosition["quality"]> }) {
+export function MoveGradeIcon(props: { quality: NonNullable<EvaluatedPosition["quality"]> }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="12" fill="currentColor" />

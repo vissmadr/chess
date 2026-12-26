@@ -1,138 +1,308 @@
-import { createEffect, createMemo, createSignal, Index, mapArray, on, onCleanup, Show } from "solid-js";
-import type { Analyze, Candidate } from "../../engines/types.ts";
-import type { OpeningBook } from "../../openings/index.ts";
-import type { Game } from "../../rules/index.ts";
-import { replyCards, reviewCards, reviewLine, reviewSearches } from "./game-analysis";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import type { Evaluate } from "../../engines/types.ts";
+import { readGames } from "../../pgn.ts";
+import type { RecordedGame } from "../../pgn.ts";
+import { lastMoveText, notation, squareName, uci } from "../../rules/index.ts";
+import type { Color, Game } from "../../rules/index.ts";
 import { ErrorNotice } from "../ErrorNotice";
-import { MoveList } from "../History";
-import type { HistoryProps } from "../History";
-import { ToolPanel, useTool } from "../ToolPanel";
-import { AnalysisGraph } from "./AnalysisGraph";
-import { MoveGradeIcon } from "./MoveGradeIcon";
-import { OutcomeBar } from "./OutcomeBar";
+import { ToolPanel } from "../ToolPanel";
+import { readAnalysis, writeAnalysis } from "./analysis-file.ts";
+import type { Archive } from "./analysis-file.ts";
+import { AnalysisInsights } from "./AnalysisInsights";
+import { buildReport, decisions, goals, practiceSet } from "./analysis-report.ts";
+import type { Exercise, Report } from "./analysis-report.ts";
+import common from "../GameView.module.css";
 import styles from "./Analysis.module.css";
 
-export function Analysis(props: HistoryProps & {
-  analyze: Analyze;
-  milliseconds: number;
-  book: OpeningBook | null | undefined;
-}) {
-  const open = useTool("Analysis");
-  const [results, setResults] = createSignal(new WeakMap<Game, readonly Candidate[]>(), { equals: false });
-  const [failed, setFailed] = createSignal<Game>();
-  const count = () => props.line.length - 1;
-  const waitingForBook = () => count() > 0 && props.book === undefined;
-  const review = createMemo(() => {
-    const line = open() && !waitingForBook() ? props.line : [];
-    return reviewLine(line, results(), props.book);
+type Training = { report: Report; solved: ReadonlySet<Exercise>; archive: Archive | undefined };
+
+function download(archive: Archive, report: Report) {
+  const blob = new Blob([writeAnalysis(archive, report.scores)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "analysis.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+export type AnalysisStep = { training: Training; set: Exercise[]; index: number; item: Exercise };
+
+export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Game[], side: () => Color,
+  active: () => AnalysisStep | undefined, start: (step: AnalysisStep) => void, restore: () => void) {
+  const [training, setTraining] = createSignal<Training>();
+  const [source, setSource] = createSignal<{ games: RecordedGame[]; pgn: string }>();
+  const [milliseconds, setMilliseconds] = createSignal(2000);
+  const [view, setView] = createSignal<"Practice" | "Patterns" | "Results">("Practice");
+  const [player, setPlayer] = createSignal("");
+  const [color, setColor] = createSignal<Color>();
+  const [busy, setBusy] = createSignal("");
+  const [error, setError] = createSignal<{ message: string }>();
+  const [hint, setHint] = createSignal(0);
+  const [message, setMessage] = createSignal("");
+  const solved = createMemo(() => {
+    const step = active();
+    return !!step && !!training()?.solved.has(step.item);
   });
-  const selected = () => props.line[props.cursor];
-  const position = () => review().positions[props.cursor];
-  function bookForMove(index: number) {
-    if (review().lastBook > 0 && index <= review().lastBook) return props.book ?? undefined;
+  let request: AbortController | undefined;
+
+  function cancel() {
+    request?.abort();
+    request = undefined;
+    setBusy("");
   }
 
-  const cards = createMemo(() => {
-    const game = selected();
-    const current = position();
-    if (!game || !current) return;
-    // A puzzle or workout can start after a setup move outside this line.
-    const before = props.line[props.cursor - 1] ?? game;
-    const move = props.cursor ? game.lastMove : null;
-    const candidates = results().get(before) ?? [];
-    return reviewCards(before, move, current, candidates, bookForMove(props.cursor));
+  const names = createMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { white, black } of source()?.games ?? []) {
+      for (const name of [white, black]) {
+        if (name && name !== "?") counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+    }
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([name]) => name);
   });
-  const replies = createMemo(() => {
-    const game = selected();
-    if (!game || !props.cursor || game.result || !position()?.quality) return [];
-    // The last book position gets a live search when the recorded line leaves theory.
-    const replyIndex = Math.min(props.cursor + 1, count());
-    return replyCards(game, results().get(game) ?? [], bookForMove(replyIndex));
-  });
-  const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
-  const hasError = () => {
-    const game = failed();
-    return !!game && review().pending.has(game);
-  };
-  const searches = createMemo<Game[]>(running => {
-    if (!open() || hasError()) return [];
-    // Keep an in-flight starting search if the first move beats the opening download.
-    if (waitingForBook()) return running.filter(game => game === props.line[0] && !results().has(game));
-    return reviewSearches(props.line, props.cursor, review().pending, running, limit);
-  }, []);
 
-  createEffect(on([() => props.analyze, () => props.milliseconds], () => setResults(new WeakMap()), { defer: true }));
+  function openReport(report: Report, archive?: Archive) {
+    setView(report.games >= 3 ? "Patterns" : "Practice");
+    setTraining({ report, archive, solved: new Set<Exercise>() });
+  }
 
-  function search(game: Game) {
+  async function importFile(file: File) {
+    setError(undefined);
     const controller = new AbortController();
-    const { signal } = controller;
-    onCleanup(() => controller.abort());
-    props.analyze(game, props.milliseconds, signal).then(candidates => {
-      if (signal.aborted) return;
-      if (!candidates.length) throw new Error("Analysis returned no moves.");
-      setResults(current => current.set(game, candidates));
-    }).catch(error => {
-      if (signal.aborted) return;
-      console.error("Game analysis failed.", error);
-      setFailed(game);
-    });
+    request = controller;
+    setBusy("Reading file");
+    try {
+      const saved = file.name.toLowerCase().endsWith(".json");
+      const limit = saved ? 6 : 2;
+      if (file.size > limit * 1_000_000) throw new Error(`Choose a file up to ${limit} MB.`);
+      const text = await file.text();
+      if (controller.signal.aborted) return;
+
+      if (saved) {
+        const { games, report, archive } = readAnalysis(text);
+        setSource({ games, pgn: archive.pgn });
+        setPlayer(archive.player);
+        setColor(archive.side);
+        setMilliseconds(archive.milliseconds);
+        openReport(report, archive);
+        return;
+      }
+
+      setSource({ games: readGames(text), pgn: text });
+      setPlayer(names()[0] ?? "");
+    } catch (reason) {
+      if (controller.signal.aborted) return;
+      setError({ message: reason instanceof Error ? reason.message : "Could not read file." });
+    } finally {
+      if (request === controller) cancel();
+    }
   }
 
-  // Keep each search alive by snapshot as other workers finish or the line changes.
-  createEffect(mapArray(searches, game => {
-    createEffect(() => search(game));
-  }));
+  async function review() {
+    const last = line().at(-1);
+    const winner = last?.position.turn === "white" ? "0-1" : "1-0";
+    const result = last?.result === "Checkmate" ? winner : last?.result ? "1/2-1/2" : "*";
+    const imported = source();
+    const games = imported?.games ?? [{ white: "", black: "", line: line(), result, date: "", link: "" }];
+    const selected = color() ?? side();
+    const input = decisions(games, player(), selected);
+    const archive = imported && { pgn: imported.pgn, player: player(), side: selected, milliseconds: milliseconds() };
+    if (!input.moves.size) return setError({ message: "No moves to review for this player." });
+    const controller = new AbortController();
+    request = controller;
+    setError(undefined);
+    try {
+      const report = await buildReport(input, evaluate(), controller.signal,
+        (done, total) => setBusy(`${done} / ${total} positions`), milliseconds());
+      if (!controller.signal.aborted) openReport(report, archive);
+    } catch {
+      if (!controller.signal.aborted) setError({ message: "Analysis failed. Try again." });
+    } finally {
+      if (controller === request) cancel();
+    }
+  }
+
+  function show(set: Exercise[], index = 0) {
+    const item = set[index];
+    const current = training();
+    if (!item || !current) return;
+    start({ training: current, set, index, item });
+  }
 
   createEffect(() => {
-    if (open()) return;
-    setFailed(undefined);
+    const step = active();
+    if (step) setTraining(step.training);
+    setHint(0);
+    setMessage("");
   });
 
-  return (
-    <ToolPanel title="Analysis">
-      <div class={styles.review}>
-        <MoveList line={props.line} cursor={props.cursor} go={props.go}
-          analysis={review().positions} searches={searches()} />
-        <div class={styles.alternatives} aria-label="Move suggestions" role="list">
-          <Show when={!cards()?.length}>
-            <div aria-hidden="true" />
-            <div aria-hidden="true" />
-            <div aria-hidden="true" />
-          </Show>
-          <Index each={cards()}>{(option, index) => (
-            <div role="listitem" data-quality={option().quality} aria-current={props.cursor > 0 && index === 0 ? "true" : undefined}>
-              <strong class={styles.gradedMove}>
-                <Show when={option().quality}>{grade => <MoveGradeIcon quality={grade()} />}</Show>
-                {option().label}
-              </strong>
-              <small>{option().quality ?? "…"}</small>
-            </div>
-          )}</Index>
+  function answer(next: Game) {
+    const step = active();
+    if (!step || !next.lastMove || solved()) return;
+    const { item } = step;
+    const move = uci(next.lastMove);
+    if (next.result !== "Checkmate" && !item.answers.some(candidate => uci(candidate.move) === move)) {
+      setMessage(lastMoveText(next) + " · Try again");
+      return "failure";
+    }
+    step.training = { ...step.training, solved: new Set(step.training.solved).add(item) };
+    setTraining(step.training);
+    setMessage(lastMoveText(next) + " · Correct");
+    return "success";
+  }
+
+  function advance() {
+    const step = active();
+    if (!step) {
+      const current = training();
+      if (current) show(practiceSet(current.report, current.solved));
+      else if (!busy()) void review();
+    } else if (step.index + 1 < step.set.length) show(step.set, step.index + 1);
+    else restore();
+  }
+
+  function Setup() {
+    let file!: HTMLInputElement;
+    onCleanup(cancel);
+    return (
+      <>
+        <div class={common.row}>
+          <button aria-pressed={!source()} disabled={!!busy()}
+            onClick={() => { setSource(undefined); setPlayer(""); }}>Current game</button>
+          <button aria-pressed={!!source()} disabled={!!busy()} onClick={() => file.click()}>Import PGN / report</button>
+          <input hidden ref={file} type="file" accept=".pgn,.json" onChange={event => {
+            const selected = event.currentTarget.files?.[0];
+            if (selected) void importFile(selected);
+            event.currentTarget.value = "";
+          }} />
         </div>
-        <div class={`${styles.alternatives} ${styles.replies}`} role="list" aria-hidden={!replies().length}
-          aria-label={selected()?.position.turn === "white" ? "Next moves for White" : "Next moves for Black"}>
-          <Index each={replies().length ? replies() : [undefined]}>{option => (
-            <div role="listitem" data-quality={option()?.quality} aria-description={option()?.quality}>
-              <Show when={option()}>{move => (
-                <strong class={styles.gradedMove}>
-                  <MoveGradeIcon quality={move().quality} />
-                  {move().label}
-                </strong>
-              )}</Show>
-            </div>
-          )}</Index>
-        </div>
-        <Show when={count()} fallback={
-          <div class={styles.graph} role="status">{position()?.score}</div>
-        }>
-          <AnalysisGraph line={props.line} cursor={props.cursor} go={props.go}
-            positions={review().positions} lastBook={review().lastBook} />
+        <Show when={source()?.games.length}>
+          <label class={styles.summary}>{source()?.games.length} imported
+            <select aria-label="Player" disabled={!!busy()} onChange={event => setPlayer(event.currentTarget.value)}>
+              <option value="" selected={!player()}>By color</option>
+              <For each={names()}>{name => <option value={name} selected={player() === name}>{name}</option>}</For>
+            </select>
+          </label>
         </Show>
-        <OutcomeBar active={open()} chances={position()?.outcomes} />
-      </div>
-      <Show when={hasError()}>
-        <ErrorNotice message="Analysis unavailable." action={{ label: "Retry analysis", run: () => setFailed(undefined) }} />
-      </Show>
-    </ToolPanel>
-  );
+        <Show when={!player()}>
+          <div class={common.pair}>
+            <For each={["white", "black"] as const}>{value => (
+              <button disabled={!!busy()} aria-pressed={(color() ?? side()) === value}
+                onClick={() => setColor(value)}>{value === "white" ? "White" : "Black"}</button>
+            )}</For>
+          </div>
+        </Show>
+        <div class={styles.summary}>Per position
+          <div class={common.row}>
+            <For each={[1000, 2000]}>{ms => (
+              <button disabled={!!busy()} aria-pressed={milliseconds() === ms}
+                onClick={() => setMilliseconds(ms)}>{ms / 1000} s</button>
+            )}</For>
+          </div>
+        </div>
+        <Show when={busy()} fallback={
+          <button class={common.primary} disabled={!source() && line().length < 2}
+            onClick={review}>Build report</button>
+        }>
+          <div class={styles.summary} aria-busy="true">{busy()}<button onClick={cancel}>Cancel</button></div>
+        </Show>
+        <small>Import up to 50 games or reopen a saved report. All analysis runs locally.</small>
+      </>
+    );
+  }
+
+  function Panel() {
+    return (
+      <ToolPanel title="Analysis">
+        <Show when={error()} keyed>{issue => <ErrorNotice message={issue.message} />}</Show>
+        <Show when={active()} keyed fallback={
+          <Show when={training()} keyed fallback={<Setup />}>{current => {
+            const data = current.report;
+            const set = practiceSet(data, current.solved);
+            return (
+              <>
+                <div class={styles.summary}><strong>{data.games} {data.games === 1 ? "game" : "games"}</strong>
+                  <span>{current.solved.size} / {data.exercises.length} solved</span></div>
+                <Show when={current.archive}>{archive =>
+                  <small>{archive().player || archive().side} · {archive().milliseconds / 1000} s per position</small>}
+                </Show>
+                <div class={common.pair}>
+                  <Show when={current.archive}>{archive =>
+                    <button onClick={() => download(archive(), data)}>Save report</button>}
+                  </Show>
+                  <button onClick={() => setTraining(undefined)}>New report</button>
+                </div>
+                <div class={common.choices}>
+                  <For each={["Practice", "Patterns", "Results"] as const}>{name =>
+                    <button aria-pressed={view() === name} onClick={() => setView(name)}>{name}</button>}
+                  </For>
+                </div>
+                <Show when={view() === "Practice"} fallback={
+                  <AnalysisInsights report={data} patterns={view() === "Patterns"} solved={current.solved} start={show} />
+                }>
+                  <small>Missed chances / moves reviewed</small>
+                  <For each={data.rows}>{row => {
+                    const subset = practiceSet(data, current.solved, row.phase);
+                    return (
+                      <button class={styles.phase} disabled={!subset.length} onClick={() => show(subset)}>
+                        <span class={styles.summary}>{row.phase}<span>{row.misses} / {row.total}</span></span>
+                        <span class={styles.track}><span style={{ width: 100 * row.misses / (row.total || 1) + "%" }} /></span>
+                      </button>
+                    );
+                  }}</For>
+                  <Show when={set[0]} fallback={<strong>{data.exercises.length ? "Practice complete" : "No missed chances found"}</strong>}>
+                    {first => <>
+                      <small>Focus · {first().phase}</small>
+                      <button class={common.primary} onClick={advance}>Start practice · {set.length}</button>
+                    </>}
+                  </Show>
+                  <For each={goals}>{goal => {
+                    const subset = practiceSet(data, current.solved, goal);
+                    return <Show when={subset.length}><button onClick={() => show(subset)}>{goal} · {subset.length}</button></Show>;
+                  }}</For>
+                </Show>
+              </>
+            );
+          }}</Show>
+        }>{step => {
+          const { item } = step;
+          const best = item.answers[0];
+          if (!best) throw new Error("Missing analysis answer.");
+          return (
+            <>
+              <div class={styles.summary}><strong>{item.phase}</strong>{step.index + 1} / {step.set.length}</div>
+              <Show when={item.source.record.white && item.source.record.black}>
+                <small>{item.source.record.white} – {item.source.record.black} · {item.source.record.date}</small>
+              </Show>
+              <small>Move {String(item.game.position.fullmove)} · You played {item.played}</small>
+              <Show when={item.game.lastMove}><span>Opponent played {lastMoveText(item.game)}</span></Show>
+              <strong role="status">{message() || (solved() ? "Solved" : item.goal)}</strong>
+              <Show when={hint() || solved()}>
+                <span>{hint() === 1 && !solved() ? "Move from " + squareName(best.move.from)
+                  : "Engine choice · " + notation(item.game, best.move)}</span>
+              </Show>
+              <Show when={solved()}>
+                <small>After {item.played} · {item.reply}</small>
+              </Show>
+              <div class={common.pair}>
+                <button disabled={solved() || hint() >= 2} onClick={() => setHint(hint() + 1)}>
+                  {hint() ? "Show move" : "Hint"}
+                </button>
+                <button class={solved() ? common.primary : ""} onClick={advance}>
+                  {solved() ? step.index + 1 === step.set.length ? "Finish" : "Next" : "Skip"}
+                </button>
+              </div>
+              <button onClick={restore}>Back to report</button>
+            </>
+          );
+        }}</Show>
+      </ToolPanel>
+    );
+  }
+
+  function shortcut() {
+    if (!active() || solved()) advance();
+  }
+
+  return { Panel, answer, shortcut, solved };
 }

@@ -3,7 +3,7 @@ import type { Game } from "../rules/index.ts";
 import { legalMove, startSearch } from "./uci.ts";
 import type { Evaluation, SearchLimits } from "./uci.ts";
 import { searchWorker } from "./search-worker.ts";
-import type { Analyze, Candidate, EndgameSearch, EngineReply, EngineSearch } from "./types.ts";
+import type { Evaluate, Candidate, EndgameSearch, EngineReply, EngineSearch } from "./types.ts";
 
 export type Difficulty = SearchLimits & Readonly<{
   variation?: Readonly<{ chance: number; lines: number; maxLossCp: number }>;
@@ -100,7 +100,7 @@ export function createPlaySearch(createWorker: () => Worker, difficulty: Difficu
   );
 }
 
-export function startAnalysis(game: Game, milliseconds: number, send: (command: string) => void) {
+export function startEvaluation(game: Game, milliseconds: number, send: (command: string) => void) {
   const count = Math.min(3, game.moves.length);
   return startSearch(game, { milliseconds }, count, send, (best, report) => {
     const candidates: Candidate[] = [];
@@ -115,10 +115,10 @@ export function startAnalysis(game: Game, milliseconds: number, send: (command: 
   });
 }
 
-export function createAnalysis(createWorker: () => Worker): Analyze {
+export function createEvaluation(createWorker: () => Worker): Evaluate {
   // A forced position has exactly one successor, even when play creates a new snapshot for it.
   const continuations = new WeakMap<Game, { next: Game; milliseconds: number; replies: readonly Candidate[] }>();
-  return async function analyze(game, milliseconds, signal): Promise<readonly Candidate[]> {
+  return async function evaluate(game, milliseconds, signal): Promise<readonly Candidate[]> {
     signal.throwIfAborted();
     const cached = game.previous && continuations.get(game.previous);
     if (cached && cached.milliseconds === milliseconds && !game.result) {
@@ -131,7 +131,7 @@ export function createAnalysis(createWorker: () => Worker): Analyze {
       return searchWorker(
         createWorker,
         signal,
-        send => startAnalysis(game, milliseconds, send),
+        send => startEvaluation(game, milliseconds, send),
       );
     }
 
@@ -141,7 +141,7 @@ export function createAnalysis(createWorker: () => Worker): Analyze {
     const side = game.position.turn === "white" ? 1 : -1;
     if (next.result === "Checkmate") return [{ move: forced, score: side, mate: true }];
     if (next.result) return [{ move: forced, score: 0, mate: false, forcedDraw: true }];
-    const replies = await analyze(next, milliseconds, signal);
+    const replies = await evaluate(next, milliseconds, signal);
     const best = replies[0];
     if (!best) throw new Error("Missing evaluation after a forced move.");
     continuations.set(game, { next, milliseconds, replies });

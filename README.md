@@ -16,8 +16,8 @@ The control panel starts on **Play**, with computer controls above the move list
 | Endgames | Randomized practice as White with hints |
 | Openings | Explore and Repertoire |
 | Coordinates | Timed practice and the session heat map |
-| Analysis | Game review and position evaluation |
-| Workout | Practice missed chances |
+| Evaluation | Game review and position evaluation |
+| Analysis | Review games and practice missed chances |
 | Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation time |
 
 Selecting the active icon again keeps the current view open. Select **Play** to return to the game controls. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
@@ -36,7 +36,7 @@ Press **1** through **9** to select a tool by its position from left to right. *
 
 In **Play**, **Move** asks the computer to play one turn. Click a king or its **User** label to switch that side to **Bot**. Click again to take control. These buttons stay in sync with **AI White** and **AI Black**. The filled circle marks the side to move and the other circle stays hollow. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. The Endgames panel controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Endgames and Analysis from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Workout uses the selected engine with its own report timing.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Endgames and Evaluation from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Analysis uses the selected engine with its own report timing.
 
 **Settings → Engine → Difficulty** controls computer moves in Play only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
@@ -87,11 +87,11 @@ You can also promote in two steps. Type the move without a piece, such as `e8` o
 
 If **Enter** or the arrow button rejects a move, the field keeps the text and shows a red border. The next accepted character replaces the entry. When two knights can reach d2, for example, type `Nbd2` or `Nfd2` to choose by file.
 
-## Analysis
+## Evaluation
 
-Open **Analysis** to evaluate the displayed position, even before you play a move. You can start from a puzzle, an edited board or the initial position. With no moves recorded, the panel shows the score from White’s perspective and up to three suggested moves. Play a move to start the graph.
+Open **Evaluation** to evaluate the displayed position, even before you play a move. You can start from a puzzle, an edited board or the initial position. With no moves recorded, the panel shows the score from White’s perspective and up to three suggested moves. Play a move to start the graph.
 
-Analysis reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
+Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
 
 The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. When no score is available yet, the bar keeps its previous proportions and hides the percentages. The graph reserves space for at least ten individual moves.
 
@@ -99,33 +99,33 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Analysis marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. The graph and outcome bar use stored Stockfish evaluations at depth 16 for the opening, including the starting position. The percentages estimate the chances from the board position. Explore shows historical game results.
+Evaluation marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. The graph and outcome bar use stored Stockfish evaluations at depth 16 for the opening, including the starting position. The percentages estimate the chances from the board position. Explore shows historical game results.
 
 When the game leaves the book, the selected engine evaluates the last book position again. Its live score replaces the stored estimate. The move keeps its Book label. The first move out of book gets its grade and alternatives from the same engine and calculation time as later moves.
 
-The Analysis move list and both rows of cards show a grade icon before each move. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
+The Evaluation move list and both rows of cards show a grade icon before each move. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
 Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. If the engine ranked another move first, the next card shows **Best**. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
 
-Analysis uses the engine’s ranking from before your move. For **Book** moves it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
+Evaluation uses the engine’s ranking from before your move. For **Book** moves it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
 The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. At the starting position the larger cards already show your options. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
 
-Analysis checks the played move first. Play a ranked reply and its cached score and alternatives appear immediately in the top row. The search for the new side to move can refine that grade. For a move outside the rankings, the better alternatives appear first. One search then supplies the missing grade and the replies.
+Evaluation checks the played move first. Play a ranked reply and its cached score and alternatives appear immediately in the top row. The search for the new side to move can refine that grade. For a move outside the rankings, the better alternatives appear first. One search then supplies the missing grade and the replies.
 
-Analysis evaluates up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while analysis runs. A spinning ring marks each move whose resulting position the engine is evaluating. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
+Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks each move whose resulting position the engine is evaluating. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
 Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
-## Workout
+## Analysis
 
-Open **Workout**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The player list puts the most frequent names first and selects the first one. Repeated game links count once.
+Open **Analysis**. Choose a color for the current game or use **Import PGN / report** to open a local file. A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The player list puts the most frequent names first and selects the first one. Repeated game links count once.
 
-Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Workout open until the analysis finishes. Closing setup cancels a running search. For imported games **Save report** downloads a JSON file with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Workout never contacts a chess site or updates profile Stats.
+Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Analysis open until the report is ready. Closing setup cancels a running search. For imported games **Save report** downloads `analysis.json` with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Analysis never contacts a chess site or updates profile Stats.
 
 - **Patterns** lists situations with missed chances in at least three games. Each count compares affected games with games where the situation occurred. Opening groups include repeated positions, moves you played or missed, and responses to captures, checks, queen moves, pawn advances and newly attacked pieces. Only **Same position** requires the same board. One move can appear in several groups. A suggested move applies to its example position. Select a pattern to practice it.
 - **Results** shows final results by side and for games that reached each phase. Positions through move ten count as openings unless already in an endgame. Endgames have at most four pieces besides kings and pawns. A lead starts at 60% estimated score. A decision returning it to 50% or less counts once per phase, even in a game you won. Finishing behind means ending the phase at 40% or less. These are engine estimates, and a difficult position can still be saved.
-- **Practice** shows missed chances out of moves with a choice. A miss costs at least five percentage points of estimated score. Middlegame and endgame patterns require ten. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start workout** for up to five positions.
+- **Practice** shows missed chances out of moves with a choice. A miss costs at least five percentage points of estimated score. Middlegame and endgame patterns require ten. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start practice** for up to five positions.
 
 Play on the board or type a move. A wrong answer returns the piece and closes any promotion picker so you can try again. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The solved count stays in the tab until replaced or reloaded.
 
@@ -133,7 +133,7 @@ Play on the board or type a move. A wrong answer returns the piece and closes an
 
 **Explore** follows the current board. Switch back to **Repertoire** to resume practice. Hover over a reply to preview it or click to play. The arrows step through history. **Load line** jumps to a variation from the King’s Indian Attack, King’s Indian Defense or Pirc Defense. To practice a variation, step back to a position you want to try and choose your color in Repertoire.
 
-The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves show book choices for the displayed position, even after Analysis has started grading moves.
+The explorer orders moves by game count. Bars show White wins, draws and Black wins. Hover for exact counts and move frequency. A dash means a catalog line or exercise includes the move without a recorded game in the sample. Bronze moves show book choices for the displayed position, even after Evaluation has started grading moves.
 
 The bundled data covers 3,865 lines from [Lichess openings](https://github.com/lichess-org/chess-openings) and 265,100 [Lichess broadcast games](https://database.lichess.org/#broadcasts) with both players rated 2200–2999. The sample includes online and over-the-board games from January 2020 through November 2026. See [data credits and licenses](public/openings/CREDITS.txt) and [rebuild instructions](docs/plan.md#opening-data).
 
@@ -151,7 +151,7 @@ Against the [Pirc 150 Attack](https://www.youtube.com/watch?v=LO1Tkje_qvk&t=192s
 
 In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc), try `5.Nf3 O-O 6.Be2 Na6 7.O-O e5`. After `8.d5`, the knight goes to c5 to attack e4. Against the Sämisch, Four Pawns and Averbakh setups, the hints favor an early `...c5` to challenge d4.
 
-**Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Play**, **Analysis** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
+**Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Play**, **Evaluation** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
 
 Your final move flashes the board green and a checkmark appears beside your color. Click or tap the board, press **S** or choose **Next line** to try a different opponent reply. The board returns to a shared position, usually just after your fourth move. For example, after `1.Nf3 d5 2.g3 Nf6 3.Bg2 e6 4.O-O`, Black can switch from `4...Be7` to `4...c5`. The earlier moves stay in history. After three follow-ups, or sooner if no alternatives remain, you play from the start again.
 

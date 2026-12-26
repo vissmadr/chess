@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createSignal, Index, Show } from "solid-js";
 import { lastMoveText } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
-import type { AnalyzedPosition } from "./game-analysis";
+import type { EvaluatedPosition } from "./game-evaluation";
 import type { HistoryProps } from "../History";
-import styles from "./Analysis.module.css";
+import styles from "./Evaluation.module.css";
 
 function moveLabel(game: Game | undefined, index: number) {
   if (!index || !game?.previous) return "Start";
@@ -11,7 +11,7 @@ function moveLabel(game: Game | undefined, index: number) {
   return String(fullmove) + (turn === "white" ? ". " : "… ") + lastMoveText(game);
 }
 
-export function AnalysisGraph(props: HistoryProps & { positions: readonly AnalyzedPosition[]; lastBook: number }) {
+export function EvaluationGraph(props: HistoryProps & { positions: readonly EvaluatedPosition[]; lastBook: number }) {
   const [hover, setHover] = createSignal<number>();
   const last = () => props.line.length - 1;
   const index = () => Math.min(hover() ?? props.cursor, last());
@@ -85,7 +85,7 @@ export function AnalysisGraph(props: HistoryProps & { positions: readonly Analyz
       </svg>
       {/* Keep the slider track aligned with the plotted moves, allowing for the 12px thumb. */}
       <input ref={range} type="range" min="0" style={{ width: `calc((100% - 12px) * ${last() / span()} + 12px)` }}
-        aria-label="Game analysis graph" aria-valuetext={describePosition()}
+        aria-label="Game evaluation graph" aria-valuetext={describePosition()}
         onPointerMove={event => {
           if (event.pointerType !== "mouse") return;
           const bounds = event.currentTarget.getBoundingClientRect();

@@ -4,12 +4,12 @@ import type { OpeningBook } from "../../openings/index.ts";
 import { applyMove, findUciMove, notation, pieceAt, uci } from "../../rules/index.ts";
 import type { Game, LegalMove } from "../../rules/index.ts";
 import { pieceValue } from "../material.ts";
-import { chances, scoreText } from "./scores.ts";
-import type { Evaluation } from "./scores.ts";
+import { chances, scoreText } from "../scores.ts";
+import type { Evaluation } from "../scores.ts";
 
 type Quality = "Book" | "Brilliant" | "Great" | "Best" | "Good" | "Inaccuracy" | "Mistake" | "Blunder";
 
-export type AnalyzedPosition = Readonly<{
+export type EvaluatedPosition = Readonly<{
   score?: string;
   outcomes?: readonly [number, number];
   advantage?: number;
@@ -123,7 +123,7 @@ function engineSuggestions(before: Game, played: string | null, candidates: read
 }
 
 export function reviewCards(
-  before: Game, move: LegalMove | null, position: AnalyzedPosition,
+  before: Game, move: LegalMove | null, position: EvaluatedPosition,
   candidates: readonly Candidate[], book?: OpeningBook,
 ) {
   const cards = move ? [{ label: notation(before, move), quality: position.quality }] : [];
@@ -174,7 +174,7 @@ function playedScore(game: Game, candidates: readonly Candidate[]) {
 }
 
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonly Candidate[]>, book?: OpeningBook | null) {
-  const positions: AnalyzedPosition[] = [];
+  const positions: EvaluatedPosition[] = [];
   const pending = new Set<Game>();
   const opening: number[] = [];
   for (const [index, game] of line.entries()) {
