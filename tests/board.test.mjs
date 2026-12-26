@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -11,7 +12,7 @@ import {
 import { editorDraft, movePiece, placePiece } from "../src/ui/editor-draft.ts";
 import { material } from "../src/ui/material.ts";
 import { boardPointAt, squareAt, squareCenter as center } from "../src/ui/board/geometry.ts";
-import { buildModels } from "../src/ui/board/three/models.ts";
+import { readModels } from "../src/ui/board/three/models.ts";
 import { createBoardPointer } from "../src/ui/board/pointer.ts";
 import { createPieceTransitions } from "../src/ui/board/piece-transitions.ts";
 import { play } from "./fixtures.mjs";
@@ -59,26 +60,19 @@ test("tilted board bounds map every projected square center and reject the margi
   }
 });
 
-test("3D models have valid triangle strips and unit normals for all six pieces", () => {
-  const { vertices, indices, ranges } = buildModels();
+test("3D models have indexed triangles and unit normals for all six pieces", () => {
+  const file = readFileSync(new URL("../src/ui/board/three/staunton.bin", import.meta.url));
+  const { vertices, indices, ranges } = readModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
   assert.deepEqual([...ranges.keys()].sort(), ["B", "K", "N", "P", "Q", "R"]);
-  assert.ok(vertices.every(Number.isFinite));
   for (let i = 3; i < vertices.length; i += 6) {
-    assert.ok(Math.abs(Math.hypot(vertices[i], vertices[i + 1], vertices[i + 2]) - 1) < 1e-6);
+    assert.ok(Math.abs(Math.hypot(vertices[i], vertices[i + 1], vertices[i + 2]) - 32767) < 1);
   }
   for (const { first, count } of ranges.values()) {
     assert.ok(count > 3 && first + count <= indices.length);
-    let length = 0;
-    for (const index of indices.subarray(first, first + count)) {
-      if (index === 0xffff) {
-        assert.ok(length >= 3);
-        length = 0;
-      } else {
-        assert.ok(index < vertices.length / 6);
-        length++;
-      }
-    }
-    assert.equal(length, 0);
+    assert.equal(count % 3, 0);
+    const triangles = indices.subarray(first, first + count);
+    assert.ok(triangles.every(index => index < vertices.length / 6));
+    assert.equal(Math.min(...triangles.map(index => vertices[index * 6 + 1])), 0);
   }
 });
 

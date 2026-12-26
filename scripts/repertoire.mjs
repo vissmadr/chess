@@ -19,6 +19,8 @@ export const repertoire = [
       ["French · Early e4", "e4 e6 d3 d5 Nd2 Nf6 Ngf3 c5 g3 Nc6 Bg2 Be7 O-O O-O Re1"],
       ["Sicilian · Early e4", "e4 c5 Nf3 e6 d3 Nc6 g3 d5 Nbd2 Nf6 Bg2 Be7 O-O O-O Re1"],
       ["Caro-Kann", "e4 c6 d3 d5 Nd2 e5 Ngf3 Bd6 g3 Nf6 Bg2 O-O O-O"],
+      ["Loose e-pawn", "Nf3 d5 g3 e5 Nxe5 Bd6 Nf3 Nf6 Bg2 O-O O-O"],
+      ["Early h-pawn", "Nf3 d5 g3 h5 d4 h4 Nxh4 Rxh4 gxh4 e5 dxe5"],
     ],
     // Alternate orders and replies. A null name inherits the variations at the position the route rejoins.
     routes: [
@@ -113,6 +115,8 @@ export const repertoire = [
       ["Sveshnikov", "e4 d6 d4 Nf6 Nc3 g6 g3 Bg7 Bg2 O-O Nge2 e5"],
       ["Kholmov", "e4 d6 d4 Nf6 Nc3 g6 Bc4 Bg7 Qe2 O-O Nf3 Nc6"],
       ["Early e5", "e4 d6 d4 Nf6 e5 dxe5 dxe5 Qxd1 Kxd1 Ng4"],
+      ["Scholar’s Mate attempt", "e4 d6 Qh5 g6 Qf3 Nf6 Bc4 Bg7 d4 O-O e5 dxe5 dxe5 Ng4"],
+      ["Early Bc4 fork", "e4 d6 Bc4 Nf6 Nc3 g6 d4 Bg7 e5 dxe5 dxe5 Qxd1+ Kxd1 Ng4 f4 Nf2+"],
     ],
     routes: [
       ["Classical", "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O Nc6 h3 e5"],
@@ -181,6 +185,8 @@ const blackOrders = developmentOrders(["Nf6", "g6", "Bg7", "O-O", "d6"]);
 
 export function transpositions(line, side) {
   const tokens = line.split(" ");
+  // The queen chase depends on playing ...g6 immediately after Qh5.
+  if (tokens[2] === "Qh5") return [];
   const offset = side === "white" ? 0 : 1;
   const setup = tokens.filter((_, i) => i % 2 === offset).slice(0, 5);
   const orders = side === "white" ? whiteOrders : blackOrders;

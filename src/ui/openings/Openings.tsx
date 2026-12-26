@@ -1,17 +1,19 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { repertoireIdea } from "../../openings/ideas.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import { acceptsMove, repertoireName, trainingHint } from "../../openings/training.ts";
 import type { TrainingLine } from "../../openings/training.ts";
 import { squareName } from "../../rules/index.ts";
 import type { Color, Game, Move } from "../../rules/index.ts";
 import styles from "../GameView.module.css";
+import openingStyles from "./Openings.module.css";
 
 export function createOpenings(
   book: () => OpeningBook | null | undefined,
   game: () => Game,
   session: () => TrainingLine | undefined,
   atEnd: () => boolean,
-  chooseSide: (side: Color, fromHere: boolean) => void,
+  chooseSide: (side: Color, start: "here" | "new" | "next") => void,
 ) {
   const [hints, setHints] = createSignal(0);
   const step = createMemo(() => {
@@ -41,7 +43,7 @@ export function createOpenings(
 
   function next() {
     const active = session();
-    if (active && book()) chooseSide(active.side, false);
+    if (active && book()) chooseSide(active.side, complete() ? "next" : "new");
   }
 
   function startOrAdvance() {
@@ -69,7 +71,7 @@ export function createOpenings(
             return (
               <button disabled={!book()} aria-pressed={selected()}
                 title={selected() ? undefined : fromHere() ? "Practice from here" : "Start a new line"}
-                onClick={() => !selected() && chooseSide(color, fromHere())}>
+                onClick={() => !selected() && chooseSide(color, fromHere() ? "here" : "new")}>
                 {color === "white" ? "White" : "Black"}
               </button>
             );
@@ -87,7 +89,12 @@ export function createOpenings(
             {nextLabel()}
           </button>
         </div>
-        <Show when={variation()}>{name => <small role="status">{name()}</small>}</Show>
+        <Show when={variation()}>{name => (
+          <div class={openingStyles.idea} role="status" aria-atomic="true">
+            <strong>{name()}</strong>
+            <Show when={repertoireIdea(name())}>{idea => <p>{idea()}</p>}</Show>
+          </div>
+        )}</Show>
         <span class={styles.spoken} role="status">
           {complete() && "Line complete"}
           <Show when={hint()} keyed>{({ from, to }) => {
@@ -98,5 +105,5 @@ export function createOpenings(
     );
   }
 
-  return { Controls, step, reply, hint, accept, startOrAdvance };
+  return { Controls, step, reply, hint, accept, complete, startOrAdvance };
 }

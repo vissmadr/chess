@@ -141,7 +141,9 @@ The bundled data covers 3,865 lines from [Lichess openings](https://github.com/l
 
 **Repertoire** opens on the displayed position with **White** selected for the King’s Indian Attack. Choose **Black** to practice the King’s Indian Defense and Pirc. Switching colors keeps the position if it belongs to the new side’s repertoire, including the last move of a loaded variation. Otherwise it starts a new game. Reopening the panel resumes the same color and line. As White, try `Nf3`, `g3`, `d3` or `e4`. The opponent varies its replies. Move orders that reach the same position share the same continuations.
 
-The name below the buttons follows the displayed position. It shows the opening family first, then the variation as it becomes clear. For example, playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
+Below the buttons, the opening name and a short explanation follow the displayed position. During setup you’ll see the opening’s development plan. The title and explanation change when the opponent’s reply makes a variation relevant. After `1.Nf3 g6`, for example, the focus stays on the fianchetto until the center takes shape. For example, playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
+
+To practice early attacks, try **Scholar’s Mate attempt** or **Early Bc4 fork** as Black in the Pirc. The first shows how to stop an attack on f7. The second shows how an exposed king on d1 can let your knight fork king and rook. As White, try **Loose e-pawn** or **Early h-pawn** in the King’s Indian Attack. Use **Explore → Load line** to pick one, rewind to the opponent’s move and switch to **Repertoire**.
 
 A legal move outside the repertoire returns to its starting square and leaves history unchanged. The first miss highlights a piece to move. The second also highlights its destination. **Hint** reveals the same two steps. Other repertoire moves remain available.
 
@@ -151,7 +153,9 @@ In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc),
 
 **Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Play**, **Analysis** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
 
-**New line** starts another game on the same side. A checkmark beside your color means you’ve finished the line. Keep playing freely or choose **Next line**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Play → Previous board** restores the line and orientation from before the session.
+Your final move flashes the board green and a checkmark appears beside your color. Click or tap the board, press **S** or choose **Next line** to try a different opponent reply. The board returns to a shared position, usually just after your fourth move. For example, after `1.Nf3 d5 2.g3 Nf6 3.Bg2 e6 4.O-O`, Black can switch from `4...Be7` to `4...c5`. The earlier moves stay in history. After three follow-ups, or sooner if no alternatives remain, you play from the start again.
+
+**New line** starts from scratch on the same side during practice. To keep playing the finished position on the board, switch to **Play**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Play → Previous board** restores the line and orientation from before the session.
 
 Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
@@ -172,7 +176,7 @@ The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring th
 
 - **Hint** shows a best move on the board and in notation, including the promotion piece. Press it again to hide the move. When claiming a draw is best, use **Claim draw**.
 - **Retry** or **Shift+S** restarts the same board. Use history to revisit a move and try another line.
-- **Next position** deals another board from the same topic. **S** advances after success or retries after a miss.
+- **Next position** deals another board from the same topic. After a solve, click or tap any square or press **S** to advance. After a miss, **S** retries the same position.
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. With defenders left, a queen or rook promotion finishes the exercise if the selected engine finds a forced mate for White and Black cannot immediately capture the promoted piece or claim a draw. Unresolved races stay in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
@@ -212,7 +216,11 @@ Select a piece in the panel to preview it under the pointer. The outline shows w
 
 Choose **White Move** or **Black Move** below the castling rights. Exactly one side stays checked. Editing pieces clears the en passant target and halfmove clock. Copy the six-field FEN or paste one to update the board immediately. A red border marks an invalid FEN.
 
-Choose a preset below the FEN to replace the draft and keep editing. **Initial** restores the starting position. **King’s Indian · White** opens the Attack against the French setup. **King’s Indian · Black** and **Pirc Defense** open their Classical lines with Black to move. **King and Pawn** and **Rook Ending** start with White to move. Presets keep your board orientation.
+**Initial** restores the starting position. Choose **Add** in **Presets** to save the current board. Keep the suggested name or enter your own, choose a white or black piece as the icon and click **Save**. The list scrolls beneath the header as you add positions.
+
+Click a saved name to load its position. The pencil opens the saved position for editing. Change its name or icon, edit the board or paste a FEN, then save. **Use previous board** brings back the position you had before clicking the pencil. **Cancel** restores the previous draft without changing the preset. **Remove preset** asks for confirmation before deleting the row.
+
+Presets belong to the selected profile. Without a profile they stay in this browser in a separate list. Each preset stores its name, FEN and a single piece letter for the icon. Loading one keeps the board orientation.
 
 Piece edits, **Clear**, presets and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
 

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
+import { readPreset, updatePreset } from "../src/editor-presets.ts";
 import { isProgramSetup } from "../src/program.ts";
 import { periods } from "../src/progress.ts";
 import { SelectionError, type profileSelection } from "./profile-selection.ts";
@@ -57,8 +58,9 @@ export async function serveProgress(
   const [path, search] = (request.url ?? "").split("?");
   const program = path === "/api/progress/program";
   const profile = path === "/api/progress/profile";
+  const presets = path === "/api/progress/presets";
   const puzzles = path === "/api/progress/puzzles";
-  if (path !== "/api/progress" && !puzzles && !program && !profile) return next();
+  if (path !== "/api/progress" && !presets && !puzzles && !program && !profile) return next();
   response.setHeader("Cache-Control", "no-store");
   if (!local(request)) return response.writeHead(403).end();
   const post = request.method === "POST";
@@ -81,7 +83,23 @@ export async function serveProgress(
     const db = user.db;
     let data;
     if (profile) {
-      data = { token: store.token, name: user.name };
+      data = { token: store.token, name: user.name, presets: user.presets.length ? user.presets : undefined };
+    } else if (presets) {
+      if (post) {
+        if (!input || typeof input !== "object" || !("index" in input) || typeof input.index !== "number"
+          || !("previous" in input) || !("preset" in input)) return response.writeHead(400).end();
+        try {
+          const previous = input.previous === null ? null : readPreset(input.previous);
+          const preset = input.preset === null ? null : readPreset(input.preset);
+          const updated = updatePreset(user.presets, input.index, previous, preset);
+          if (!updated) return response.writeHead(412).end();
+          user.presets = updated;
+        } catch {
+          return response.writeHead(400).end();
+        }
+        store.save(user);
+      }
+      data = user.presets;
     } else if (program) {
       if (post) {
         if (!updateProgram(db, input)) return response.writeHead(400).end();

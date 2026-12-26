@@ -186,3 +186,18 @@ test("against the London, Re8 prepares e5 once Nbd2 blocks the d-file", () => {
   assert.equal(choices(play(ready, "b1d2"), "black")[0], "e7e5");
   assert.equal(choices(play(ready, "c2c3"), "black")[0], "b7b6");
 });
+
+test("the early queen attack and bishop attack call for different Pirc defenses", () => {
+  const pirc = play(start, "e2e4", "d7d6");
+  const queen = play(pirc, "d1h5");
+  assert.deepEqual(choices(queen, "black"), ["g7g6"]);
+  assert.equal(choices(play(queen, "g7g6", "h5f3"), "black")[0], "g8f6");
+
+  const bishop = play(pirc, "f1c4", "g8f6", "b1c3", "g7g6", "d2d4", "f8g7", "e4e5");
+  const trade = play(bishop, "d6e5", "d4e5", "d8d1");
+  assert.notEqual(trade.checkedKing, null);
+  const fork = play(trade, "e1d1", "f6g4", "f2f4", "g4f2");
+  assert.notEqual(fork.checkedKing, null);
+  assert.equal(trainingStep("black", fork).status, "complete");
+  assert.ok(play(fork, "d1e1", "f2h1"));
+});

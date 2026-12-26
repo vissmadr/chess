@@ -1,6 +1,7 @@
 import { type BigIntStats, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { readPresets, type EditorPresets } from "../src/editor-presets.ts";
 import { isProgramSetup, passes } from "../src/program.ts";
 import { isCount, isResultId } from "../src/progress.ts";
 import { isPuzzleId } from "../src/puzzles.ts";
@@ -19,6 +20,7 @@ type Profile = {
   id: string;
   name: string;
   createdAt: string;
+  presets: EditorPresets;
   db: DatabaseSync;
 };
 
@@ -148,7 +150,8 @@ export function parseProfile(value: unknown, catalogPath?: string): Profile {
     }
     if (!legacy && "program_lines" in value) validateProgramLines(db);
     validatePrograms(db);
-    return { id, name, createdAt, db };
+    const presets = "presets" in value ? readPresets(value.presets) : [];
+    return { id, name, createdAt, db, presets };
   } catch (error) {
     db.close();
     throw error;
@@ -159,6 +162,7 @@ function serialize(profile: Profile) {
   const { id, name, createdAt, db } = profile;
   const details = { version: 2, name, id, createdAt, updatedAt: new Date().toISOString() };
   const fields = Object.entries(details).map(([key, value]) => `  "${key}": ${JSON.stringify(value)}`);
+  if (profile.presets.length) fields.push('  "presets": ' + JSON.stringify(profile.presets));
   for (const table of tables) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
     const select = db.prepare(`SELECT ${columns.join(",")} FROM ${table}`);
@@ -203,7 +207,7 @@ export function profileStore(path: string) {
   }
 
   function create() {
-    const profile = { id: crypto.randomUUID(), name: "Player", createdAt: new Date().toISOString(), db: openProgress() };
+    const profile: Profile = { presets: [], id: crypto.randomUUID(), name: "Player", createdAt: new Date().toISOString(), db: openProgress() };
     try {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, serialize(profile), { flag: "wx", mode: 0o600, flush: true });

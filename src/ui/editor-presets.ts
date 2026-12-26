@@ -1,22 +1,56 @@
-import { startingFen } from "../rules/index.ts";
+import { createSignal } from "solid-js";
+import { readPresets, updatePreset, type EditorPreset } from "../editor-presets.ts";
+import { ProfileChanged, savePreset } from "./local-progress.ts";
+import type { Progress } from "./progress.ts";
 
-export const editorPresets = [
-  { name: "Initial", icon: ["K", "Q"], fen: startingFen },
-  {
-    name: "King’s Indian · White",
-    icon: ["N", "B"],
-    fen: "rnbq1rk1/ppp1bppp/4pn2/3p4/8/3P1NP1/PPP1PPBP/RNBQ1RK1 w - - 1 6",
-  },
-  {
-    name: "King’s Indian · Black",
-    icon: ["n", "b"],
-    fen: "rnbq1rk1/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP2BPPP/R1BQK2R b KQ - 3 6",
-  },
-  {
-    name: "Pirc Defense",
-    icon: ["b", "p"],
-    fen: "rnbq1rk1/ppp1ppbp/3p1np1/8/3PP3/2N2N2/PPP1BPPP/R1BQ1RK1 b - - 5 6",
-  },
-  { name: "King and Pawn", icon: ["K", "P"], fen: "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1" },
-  { name: "Rook Ending", icon: ["R", "P"], fen: "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1" },
-] as const;
+const storageKey = "chess.editorPresets";
+
+function browserPresets() {
+  const stored = localStorage.getItem(storageKey);
+  return stored === null ? [] : readPresets(JSON.parse(stored));
+}
+
+export function createEditorPresets(progress: Progress) {
+  const [presets, setPresets] = createSignal(progress.profile?.presets ?? []);
+  const [saving, setSaving] = createSignal(false);
+  const [error, setError] = createSignal("");
+
+  if (!progress.profile) {
+    try {
+      setPresets(browserPresets());
+    } catch (error) {
+      console.error(error);
+      setError("Could not read browser presets.");
+    }
+  }
+
+  async function save(index: number, preset: EditorPreset | null) {
+    if (saving() || progress.stale()) return false;
+    const previous = presets()[index] ?? null;
+    setSaving(true);
+    setError("");
+    try {
+      if (progress.profile) {
+        setPresets(await savePreset(index, previous, preset));
+      } else {
+        const updated = updatePreset(browserPresets(), index, previous, preset);
+        if (!updated) {
+          setError("Presets changed in another tab. Reload before editing.");
+          return false;
+        }
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+        setPresets(updated);
+      }
+      return true;
+    } catch (error) {
+      console.error(error);
+      if (error instanceof ProfileChanged) progress.setStale(true);
+      else setError("Could not save preset. Try again.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return { presets, saving, error, save };
+}

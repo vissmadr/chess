@@ -1,3 +1,4 @@
+import { readPresets, type EditorPreset, type EditorPresets } from "../editor-presets.ts";
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
 import { isPuzzle, isPuzzleId } from "../puzzles.ts";
@@ -9,7 +10,7 @@ export function localPlay() {
 }
 
 export const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
-export type Profile = { name: string };
+export type Profile = { name: string; presets: EditorPresets };
 
 export async function loadProfile(): Promise<Profile | null | undefined> {
   if (!localPlay()) return;
@@ -22,7 +23,19 @@ export async function loadProfile(): Promise<Profile | null | undefined> {
     throw new Error("Invalid profile.");
   }
   localHeaders["X-Chess-Profile"] = data.token;
-  return { name: data.name };
+  return { name: data.name, presets: "presets" in data ? readPresets(data.presets) : [] };
+}
+
+export async function savePreset(index: number, previous: EditorPreset | null, preset: EditorPreset | null) {
+  const response = await fetch("/api/progress/presets", {
+    method: "POST",
+    headers: { ...localHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify({ index, previous, preset }),
+    keepalive: true,
+  });
+  if (response.status === 412) throw new ProfileChanged();
+  if (!response.ok) throw new Error(`Could not save preset (HTTP ${response.status}).`);
+  return readPresets(await response.json());
 }
 
 export async function selectProfile() {

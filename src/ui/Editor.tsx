@@ -1,17 +1,17 @@
-import { batch, createMemo, createSignal, For } from "solid-js";
-import { castles, colorOf } from "../rules/index.ts";
+import { editorPieces } from "../editor-presets.ts";
+import { batch, createMemo, createSignal, For, Show } from "solid-js";
+import { castles, colorOf, startingFen } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
 import { editorDraft, movePiece, placePiece } from "./editor-draft";
 import { describe } from "./board/piece-art";
-import { editorPresets } from "./editor-presets";
-import { Pieces } from "./Pieces";
-import pieceList from "./PieceList.module.css";
+import { createEditorPresets } from "./editor-presets";
+import { EditorPresets } from "./EditorPresets";
+import type { Progress } from "./progress";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
 
-const pieces = ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"] as const;
-
-export function createEditor(current: () => Game, commit: (game: Game) => void) {
+export function createEditor(current: () => Game, progress: Progress, commit: (game: Game) => void) {
+  const store = createEditorPresets(progress);
   const [tool, setTool] = createSignal<Piece | null>(null);
   const [draft, setDraft] = createSignal<ReturnType<typeof editorDraft>>();
   const unlocked = createMemo(() => draft() !== undefined);
@@ -56,14 +56,15 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
     return (
       <>
         <div class={styles.palette}>
-          <For each={pieces}>{piece => (
+          <For each={editorPieces}>{piece => (
             <button aria-label={describe(piece)} title={describe(piece)} aria-pressed={tool() === piece}
               onClick={() => setTool(tool() === piece ? null : piece)}><PieceIcon piece={piece} /></button>
           )}</For>
         </div>
-        <div class={styles.pair}>
+        <div class={styles.choices}>
           <button aria-pressed={!tool()} onClick={() => setTool(null)}>Select</button>
           <button onClick={clear}>Clear</button>
+          <button onClick={() => edit(position(), startingFen)}>Initial</button>
         </div>
         <div class={styles.checkboxes} role="group" aria-label="Castling and side to move">
           <For each={castles}>{castle => (
@@ -91,14 +92,10 @@ export function createEditor(current: () => Game, commit: (game: Game) => void) 
         <textarea aria-label="FEN" rows="3" spellcheck={false} value={draft()?.fen}
           aria-invalid={!draft()?.game} onFocus={event => event.currentTarget.select()}
           onInput={event => edit(position(), event.currentTarget.value)} />
-        <div class={pieceList.presets} role="group" aria-label="Position presets">
-          <For each={editorPresets}>{preset => (
-            <button class={pieceList.row} aria-pressed={draft()?.fen === preset.fen}
-              onClick={() => edit(position(), preset.fen)}>
-              <Pieces pieces={preset.icon} />{preset.name}
-            </button>
-          )}</For>
-        </div>
+        <Show when={draft()}>{active => (
+          <EditorPresets store={store} draft={active()} stale={progress.stale()}
+            load={fen => edit(position(), fen)} restore={setDraft} />
+        )}</Show>
       </>
     );
   }

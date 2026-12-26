@@ -1,5 +1,6 @@
 import { findUciMove, uci } from "../rules/index.ts";
 import type { Color, Game, LegalMove, Move } from "../rules/index.ts";
+import { ideaReady } from "./ideas.ts";
 import { gameCount } from "./index.ts";
 import type { OpeningBook, OpeningMove } from "./index.ts";
 
@@ -14,10 +15,14 @@ export type OpeningHint = Readonly<{ from: number; to: number | undefined }>;
 export type TrainingLine = ReturnType<typeof createTrainingLine>;
 
 export function repertoireName(book: OpeningBook, side: Color, game: Game) {
-  let matches = book.positions.get(game.key)?.[side]?.variations ?? [];
+  const position = book.positions.get(game.key)?.[side];
+  if (!position) return;
+  // While a reply is pending, keep explaining the opponent’s last move.
+  const reaction = game.position.turn !== side && position.moves.length && game.previous ? game.previous : game;
+  let matches = book.positions.get(reaction.key)?.[side]?.variations ?? position.variations;
 
   // Distinct lines can transpose into the same position. Look back only to break ties.
-  for (let previous = game.previous; previous && matches.length > 1; previous = previous.previous) {
+  for (let previous = reaction.previous; previous && matches.length > 1; previous = previous.previous) {
     const earlier = book.positions.get(previous.key)?.[side]?.variations;
     if (!earlier?.length) break;
     const shared = matches.filter(line => earlier.includes(line));
@@ -26,13 +31,28 @@ export function repertoireName(book: OpeningBook, side: Color, game: Game) {
   }
   const first = matches[0];
   if (!first || matches.some(line => line.family !== first.family)) return;
-  if (matches.length === 1) return first.family + " · " + first.name;
   const base = first.name.split(" · ")[0];
-  if (matches.every(line => line.name.split(" · ")[0] === base)) return first.family + " · " + base;
+  if (matches.some(line => line.name.split(" · ")[0] !== base)) return first.family;
+
+  if (matches.length === 1 && first.name !== base) {
+    const name = first.family + " · " + first.name;
+    if (ideaReady(name, reaction)) return name;
+  }
+  const sharedName = first.family + " · " + base;
+  if (ideaReady(sharedName, reaction)) return sharedName;
   return first.family;
 }
 
-export function createTrainingLine(side: Color, history: readonly Game[], random = Math.random) {
+type Variation = {
+  line: readonly Game[];
+  reply: string;
+  used: ReadonlySet<string>;
+  number: number;
+};
+
+export function createTrainingLine(side: Color, source: readonly Game[] | Variation, random = Math.random) {
+  const variation = "line" in source ? source : undefined;
+  const history = "line" in source ? source.line : source;
   const replies = new Map<string, string>();
 
   function remember(game: Game) {
@@ -41,6 +61,38 @@ export function createTrainingLine(side: Color, history: readonly Game[], random
   }
 
   for (const game of history) remember(game);
+  if (variation) {
+    const branch = variation.line.at(-1);
+    if (!branch) throw new Error("Missing repertoire branch.");
+    replies.set(branch.key, variation.reply);
+  }
+
+  function nextVariation(book: OpeningBook, line: readonly Game[]): Variation | undefined {
+    const number = (variation?.number ?? 0) + 1;
+    if (number > 3) return;
+
+    const used = new Set(variation?.used);
+    for (const game of line) {
+      if (game.previous && game.lastMove && game.previous.position.turn !== side) {
+        used.add(game.previous.key + " " + uci(game.lastMove));
+      }
+    }
+
+    // Prefer a developed setup, then nearby branches if the book is sparse.
+    const target = side === "white" ? 7 : 8;
+    let best: { index: number; choices: OpeningMove[] } | undefined;
+    for (const [index, game] of line.entries()) {
+      if (!index || game.position.turn === side) continue;
+      if (best && Math.abs(index - target) > Math.abs(best.index - target)) continue;
+      const moves = book.positions.get(game.key)?.[side]?.moves;
+      if (!moves || moves.length < 2) continue;
+      const choices = moves.filter(move => !used.has(game.key + " " + move.uci));
+      if (choices.length) best = { index, choices };
+    }
+    if (!best) return;
+    const reply = sampleReply(best.choices, random).uci;
+    return { line: line.slice(0, best.index + 1), reply, used, number };
+  }
 
   function step(book: OpeningBook, game: Game, atEnd: boolean): TrainingStep | undefined {
     if (game.result) return;
@@ -70,7 +122,7 @@ export function createTrainingLine(side: Color, history: readonly Game[], random
     return { status: "reply", move: legal(reply) };
   }
 
-  return { side, step, remember };
+  return { side, history, step, remember, nextVariation };
 }
 
 export function trainingHint(step: TrainingStep | undefined, count: number): OpeningHint | undefined {

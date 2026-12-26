@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { repertoireIdea } from "../src/openings/ideas.ts";
 import { isBookMove, openingHistory } from "../src/openings/index.ts";
 import { acceptsMove, createTrainingLine, repertoireName, trainingHint } from "../src/openings/training.ts";
 import { findUciMove, uci } from "../src/rules/index.ts";
@@ -160,8 +161,12 @@ test("the variation follows the displayed position and practice side", () => {
   const alternate = play(start, "e2e4", "g7g6", "d2d4", "f8g7", "b1c3", "d7d6", "f2f4");
   assert.equal(name("black", alternate), "Pirc Defense · Austrian");
   const shared = play(start, "g1f3", "g8f6", "g2g3", "g7g6", "f1g2", "f8g7", "e1g1", "e8g8", "d2d3", "d7d6");
-  assert.equal(name("white", shared), "King's Indian Attack · Symmetrical");
-  assert.equal(name("black", shared), "King's Indian Defense · Réti");
+  assert.equal(name("white", shared), "King's Indian Attack");
+  assert.equal(name("black", shared), "King's Indian Defense");
+  const e4 = play(shared, "e2e4");
+  assert.equal(name("white", e4), "King's Indian Attack");
+  assert.equal(name("black", e4), "King's Indian Defense · Réti");
+  assert.equal(name("white", play(e4, "e7e5")), "King's Indian Attack · Symmetrical");
 });
 
 test("replaying each Explore line keeps its replies and finishes on its named variation", () => {
@@ -181,4 +186,77 @@ test("replaying each Explore line keeps its replies and finishes on its named va
     assert.equal(training.step(book, game, true).status, "complete", line.name);
     assert.equal(repertoireName(book, side, game), line.family + " · " + line.name);
   }
+});
+
+test("Next line keeps the setup and plays a different reply for either color", () => {
+  for (const [side, family, ply] of [["white", "King's Indian Attack", 7], ["black", "King's Indian Defense", 8]]) {
+    const opening = book.lines.find(line => line.family === family && line.moves[ply - 1] === (ply === 7 ? "e1g1" : "d7d6"));
+    const history = openingHistory(opening);
+    const training = createTrainingLine(side, history);
+    const branch = training.nextVariation(book, history);
+    const next = createTrainingLine(side, branch);
+    assert.deepEqual(next.history, history.slice(0, ply + 1));
+    const game = next.history.at(-1);
+    const reply = next.step(book, game, true);
+    assert.equal(reply.status, "reply");
+    assert.notEqual(uci(reply.move), opening.moves[ply]);
+    assert.deepEqual(next.step(book, game, true), reply);
+    assert.equal(next.step(book, play(game, uci(reply.move)), true).status, "play");
+    assert.equal(training.nextVariation(book, [history.at(-1)]), undefined);
+  }
+});
+
+test("three fresh continuations finish a set even when more replies are available", () => {
+  const opening = book.lines.find(line => line.moves.slice(0, 9).join(" ") ===
+    "d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3");
+  let history = openingHistory(opening);
+  let training = createTrainingLine("black", history, () => 0);
+  const replies = new Set(["g1f3"]);
+  for (let i = 0; i < 3; i++) {
+    const branch = training.nextVariation(book, history);
+    training = createTrainingLine("black", branch, () => 0);
+    history = [...training.history];
+    assert.equal(history.length, 9);
+    for (;;) {
+      const game = history.at(-1);
+      const step = training.step(book, game, true);
+      if (step.status === "complete") break;
+      const move = uci(step.status === "reply" ? step.move : step.moves[0]);
+      if (history.length === 9) replies.add(move);
+      history.push(play(game, move));
+    }
+  }
+  assert.equal(replies.size, 4);
+  assert.equal(training.nextVariation(book, history), undefined);
+});
+
+test("every repertoire family, shared variation and named line explains its plan", () => {
+  const names = new Set();
+  for (const line of book.lines) {
+    names.add(line.family);
+    names.add(line.family + " · " + line.name.split(" · ")[0]);
+    names.add(line.family + " · " + line.name);
+  }
+  const ideas = new Set();
+  for (const name of names) {
+    const idea = repertoireIdea(name);
+    assert.ok(idea?.trim(), name);
+    assert.ok(!ideas.has(idea), name);
+    ideas.add(idea);
+  }
+});
+
+test("opening ideas wait for the opponent’s reaction and follow the history cursor", () => {
+  const name = game => repertoireName(book, "white", game);
+  const knight = play(start, "g1f3");
+  const setup = name(knight);
+  assert.equal(name(play(knight, "g7g6")), setup);
+  assert.match(repertoireIdea(setup), /fianchetto/);
+  const flank = play(knight, "d7d5", "g2g3");
+  assert.equal(name(play(flank, "g7g6")), setup);
+  assert.equal(name(play(flank, "e7e5")), setup + " · Loose e-pawn");
+  const mirrored = play(knight, "g7g6", "g2g3", "f8g7", "f1g2", "g8f6", "e1g1", "e8g8", "d2d3");
+  const center = play(mirrored, "d7d5", "b1d2", "c7c5");
+  assert.equal(name(center), setup + " · Wahls");
+  assert.equal(name(center.previous), setup);
 });

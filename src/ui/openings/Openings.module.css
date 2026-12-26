@@ -1,0 +1,15 @@
+.idea {
+  padding: .65rem .75rem;
+  background: #181c1e;
+  border-radius: var(--control-radius);
+  font-size: .875rem;
+}
+
+.idea strong {
+  color: var(--gold);
+}
+
+.idea p {
+  margin: .3rem 0 0;
+  color: #d3d8da;
+}
