@@ -34,7 +34,8 @@ import { createProgress, initialTab } from "./progress";
 import { createSettings } from "./Settings";
 import { StatsPanel } from "./stats/Stats";
 import { createPanelShortcuts, ToolPanel } from "./ToolPanel";
-import type { Tool } from "../tools.ts";
+import { isTool, type Tool } from "../tools.ts";
+import { hotkeyCommand, hotkeyName, type Command } from "./hotkeys";
 import styles from "./GameView.module.css";
 
 function status(game: Game) {
@@ -76,7 +77,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
   const game = createMemo(() => gameAt(cursor()));
   const [tool, setTool] = createSignal<Tool>("Settings");
-  const shortcuts = createPanelShortcuts(!!props.profile, selectTool);
+  const shortcut = (command: Command) => settings.hotkeys()[command] ?? undefined;
+  const shortcuts = createPanelShortcuts(shortcut, selectTool);
   const [moveGrade, setMoveGrade] = createSignal<EvaluatedPosition["quality"]>();
   const [previewMove, setPreviewMove] = createSignal<Move>();
   const [gameFlipped, setFlipped] = createSignal(false);
@@ -240,40 +242,48 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   };
 
   function handleShortcut(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.target !== document.body && !(event.target instanceof Node && main.contains(event.target))) return;
-    if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+    if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
+    const target = event.target;
+    if (target !== document.body && !(target instanceof Node && main.contains(target))) return;
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+    if (target instanceof HTMLElement && target.isContentEditable) return;
+    const typing = target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox";
+    if (typing && !keyboard.isMoveField(target)) return;
+    if (event.key === " " && (target instanceof HTMLButtonElement || (target instanceof HTMLInputElement && !typing))) return;
 
-    const key = event.key.toLowerCase();
-    if (key === "r" && event.shiftKey && !promoting()) {
+    const command = hotkeyCommand(settings.hotkeys(), hotkeyName(event), typing);
+    if (isTool(command)) {
+      if (promoting()) return;
+      event.preventDefault();
+      if (!event.repeat) shortcuts.open(command);
+      return;
+    }
+    if (event.key === "Escape" || command === "Toggle move input" || command === "Confirm") {
+      if (inPlayMode() && !event.repeat) keyboard.handleShortcut(event, command);
+      return;
+    }
+    if (!command || promoting()) return;
+    if (command === "Reload") {
       event.preventDefault();
       if (!event.repeat) location.reload();
       return;
     }
-    if (!promoting()) shortcuts.handleShortcut(event);
-    if (event.defaultPrevented || editor.unlocked()) return;
-    if (key === "s" && !promoting()) {
-      const action = (event.shiftKey ? retry : advance)[tool()];
-      if (!action) return;
+    if (editor.unlocked()) return;
+    if (command === "Start / Advance" || command === "Retry") {
+      const action = (command === "Retry" ? retry : advance)[tool()];
+      if (!action || (programsVisible() && !progress.profile)) return;
       event.preventDefault();
       if (!event.repeat) batch(action);
       return;
     }
     if (!inPlayMode()) return;
-    if (key === "m" && !event.shiftKey && !promoting()) {
-      event.preventDefault();
+    event.preventDefault();
+    if (command === "Play best move") {
       if (!event.repeat) void computer.playOnce(settings.endgameSearch());
       return;
     }
-    const previousMove = key === "," || key === "<";
-    if (previousMove || key === "." || key === ">") {
-      event.preventDefault();
-      if (promoting()) return;
-      const index = cursor() + (previousMove ? -1 : 1);
-      if (index >= 0 && index <= moveCount()) setCursor(index);
-      return;
-    }
-    if (!event.repeat) keyboard.handleShortcut(event);
+    const index = cursor() + (command === "Previous move" ? -1 : 1);
+    if (index >= 0 && index <= moveCount()) setCursor(index);
   }
 
   onMount(() => {
@@ -368,7 +378,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           openingHint={openings.hint()} feedback={feedback()} />
         <div class={styles.lower}>
           {playerStrip(bottom())}
-          <keyboard.Controls />
+          <keyboard.Controls toggle={shortcut("Toggle move input")} confirm={shortcut("Confirm")} />
         </div>
       </div>
       <shortcuts.Panels inert={promoting()} selected={tool()} progress={
@@ -392,12 +402,15 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <practice.PuzzleControls />
           <Show when={practice.solution() && !practice.filtering()}><LineHistory /></Show>
         </ToolPanel>
-        <Show when={progress.profile}>
-          <ToolPanel title="Programs">
+        <ToolPanel title="Programs">
+          <Show when={progress.profile} fallback={
+            <span>{localPlay() ? "Create or load a profile in Stats to use Programs."
+              : "Open Chess locally and create or load a profile to use Programs."}</span>
+          }>
             <practice.Controls />
             <practice.ProgramControls />
-          </ToolPanel>
-        </Show>
+          </Show>
+        </ToolPanel>
         <ToolPanel title="Endgames">
           <div class={styles.stack} aria-busy={drills.searching()}>
             <drills.Controls />

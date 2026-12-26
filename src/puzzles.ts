@@ -31,15 +31,15 @@ export function isPuzzleTag(value: unknown): value is string {
   return typeof value === "string" && tags.has(value);
 }
 
-export type Filters = Readonly<{ min: number; max: number; tags: readonly string[]; popular: boolean; reviews: boolean }>;
+export type Filters = Readonly<{ min: number; max: number; tags: readonly string[]; reviews: boolean }>;
 export const ratingLimits = { min: 300, max: 3400 };
-export const defaults: Filters = { min: 500, max: 1500, tags: [], popular: true, reviews: false };
+export const defaults: Filters = { min: 500, max: 1500, tags: [], reviews: false };
 export const batchSize = 100;
 export type Puzzle = Readonly<{ id: string; rating: number; fen: string; moves: string }>;
 export type PuzzlePage = Readonly<{ puzzles: readonly Puzzle[]; cursor: string | null }>;
 
 export function isCursor(value: unknown): value is string {
-  return typeof value === "string" && /^[1-9]\d{0,8}\.[1-9]\d{0,8}$/.test(value);
+  return typeof value === "string" && /^[1-9]\d{0,8}\.[1-9]\d{0,8}\.\d{1,9}\.[01]$/.test(value);
 }
 
 export function isPuzzleId(value: unknown): value is string {

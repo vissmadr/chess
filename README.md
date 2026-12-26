@@ -18,9 +18,9 @@ The control panel reopens the last tab saved in your profile. Without a profile,
 | Explore | Opening moves and variations |
 | Coordinates | Timed practice and the session heat map |
 | Editor | Pieces, FEN and PGN |
-| Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation times |
+| Settings | Board and piece appearance, night light, sound volume, engine, difficulty, calculation times and hotkeys |
 
-Selecting the active icon again keeps the current view open. Select **Evaluation** to return to the game controls. Switching tools pauses practice. With a local profile, **Programs** appears immediately after **Evaluation**. Local **Stats** stays fully expanded.
+Selecting the active icon again keeps the current view open. Select **Evaluation** to return to the game controls. Switching tools pauses practice. **Programs** always follows **Evaluation**. Without a profile, it shows how to get started. Local **Stats** stays fully expanded.
 
 In **Settings**, click the rightmost square in the color row to switch between **2D** (default) and **3D** without changing the position. **Board tilt** below **Night light** sets the 3D view from 22° to 42° away from overhead. You can set the angle while playing in 2D. The browser remembers the style and angle. The 3D renderer loads on demand and switches back to 2D with a notice if WebGL 2 is unavailable or the graphics context is lost.
 
@@ -30,9 +30,13 @@ Raise **Night light** to warm the entire page, including the board, panels and b
 
 **Settings → Sound volume** starts at 80%. Set it to 0% to mute the board. Moves sound like a piece landing on wood. Captures have a sharp snap. Check sounds like a short, firm wooden knock. Castling, promotions, checkmate and draws have their own wooden sounds. History navigation stays silent.
 
+To change a hotkey, open **Settings**, click a command below **Analysis time**, and press a key or key combination. Press **Backspace** or **Delete** to unbind it, or **Escape** to cancel. To reuse an assigned key, clear its current binding first. **Enter** always submits the move and **Escape** clears the field. **Confirm** defaults to **J**. While typing, unmodified chess notation characters take priority over shortcuts.
+
+**Reset to defaults → Confirm** restores all Settings controls, including hotkeys, without changing your position, profile or training progress. The shortcuts below describe the defaults.
+
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN or PGN.
 
-Press **1** through **9** to select a tool by its position from left to right. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
+The number keys are reserved for tabs. **1** through **9** select the nine tools from left to right. **0** is reserved for a tenth tab. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
 Press **M** in Evaluation, Explore or Settings to have the selected engine play one turn at Master strength using **Bot move time**. This works with the move field focused and keeps both bot settings unchanged. Playing from an earlier position replaces the continuation.
 
@@ -40,7 +44,7 @@ With **Evaluation** open, click either king or its **User** label beside the boa
 
 In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Bot move time** gives the computer 500 ms per move by default, including Endgames hints and replies. **Analysis time** gives Evaluation 1500 ms per position by default. Both sliders range from 250 to 3000 ms in 50 ms steps. The browser remembers your engine, difficulty and both times.
 
-**Settings → Engine → Difficulty** controls automatic bot moves in Evaluation. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Settings → Difficulty** controls automatic bot moves in Evaluation. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -220,7 +224,9 @@ Select another tool to apply a valid position. Invalid input leaves the original
 
 ## Puzzles
 
-Open **Puzzles** and choose **Load** to play the six built-in puzzles. They shuffle each time you reload the page. Choose **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames. **Popular puzzles only** starts on. It requires at least 1,000 plays and a [Lichess popularity score](https://database.lichess.org/#puzzles) of 95 or higher. The score reflects player votes and ranges from −100 to 100. Uncheck it to search the entire collection.
+Open **Puzzles** and choose **Load** to play the six built-in puzzles. They shuffle each time you reload the page. Choose **Filters** to set a rating range and toggle optional tags. **Fork** and **Pin** include either tactic. Adding **Endgame** limits both to endgames.
+
+Every puzzle matching your filters can appear. In free practice and new programs, the initial draw weight rises smoothly with the [Lichess popularity score](https://database.lichess.org/#puzzles). Zero gives the base weight. Negative scores reduce it to 0.325× at −50 and 0.1× at −100. A score of 80 gets 1.28×, 90 gets 1.54× and 100 gets 2×. There’s no minimum play count. Scheduled reviews still follow their due dates.
 
 **Personal Opening** finds puzzles where you have Bg2, Nf3 and pawns on g3 and d3 as White, or Bg7, Nf6 and pawns on g6 and d6 as Black. It works before and after castling, regardless of the opponent’s opening or move order. Use **Play as** to practice one color. Leave **Position** unset to include every game phase.
 
@@ -311,7 +317,7 @@ For puzzle search, download the [Lichess puzzle export](https://database.lichess
 python3 scripts/puzzles.py /path/to/lichess_db_puzzle.csv.zst
 ```
 
-Rebuild any puzzle database created before the Personal Opening filter by rerunning the importer with the same export.
+If your puzzle database predates numeric popularity scores, rerun the importer with the same export to rebuild it.
 
 - `npm test` runs every `tests/*.test.mjs` file against the TypeScript source using Node’s built-in test runner.
 - `python3 -B -m unittest discover -s tests` tests the puzzle importer.

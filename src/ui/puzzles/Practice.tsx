@@ -10,6 +10,8 @@ import type { Progress } from "../progress";
 import { createPuzzleSet } from "./puzzle-set";
 import { PuzzleFilters } from "./PuzzleFilters";
 import { createWoodpecker } from "./Woodpecker";
+import { shortcutTitle } from "../hotkeys";
+import { useShortcut } from "../ToolPanel";
 import styles from "../GameView.module.css";
 
 type Source = { index: number; program?: never } | { program: ProgramStep; index?: never };
@@ -30,7 +32,7 @@ export function createPractice(
 ) {
   const [filtering, setFiltering] = createSignal(false);
   const woodpecker = createWoodpecker(
-    programsVisible, progress, () => board()?.program,
+    () => !!progress.profile && programsVisible(), progress, () => board()?.program,
     (next, step) => choose(next.puzzle, { program: step }, next),
   );
   const freePuzzle = () => {
@@ -141,6 +143,7 @@ export function createPractice(
   }
 
   function Controls() {
+    const shortcut = useShortcut();
     return (
       <>
         <Show when={solution()}>
@@ -150,7 +153,8 @@ export function createPractice(
               <button disabled={free.index() < 1} title="Previous puzzle" onClick={free.previous}>Previous</button>
             </Show>
             <button class={offSolution() ? styles.errorBorder : undefined}
-              aria-keyshortcuts="Shift+S" title="Retry (Shift+S)" onClick={retry}>Retry</button>
+              aria-keyshortcuts={shortcut("Retry")} title={shortcutTitle("Retry", shortcut("Retry"))}
+              onClick={retry}>Retry</button>
             <button disabled={!expected()} onClick={hint}>Hint</button>
           </div>
         </Show>
@@ -160,6 +164,7 @@ export function createPractice(
   }
 
   function PuzzleControls() {
+    const shortcut = useShortcut();
     return (
       <>
         <Show when={free.skipped()}><ErrorNotice message="Invalid puzzle skipped." /></Show>
@@ -169,8 +174,8 @@ export function createPractice(
           <div class={styles.pair}>
             <button onClick={() => setFiltering(true)}>Filters</button>
             <button class={free.skipped() ? styles.errorBorder : styles.primary} disabled={!free.remaining() && !free.failed()}
-              aria-keyshortcuts={canStart() ? "S" : undefined}
-              title={canStart() ? free.nextLabel() + " (S)" : free.nextLabel()} onClick={free.next}>
+              aria-keyshortcuts={canStart() ? shortcut("Start / Advance") : undefined}
+              title={canStart() ? shortcutTitle(free.nextLabel(), shortcut("Start / Advance")) : free.nextLabel()} onClick={free.next}>
               {free.nextLabel()}
             </button>
           </div>

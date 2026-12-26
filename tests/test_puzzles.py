@@ -23,8 +23,23 @@ class PuzzleImportTest(unittest.TestCase):
                 import_puzzles(export, target)
             self.assertEqual(list(target.parent.iterdir()), [target])
             with closing(sqlite3.connect(target)) as db:
-                query = "SELECT rowid FROM search WHERE search MATCH 'white AND popular AND r12'"
-                self.assertEqual(db.execute(query).fetchall(), [(1,)])
+                query = """
+                    SELECT popularity FROM puzzles JOIN search ON puzzles.rowid = search.rowid
+                    WHERE search MATCH 'white AND r12'
+                """
+                self.assertEqual(db.execute(query).fetchall(), [(95,)])
+
+    def test_popularity_scores_are_preserved_regardless_of_play_count(self):
+        source = StringIO()
+        source.write("PuzzleId,FEN,Moves,Rating,Popularity,NbPlays,Themes\n")
+        scores = [-100, 0, 80, 90, 100]
+        for i, score in enumerate(scores):
+            source.write(f"{i},4k3/p7/8/8/8/8/8/4K2R b - - 0 8,a7a6 h1h8,1200,{score},1,check\n")
+        source.seek(0)
+        with closing(sqlite3.connect(":memory:")) as db:
+            build(source, db)
+            rows = db.execute("SELECT popularity FROM puzzles ORDER BY rowid")
+            self.assertEqual([score for score, in rows], scores)
 
     def test_personal_opening_on_the_solvers_first_turn(self):
         source = StringIO("""PuzzleId,FEN,Moves,Rating,Popularity,NbPlays,Themes,OpeningTags

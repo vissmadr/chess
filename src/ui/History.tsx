@@ -3,8 +3,9 @@ import { lastMoveText } from "../rules/index.ts";
 import type { Game } from "../rules/index.ts";
 import type { EvaluatedPosition } from "./evaluation/game-evaluation";
 import { MoveGradeIcon } from "./evaluation/MoveGradeIcon";
-import { PanelSpinner } from "./ToolPanel";
+import { PanelSpinner, useShortcut } from "./ToolPanel";
 import { Icon } from "./Icon";
+import { shortcutTitle } from "./hotkeys";
 import styles from "./GameView.module.css";
 
 export type HistoryProps = {
@@ -86,6 +87,7 @@ export function MoveList(props: HistoryProps & {
 }
 
 export function History(props: HistoryProps) {
+  const shortcut = useShortcut();
   const last = () => props.line.length - 1;
 
   return (
@@ -93,9 +95,11 @@ export function History(props: HistoryProps) {
       <MoveList {...props} />
       <div class={styles.row}>
         <button aria-label="First position" disabled={!props.cursor} onClick={() => props.go(0)}><Icon name="first" /></button>
-        <button aria-label="Previous move" aria-keyshortcuts="," title="Previous move (,)"
+        <button aria-label="Previous move" aria-keyshortcuts={shortcut("Previous move")}
+          title={shortcutTitle("Previous move", shortcut("Previous move"))}
           disabled={!props.cursor} onClick={() => props.go(props.cursor - 1)}><Icon name="previous" /></button>
-        <button aria-label="Next move" aria-keyshortcuts="." title="Next move (.)"
+        <button aria-label="Next move" aria-keyshortcuts={shortcut("Next move")}
+          title={shortcutTitle("Next move", shortcut("Next move"))}
           disabled={props.cursor === last()} onClick={() => props.go(props.cursor + 1)}><Icon name="next" /></button>
         <button aria-label="Last position" disabled={props.cursor === last()} onClick={() => props.go(last())}><Icon name="last" /></button>
       </div>

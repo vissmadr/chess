@@ -48,11 +48,6 @@
   background: var(--gold);
 }
 
-.confirm {
-  background: var(--error-border);
-  color: #231b13;
-  border-color: transparent;
-}
 
 .scores {
   font-size: .84rem;

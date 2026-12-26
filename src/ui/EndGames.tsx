@@ -10,6 +10,8 @@ import type { EndgameSearch } from "../engines/types.ts";
 import { claimedDraw, lastMoveText } from "../rules/index.ts";
 import type { Game, Piece } from "../rules/index.ts";
 import { Pieces } from "./Pieces";
+import { shortcutTitle } from "./hotkeys";
+import { useShortcut } from "./ToolPanel";
 import pieceList from "./PieceList.module.css";
 import { Icon } from "./Icon";
 import layout from "./GameView.module.css";
@@ -146,6 +148,7 @@ export function createEndGames(
   }
 
   function Topic(props: { current: DrillSession }) {
+    const shortcut = useShortcut();
     const drill = () => props.current.drill;
     const goal = () => drillPosition(props.current).goal;
     return (
@@ -160,8 +163,9 @@ export function createEndGames(
         </Back>
         <span class={layout.spoken} role="status">{result() ?? hint()?.spoken ?? goal()}</span>
         <div class={layout.choices + " " + styles.actions}>
-          <button class={missed() ? layout.primary : ""} aria-keyshortcuts={missed() ? "S Shift+S" : "Shift+S"}
-            title="Retry (Shift+S)" onClick={retry}>Retry</button>
+          <button class={missed() ? layout.primary : ""}
+            aria-keyshortcuts={[missed() && shortcut("Start / Advance"), shortcut("Retry")].filter(Boolean).join(" ") || undefined}
+            title={shortcutTitle("Retry", shortcut("Retry"))} onClick={retry}>Retry</button>
           <Show when={!unavailable()} fallback={
             <button aria-label="Retry search" title="Retry search" class={layout.errorBorder} onClick={retrySearch}>
               {game().position.turn === "white" ? "Hint" : "Reply"}
@@ -172,7 +176,7 @@ export function createEndGames(
               {hint()?.label ?? "Hint"}
             </button>
           </Show>
-          <button class={complete() ? layout.primary : ""} aria-keyshortcuts={complete() ? "S" : undefined}
+          <button class={complete() ? layout.primary : ""} aria-keyshortcuts={complete() ? shortcut("Start / Advance") : undefined}
             onClick={next}>Next position</button>
         </div>
       </>

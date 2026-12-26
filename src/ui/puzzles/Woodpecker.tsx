@@ -6,6 +6,8 @@ import { ProfileChanged, requestProgram } from "../local-progress";
 import { RatingRange } from "./PuzzleFilters";
 import { ErrorNotice } from "../ErrorNotice";
 import type { Progress } from "../progress";
+import { shortcutTitle } from "../hotkeys";
+import { useShortcut } from "../ToolPanel";
 import game from "../GameView.module.css";
 import styles from "./Woodpecker.module.css";
 
@@ -177,6 +179,7 @@ export function createWoodpecker(
   });
 
   function Controls() {
+    const shortcut = useShortcut();
     onCleanup(() => setEnding(false));
     const showSetup = () => program() === null || creating();
     return (
@@ -201,8 +204,9 @@ export function createWoodpecker(
           <Show when={data().next} fallback={
             <button disabled={!ready()} class={game.primary} onClick={() => setCreating(true)}>New program</button>
           }>
-            <button class={game.primary} disabled={!canAdvance()} aria-keyshortcuts={canAdvance() ? "S" : undefined}
-              title={canAdvance() ? nextLabel(data()) + " (S)" : undefined} onClick={advance}>
+            <button class={game.primary} disabled={!canAdvance()}
+              aria-keyshortcuts={canAdvance() ? shortcut("Start / Advance") : undefined}
+              title={canAdvance() ? shortcutTitle(nextLabel(data()), shortcut("Start / Advance")) : undefined} onClick={advance}>
               {nextLabel(data())}
             </button>
           </Show>
@@ -223,7 +227,7 @@ export function createWoodpecker(
               }>
                 <div class={game.pair}>
                   <button onClick={() => setEnding(false)}>Cancel</button>
-                  <button class={styles.confirm} disabled={busy()} onClick={() => load({ end: data().id })}>Confirm</button>
+                  <button class={game.confirm} disabled={busy()} onClick={() => load({ end: data().id })}>Confirm</button>
                 </div>
               </Show>
             </Show>

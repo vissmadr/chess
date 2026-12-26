@@ -3,9 +3,7 @@ import { batchSize, isCursor, isPuzzle } from "../../puzzles.ts";
 import type { Filters, PuzzlePage } from "../../puzzles.ts";
 
 export async function fetchPuzzles(filters: Filters, cursor: string | null, signal: AbortSignal): Promise<PuzzlePage> {
-  const params = new URLSearchParams({
-    min: String(filters.min), max: String(filters.max), popular: String(filters.popular),
-  });
+  const params = new URLSearchParams({ min: String(filters.min), max: String(filters.max) });
   for (const tag of filters.tags) params.append("tag", tag);
   if (cursor) params.set("cursor", cursor);
 

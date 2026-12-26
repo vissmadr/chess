@@ -16,13 +16,13 @@ function database(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(`
-    CREATE TABLE puzzles(id TEXT, rating INTEGER, fen TEXT, moves TEXT);
+    CREATE TABLE puzzles(id TEXT, rating INTEGER, fen TEXT, moves TEXT, popularity INTEGER);
     CREATE VIRTUAL TABLE search USING fts5(tags, content='', detail=none, columnsize=0);
   `);
-  const puzzle = db.prepare("INSERT INTO puzzles VALUES (?, ?, 'fen', 'moves')");
+  const puzzle = db.prepare("INSERT INTO puzzles VALUES (?, ?, 'fen', 'moves', ?)");
   const search = db.prepare("INSERT INTO search(rowid, tags) VALUES (?, ?)");
-  function add(id, rating, tags) {
-    const row = puzzle.run(id, rating);
+  function add(id, rating, tags, popularity = 90) {
+    const row = puzzle.run(id, rating, popularity);
     search.run(row.lastInsertRowid, tags + " r" + Math.floor(rating / 100));
   }
   function find(params) {
@@ -33,26 +33,25 @@ function database(t) {
 
 test("filters combine alternatives in each group and enforce exact bounds", t => {
   const { add, find } = database(t);
-  add("a", 1150, "popular white endgame fork");
-  add("b", 1205, "popular white endgame pin");
-  add("c", 1149, "popular white endgame fork");
-  add("d", 1206, "popular white endgame fork");
-  add("e", 1180, "popular black endgame fork");
-  add("f", 1180, "popular white middlegame pin");
+  add("a", 1150, "white endgame fork");
+  add("b", 1205, "white endgame pin");
+  add("c", 1149, "white endgame fork");
+  add("d", 1206, "white endgame fork");
+  add("e", 1180, "black endgame fork");
+  add("f", 1180, "white middlegame pin");
   add("g", 1180, "white endgame pin");
   const params = "min=1150&max=1205&tag=white&tag=endgame&tag=fork&tag=pin";
   const ids = query => find(query).puzzles.map(p => p.id).sort();
-  assert.deepEqual(ids(params), ["a", "b"]);
-  assert.deepEqual(ids(params + "&popular=false"), ["a", "b", "g"]);
+  assert.deepEqual(ids(params), ["a", "b", "g"]);
   assert.deepEqual(ids("min=1205&max=1205"), ["b"]);
   assert.deepEqual(find("tag=opening"), { puzzles: [], cursor: null });
 });
 
 test("personal opening combines with solver color and game phase", t => {
   const { add, find } = database(t);
-  add("a", 1150, "popular white personalOpening middlegame");
-  add("b", 1150, "popular black personalOpening opening");
-  add("c", 1150, "popular white opening");
+  add("a", 1150, "white personalOpening middlegame");
+  add("b", 1150, "black personalOpening opening");
+  add("c", 1150, "white opening");
   const ids = query => find("tag=personalOpening" + query).puzzles.map(p => p.id).sort();
   assert.deepEqual(ids(""), ["a", "b"]);
   assert.deepEqual(ids("&tag=white"), ["a"]);
@@ -63,18 +62,18 @@ test("personal opening combines with solver color and game phase", t => {
 test("a wide rating range without tags still filters both sides of the wrap", t => {
   const { add, find } = database(t);
   add("a", 900, "fork");
-  add("b", 899, "popular");
-  add("c", 2100, "popular");
+  add("b", 899, "");
+  add("c", 2100, "", 100);
   add("d", 2101, "fork");
-  const page = find("popular=false&min=900&max=2100&cursor=3.3");
+  const page = find("min=900&max=2100&cursor=3.3.1.0");
   assert.deepEqual(page.puzzles.map(puzzle => puzzle.id), ["c", "a"]);
   assert.equal(page.cursor, null);
 });
 
 test("pages wrap once and stop after the final partial batch", t => {
   const { add, find } = database(t);
-  for (let i = 1; i <= 237; i++) add(String(i), 1000, "popular");
-  const first = find("cursor=210.210");
+  for (let i = 1; i <= 237; i++) add(String(i), 1000, "", 100);
+  const first = find("cursor=210.210.2.0");
   const second = find("cursor=" + first.cursor);
   const third = find("cursor=" + second.cursor);
   const pages = [first, second, third];
@@ -86,8 +85,35 @@ test("pages wrap once and stop after the final partial batch", t => {
   assert.equal(third.cursor, null);
 });
 
+test("draws scale smoothly with popularity and reach every puzzle once", t => {
+  const { add, find } = database(t);
+  const scores = [-100, -50, 0, 80, 90, 100];
+  for (let i = 0; i < 600; i++) add(String(i), 1000, "fork", scores[i % scores.length]);
+  const counts = scores.map(() => 0);
+  for (let seed = 0; seed < 100; seed++) {
+    const ids = [];
+    let cursor = "551.551." + seed * 7919 + ".0";
+    while (cursor) {
+      const page = find("tag=fork&cursor=" + cursor);
+      if (!ids.length) {
+        for (const puzzle of page.puzzles) counts[Number(puzzle.id) % scores.length]++;
+      }
+      ids.push(...page.puzzles.map(p => p.id));
+      cursor = page.cursor;
+      if (cursor) assert.equal(page.puzzles.length, batchSize);
+      assert.ok(ids.length <= 600);
+    }
+    assert.equal(new Set(ids).size, 600);
+  }
+  const neutral = counts[scores.indexOf(0)];
+  for (const [i, expected] of [0.1, 0.325, 1, 1.28, 1.54, 2].entries()) {
+    assert.ok(counts[i] > 0);
+    assert.ok(Math.abs(counts[i] / neutral - expected) < (expected < 1 ? 0.04 : 0.1), counts.join(", "));
+  }
+});
+
 test("invalid queries are rejected before reaching SQLite", () => {
-  for (const params of ["min=1200&max=900", "min=x", "max=9999", "tag=fork OR pin", "popular=1", "cursor=x"]) {
+  for (const params of ["min=1200&max=900", "min=x", "max=9999", "tag=fork OR pin", "cursor=x", "cursor=1.2.1000000000.0", "cursor=1.2.0.2"]) {
     assert.equal(readQuery(new URLSearchParams(params)), null);
   }
 });
@@ -99,10 +125,10 @@ test("downloads validate ratings and reject malformed or stalled pages", async t
   assert.deepEqual(await fetchPuzzles(defaults, null, signal), page);
   page = { puzzles: [{ ...starterPuzzles[0], rating: defaults.max + 1 }], cursor: null };
   await assert.rejects(fetchPuzzles(defaults, null, signal), /batch/);
-  page = { puzzles: [], cursor: "1.2" };
+  page = { puzzles: [], cursor: "1.2.0.0" };
   await assert.rejects(fetchPuzzles(defaults, null, signal), /cursor/);
-  page = { puzzles: Array(batchSize).fill(starterPuzzles[0]), cursor: "1.2" };
-  await assert.rejects(fetchPuzzles(defaults, "1.2", signal), /cursor/);
+  page = { puzzles: Array(batchSize).fill(starterPuzzles[0]), cursor: "1.2.0.0" };
+  await assert.rejects(fetchPuzzles(defaults, "1.2.0.0", signal), /cursor/);
   page.cursor = "invalid";
   await assert.rejects(fetchPuzzles(defaults, null, signal), /cursor/);
 });
@@ -184,26 +210,26 @@ test("mixed practice includes only matching due reviews and never returns known 
     CREATE TABLE saved.reviews(puzzle TEXT PRIMARY KEY, due TEXT, streak INTEGER);
     INSERT INTO saved.reviews VALUES ('a','2000-01-01',1),('b','2000-01-01',0),('c','2999-01-01',1),
       ('d','2000-01-01',1),('e','2000-01-01',0),('f','2000-01-01',1),('gone','2000-01-01',1)`);
-  for (const id of ["a", "b", "c", "new"]) add(id, 1200, "popular personalOpening fork");
-  add("d", 1200, "popular fork");
-  add("e", 1200, "personalOpening fork");
-  add("f", 1450, "popular personalOpening fork");
+  for (const id of ["a", "b", "c", "new"]) add(id, 1200, "personalOpening fork");
+  add("d", 1200, "fork");
+  add("e", 1200, "personalOpening fork", -100);
+  add("f", 1450, "personalOpening fork");
   const query = readQuery(new URLSearchParams("min=1200&max=1400&tag=personalOpening&tag=fork"));
   const page = searchMixedPuzzles(db, query);
-  assert.deepEqual(page.puzzles.map(item => item.id).sort(), ["a", "b", "new"]);
+  assert.deepEqual(page.puzzles.map(item => item.id).sort(), ["a", "b", "e", "new"]);
   assert.equal(page.cursor, null);
   db.exec("INSERT INTO saved.reviews VALUES ('new','2999-01-01',1)");
-  assert.equal(searchMixedPuzzles(db, query).puzzles.length, 2);
+  assert.equal(searchMixedPuzzles(db, query).puzzles.length, 3);
 });
 
 test("full mixed batches cap reviews and page through unseen puzzles exactly once", t => {
   const { db, add } = database(t);
   db.exec("ATTACH ':memory:' AS saved; CREATE TABLE saved.reviews(puzzle TEXT PRIMARY KEY, due TEXT, streak INTEGER)");
   for (let i = 0; i < 350; i++) {
-    add(String(i), 1200, "popular");
+    add(String(i), 1200, "", i % 101);
     if (i < 200) db.prepare("INSERT INTO saved.reviews VALUES (?, '2000-01-01', ?)").run(String(i), i % 2);
   }
-  const query = readQuery(new URLSearchParams("popular=false"));
+  const query = readQuery(new URLSearchParams());
   const first = searchMixedPuzzles(db, query);
   assert.equal(first.puzzles.length, 200);
   const reviews = first.puzzles.filter(item => Number(item.id) < 200);
@@ -222,7 +248,7 @@ test("practice retries the exhausted page and keeps the set through a profile ch
     t.after(dispose);
     return createPuzzleSet(() => current, (puzzle, index) => { current = { puzzle, index }; }, () => { changed = true; });
   });
-  const first = { puzzles: Array(batchSize).fill(starterPuzzles[0]), cursor: "1.2" };
+  const first = { puzzles: Array(batchSize).fill(starterPuzzles[0]), cursor: "1.2.0.0" };
   const last = { puzzles: [starterPuzzles[1]], cursor: null };
   const responses = [Response.json(first), new Response(null, { status: 503 }), Response.json(last),
     new Response(null, { status: 412 })];

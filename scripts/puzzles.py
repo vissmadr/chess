@@ -36,7 +36,8 @@ def build(source, database):
             id TEXT NOT NULL UNIQUE,
             rating INTEGER NOT NULL,
             fen TEXT NOT NULL,
-            moves TEXT NOT NULL
+            moves TEXT NOT NULL,
+            popularity INTEGER NOT NULL CHECK (popularity BETWEEN -100 AND 100)
         ) STRICT;
         CREATE VIRTUAL TABLE search USING fts5(tags, content='', detail=none, columnsize=0);
     """)
@@ -51,10 +52,8 @@ def build(source, database):
             tags = f"{row['Themes']} {solver} r{rating // 100}"
             if has_personal_opening(board, solver, row["Moves"]):
                 tags += " personalOpening"
-            if int(row["Popularity"]) >= 95 and int(row["NbPlays"]) >= 1000:
-                tags += " popular"
-            database.execute("INSERT INTO puzzles(rowid, id, rating, fen, moves) VALUES (?, ?, ?, ?, ?)",
-                             (count, row["PuzzleId"], rating, fen, row["Moves"]))
+            database.execute("INSERT INTO puzzles(rowid, id, rating, fen, moves, popularity) VALUES (?, ?, ?, ?, ?, ?)",
+                             (count, row["PuzzleId"], rating, fen, row["Moves"], int(row["Popularity"])))
             database.execute("INSERT INTO search(rowid, tags) VALUES (?, ?)", (count, tags))
         if not count:
             raise ValueError("Empty puzzle export")

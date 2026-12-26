@@ -26,19 +26,46 @@
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
 
-.engine {
+.section {
   display: grid;
   gap: .75rem;
   border-top: 1px solid var(--edge);
   padding-top: .75rem;
 }
 
-.engine h2 {
-  margin: 0;
-  font-size: .9375rem;
-}
-
-.engine button {
+.engines button {
   padding-inline: .4rem;
   font-size: .875rem;
+}
+
+.bindings {
+  display: grid;
+  gap: .125rem;
+}
+
+.bindings button {
+  justify-content: space-between;
+  min-height: 2.25rem;
+  padding: .2rem .375rem;
+  background: transparent;
+  border-color: transparent;
+  font-size: .875rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.bindings kbd {
+  min-width: 5.75rem;
+  padding: .125rem .375rem;
+  background: #181c1e;
+  border: 1px solid var(--edge);
+  border-radius: .3rem;
+  color: var(--gold);
+  font: 600 .8125rem/1.5 system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.bindings button[aria-invalid="true"] kbd {
+  border-color: var(--error-border);
 }

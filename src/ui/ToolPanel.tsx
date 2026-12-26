@@ -1,5 +1,6 @@
 import { createContext, createMemo, createSignal, For, Show, useContext } from "solid-js";
 import { tools, type Tool } from "../tools.ts";
+import { tabKeys, type Command } from "./hotkeys";
 import type { JSX } from "solid-js";
 import { ErrorStack } from "./ErrorNotice";
 import { Icon } from "./Icon";
@@ -7,32 +8,26 @@ import styles from "./GameView.module.css";
 
 type SelectTool = (tool: Tool) => void;
 
-const toolKeys = "123456789";
-const PanelsContext = createContext<() => Tool>();
+type Shortcut = (command: Command) => string | undefined;
+const PanelsContext = createContext<{ selected: () => Tool; shortcut: Shortcut }>();
 
-function useSelectedTool() {
-  const selected = useContext(PanelsContext);
-  if (!selected) throw new Error("Missing game panels.");
-  return selected;
+function usePanels() {
+  const panels = useContext(PanelsContext);
+  if (!panels) throw new Error("Missing game panels.");
+  return panels;
 }
 
-export function createPanelShortcuts(programs: boolean, select: SelectTool) {
-  const available = tools.filter(tool => tool.title !== "Programs" || programs);
+export function useShortcut() {
+  return usePanels().shortcut;
+}
+
+export function createPanelShortcuts(shortcut: Shortcut, select: SelectTool) {
   let navigation!: HTMLElement;
 
-  function handleShortcut(event: KeyboardEvent) {
-    if (event.shiftKey || event.key.length !== 1) return;
-    const index = toolKeys.indexOf(event.key);
-    if (index < 0) return;
-    const target = event.target;
-    if (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox") return;
-    if (target instanceof HTMLElement && target.isContentEditable) return;
-    const tool = available[index];
-    if (!tool) return;
-    event.preventDefault();
-    if (event.repeat) return;
+  function open(tool: Tool) {
+    const index = tools.findIndex(item => item.title === tool);
     navigation.children[index]?.scrollIntoView({ block: "nearest" });
-    select(tool.title);
+    select(tool);
   }
 
   function Panels(props: {
@@ -42,15 +37,15 @@ export function createPanelShortcuts(programs: boolean, select: SelectTool) {
     children: JSX.Element;
   }) {
     return (
-      <PanelsContext.Provider value={() => props.selected}>
+      <PanelsContext.Provider value={{ selected: () => props.selected, shortcut }}>
         <div class={styles.panels} inert={props.inert}>
           <ErrorStack>
             {props.progress}
             <aside class={styles.tools} aria-label="Game tools">
               <div class={styles.panel}>
                 <nav ref={navigation} class={styles.navigation} aria-label="Select tool">
-                  <For each={available}>{(tool, index) => (
-                    <ToolButton title={tool.title} icon={tool.icon} shortcut={toolKeys[index()]}
+                  <For each={tools}>{(tool, index) => (
+                    <ToolButton title={tool.title} icon={tool.icon} shortcut={tabKeys[index()]}
                       selected={props.selected === tool.title} select={select} />
                   )}</For>
                 </nav>
@@ -63,7 +58,7 @@ export function createPanelShortcuts(programs: boolean, select: SelectTool) {
     );
   }
 
-  return { handleShortcut, Panels };
+  return { open, Panels };
 }
 
 function ToolButton(props: {
@@ -98,12 +93,12 @@ export function PanelSpinner() {
 }
 
 export function useTool(title: Tool) {
-  const selected = useSelectedTool();
+  const { selected } = usePanels();
   return createMemo(() => selected() === title);
 }
 
 export function ToolPanel(props: { title: Tool; children: JSX.Element }) {
-  const selected = useSelectedTool();
+  const { selected } = usePanels();
   return (
     <Show when={selected() === props.title}>
       <section class={styles.tool} aria-label={props.title}>

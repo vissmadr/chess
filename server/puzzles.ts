@@ -8,24 +8,21 @@ type Query = { min: number; max: number; match: string; cursor: string | null };
 export function readQuery(params: URLSearchParams): Query | null {
   const min = Number(params.get("min") ?? ratingLimits.min);
   const max = Number(params.get("max") ?? ratingLimits.max);
-  const popular = params.get("popular") ?? "true";
   const selected = params.getAll("tag");
   const cursor = params.get("cursor");
   if (!Number.isInteger(min) || !Number.isInteger(max) || min < ratingLimits.min || max > ratingLimits.max || min > max) return null;
-  if (popular !== "true" && popular !== "false") return null;
   if (!selected.every(isPuzzleTag)) return null;
   if (cursor !== null && !isCursor(cursor)) return null;
 
-  return puzzleQuery({ min, max, popular: popular === "true" }, selected, cursor);
+  return puzzleQuery({ min, max }, selected, cursor);
 }
 
 export function puzzleQuery(
-  { min, max, popular }: Pick<Filters, "min" | "max" | "popular">,
+  { min, max }: Pick<Filters, "min" | "max">,
   selected: string[],
   cursor: string | null = null,
 ): Query {
   const terms = [];
-  if (popular) terms.push("popular");
   if (selected.includes(personalOpening)) terms.push(personalOpening);
   for (const group of groups) {
     const matches = group.tags.filter(tag => selected.includes(tag));
@@ -76,37 +73,62 @@ export function withPuzzleLookup<T>(run: (lookup: PuzzleLookup) => T, path = "da
   }
 }
 
+// Mix the row number and search seed with the MurmurHash3 finalizer so each
+// puzzle keeps the same random draw across pages, retries and both passes.
+function draw(position: number, seed: number) {
+  let x = position + seed;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return ((x ^ (x >>> 16)) >>> 0) / 2 ** 32;
+}
+
+function puzzlePass(position: unknown, popularity: unknown, seed: number) {
+  if (typeof position !== "number" || typeof popularity !== "number" || popularity < -100 || popularity > 100) {
+    throw new Error("Invalid puzzle draw data.");
+  }
+  // Scores cluster near 90. Keep the midpoint of the bonus near that score.
+  const score = popularity / 100;
+  const weight = score < 0
+    ? 0.1 + 0.9 * (1 + score) ** 2
+    : 1 + ((1 + score) ** 12 - 1) / (2 ** 12 - 1);
+  return draw(position, seed) < weight / 2 ? 0 : 1;
+}
+
 export function searchPuzzles(db: DatabaseSync, query: Query, unseen = false) {
   const last = db.prepare("SELECT max(rowid) AS last FROM puzzles").get()?.last;
   if (typeof last !== "number") throw new Error("Missing practice puzzles.");
 
-  // Lichess IDs mix ratings and themes. Start at a random row and wrap just once.
-  const [origin, next] = query.cursor?.split(".").map(Number) ?? [];
+  const [origin, next, savedSeed, pass] = query.cursor?.split(".").map(Number) ?? [];
   const start = origin ?? 1 + Math.floor(Math.random() * last);
-  const from = next ?? start;
+  const seed = savedSeed ?? Math.floor(Math.random() * 1_000_000_000);
   const exclude = unseen ? "AND NOT EXISTS (SELECT 1 FROM reviews WHERE puzzle = puzzles.id)" : "";
-  const statement = db.prepare(query.match ? `
-    SELECT search.rowid AS position, id, rating, fen, moves
-    FROM search JOIN puzzles ON puzzles.rowid = search.rowid
-    WHERE search MATCH ? AND search.rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ? ${exclude}
-    ORDER BY search.rowid LIMIT ?
-  ` : `
-    SELECT rowid AS position, id, rating, fen, moves
-    FROM puzzles WHERE rowid BETWEEN ? AND ? AND rating BETWEEN ? AND ? ${exclude}
-    ORDER BY rowid LIMIT ?
-  `);
+  const position = query.match ? "search.rowid" : "puzzles.rowid";
   const terms = query.match ? [query.match] : [];
-  function read(low: number, high: number, limit: number) {
-    return statement.all(...terms, low, high, query.min, query.max, limit);
-  }
+  const statement = db.prepare(`
+    SELECT ${position} AS position, id, rating, fen, moves, popularity
+    FROM puzzles ${query.match ? "JOIN search ON puzzles.rowid = search.rowid" : ""}
+    WHERE ${query.match ? "search MATCH ? AND" : ""} ${position} BETWEEN ? AND ?
+      AND rating BETWEEN ? AND ? ${exclude}
+    ORDER BY ${position}
+  `);
 
-  const rows = read(from, from < start ? start - 1 : last, batchSize + 1);
-  if (from >= start && start > 1 && rows.length <= batchSize) {
-    rows.push(...read(1, start - 1, batchSize + 1 - rows.length));
+  const puzzles: Puzzle[] = [];
+  let from = next ?? start;
+  for (let round = pass ?? 0; round < 2; round++) {
+    const ranges: [number, number][] = [[from, from < start ? start - 1 : last]];
+    if (from >= start && start > 1) ranges.push([1, start - 1]);
+    for (const [low, high] of ranges) {
+      for (const row of statement.iterate(...terms, low, high, query.min, query.max)) {
+        if (puzzlePass(row.position, row.popularity, seed) !== round) continue;
+        if (puzzles.length === batchSize) {
+          return { puzzles, cursor: [start, row.position, seed, round].join(".") };
+        }
+        puzzles.push(readPuzzle(row));
+      }
+    }
+    from = start;
   }
-  const extra = rows.length > batchSize ? rows.pop() : null;
-  const puzzles = rows.map(readPuzzle);
-  return { puzzles, cursor: extra ? start + "." + extra.position : null };
+  return { puzzles, cursor: null };
 }
 
 export function searchMixedPuzzles(db: DatabaseSync, query: Query) {

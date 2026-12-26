@@ -411,6 +411,12 @@
   padding-inline: .4rem;
 }
 
+.confirm {
+  background: var(--error-border);
+  color: #231b13;
+  border-color: transparent;
+}
+
 .primary {
   background: var(--gold);
   color: #231b13;

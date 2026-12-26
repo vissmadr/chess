@@ -8,6 +8,7 @@ import {
   coordinateLabel, crossedOptions, nextTarget, scoreTarget, stopwatch, trainingModes, trainingTargets,
 } from "./coordinate-training";
 import type { CoordinateAnswer, TargetScore, TrainingMode } from "./coordinate-training";
+import { useShortcut } from "./ToolPanel";
 import styles from "./Coordinates.module.css";
 import game from "./GameView.module.css";
 
@@ -230,6 +231,7 @@ export function createCoordinates(save?: SaveResult) {
   }
 
   function Controls() {
+    const shortcut = useShortcut();
     onCleanup(pause);
     return (
       <>
@@ -239,7 +241,8 @@ export function createCoordinates(save?: SaveResult) {
           <div><small>Missed</small><strong class={styles.missed}>{missed()}</strong></div>
         </div>
         <div class={game.pair}>
-          <button class={game.primary} disabled={!targets().length} aria-keyshortcuts="S" onClick={toggleTimer}>
+          <button class={game.primary} disabled={!targets().length}
+            aria-keyshortcuts={shortcut("Start / Advance")} onClick={toggleTimer}>
             {running() ? "Pause" : elapsed() ? "Resume" : "Start"}
           </button>
           <button disabled={!running() && !elapsed()} onClick={reset}>Reset</button>

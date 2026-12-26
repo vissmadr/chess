@@ -14,7 +14,7 @@ function selectSet(db: DatabaseSync, catalog: DatabaseSync, setup: ProgramSetup)
   const set: { puzzle: Puzzle; topic: string; order: number }[] = [];
 
   function select(tags: readonly string[], side: string, count: number) {
-    const query = puzzleQuery({ min: setup.min, max: setup.max, popular: false }, [...tags, side]);
+    const query = puzzleQuery(setup, [...tags, side]);
 
     const fresh: Puzzle[] = [];
     const repeated: Puzzle[] = [];

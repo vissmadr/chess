@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
 import { matchingMoves, movePrefixLength, notation, pieceAt, promotions, squareName } from "../rules/index.ts";
 import type { Game, Move, Promotion } from "../rules/index.ts";
+import type { Command } from "./hotkeys";
 import { Icon } from "./Icon";
 import { describe } from "./board/piece-art";
 import gameStyles from "./GameView.module.css";
@@ -125,11 +126,10 @@ export function createMoveInput(
   }));
   createEffect(on([flipped, enabled], clear));
 
-  function handleShortcut(event: KeyboardEvent) {
+  function handleShortcut(event: KeyboardEvent, command: Command | undefined) {
     if (!enabled()) return;
     const target = event.target;
-    const key = event.key.toLowerCase();
-    if (key === "i") {
+    if (command === "Toggle move input") {
       if (target !== document.body && target !== input) {
         const control = target instanceof HTMLInputElement && (target.type === "range" || target.type === "checkbox");
         if (!(target instanceof HTMLButtonElement) && !control) return;
@@ -143,7 +143,7 @@ export function createMoveInput(
       edit("");
       if (!pending()) target.blur();
     }
-    if (key === "j" && target === input) {
+    if (command === "Confirm" && target === input) {
       event.preventDefault();
       if (waiting()) return;
       if (pending() ? choice() : candidate()) input.form?.requestSubmit();
@@ -180,7 +180,8 @@ export function createMoveInput(
     setError(choices.length > 1 ? choices.join(" or ") : "Illegal move");
   }
 
-  function Controls() {
+  function Controls(props: { toggle: string | undefined; confirm: string | undefined }) {
+    const confirmKeys = () => props.confirm ? "Enter or " + props.confirm : "Enter";
     let letters!: HTMLSpanElement;
     const [caretPosition, setCaretPosition] = createSignal("0ch");
     function syncCaret() {
@@ -195,8 +196,8 @@ export function createMoveInput(
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) edit("");
       }}>
         <span id={helpId} hidden>{pending()
-          ? "Type Q for queen, N for knight, R for rook, B for bishop, or X or C to cancel. Press Enter or J to confirm."
-          : "Type a move like e4, Nf3 or e2e4. Press Enter or J to play or Escape to clear."}</span>
+          ? "Type Q for queen, N for knight, R for rook, B for bishop, or X or C to cancel. Press " + confirmKeys() + " to confirm."
+          : "Type a move like e4, Nf3 or e2e4. Press " + confirmKeys() + " to play or Escape to clear."}</span>
         <span id={statusId} role="status" class={gameStyles.spoken}>
           {error() || (pending() ? "Choose a promotion piece." : describeLastMove(game()) + (game().result ? "" : turn()))}
         </span>
@@ -209,7 +210,7 @@ export function createMoveInput(
             {entry().slice(0, validLength())}<span>{entry().slice(validLength())}</span>
           </span>
           <input ref={input} maxlength={8} disabled={!enabled()} readOnly={readOnly()}
-            aria-label="Chess move" aria-keyshortcuts="I"
+            aria-label="Chess move" aria-keyshortcuts={props.toggle}
             aria-describedby={statusId + " " + helpId} aria-invalid={!!error() || validLength() < entry().length}
             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck={false}
             value={entry()} onBeforeInput={beforeInput} onInput={() => {
@@ -230,8 +231,9 @@ export function createMoveInput(
               syncCaret();
             }} onBlur={() => setHasFocus(false)} />
           <span class={styles.caret} style={{ "--caret-position": caretPosition() }} aria-hidden="true" />
-          <button type="submit" disabled={!enabled() || readOnly() || waiting()} aria-label={submitLabel()} aria-keyshortcuts="Enter J"
-            title={submitLabel() + " (Enter or J)"}>
+          <button type="submit" disabled={!enabled() || readOnly() || waiting()} aria-label={submitLabel()}
+            aria-keyshortcuts={props.confirm ? "Enter " + props.confirm : "Enter"}
+            title={submitLabel() + " (" + confirmKeys() + ")"}>
             <Icon name="enter" />
           </button>
         </div>
@@ -239,5 +241,5 @@ export function createMoveInput(
     );
   }
 
-  return { Controls, preview, promotion, handleShortcut, clear };
+  return { Controls, preview, promotion, handleShortcut, clear, isMoveField: (target: EventTarget) => target === input };
 }

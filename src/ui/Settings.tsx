@@ -1,9 +1,11 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { batch, createMemo, createSignal, For, Show } from "solid-js";
 import type { Engines } from "../engines/types.ts";
 import { dim } from "./board/brightness";
 import type { BoardConfig } from "./board/config";
 import { createBoardSounds } from "./board/sounds";
 import { ErrorNotice } from "./ErrorNotice";
+import { HotkeyEditor } from "./HotkeyEditor";
+import { defaultHotkeys, readHotkeys } from "./hotkeys";
 import { ToolPanel } from "./ToolPanel";
 import layout from "./GameView.module.css";
 import styles from "./Settings.module.css";
@@ -12,7 +14,9 @@ const engineKey = "chess.engine";
 const difficultyKey = "chess.difficulty";
 const colorsKey = "chess.boardColors";
 const styleKey = "chess.boardStyle";
+const hotkeysKey = "chess.hotkeys";
 const maxSoundGain = 0.75;
+const defaultVolume = 80;
 
 function readSetting(key: string) {
   try {
@@ -26,19 +30,20 @@ function readSetting(key: string) {
 function initialVolume() {
   // The original slider stored the gain as a percentage of full output.
   const previous = Number(readSetting("chess.volume") ?? NaN);
-  if (!Number.isInteger(previous) || previous < 0 || previous > 100) return 80;
+  if (!Number.isInteger(previous) || previous < 0 || previous > 100) return defaultVolume;
   return Math.min(100, Math.round(previous / maxSoundGain));
 }
 
-function createSlider(key: string, min: number, fallback: number, max = 100, step = 1) {
-  const stored = Number(readSetting(key) ?? fallback);
+function createSlider(key: string, min: number, fallback: number, max = 100, step = 1, initial = fallback) {
+  const stored = Number(readSetting(key) ?? initial);
   const [value, setValue] = createSignal(
     Number.isInteger(stored) && stored >= min && stored <= max && (stored - min) % step === 0 ? stored : fallback,
   );
-  return { key, min, max, step, value, setValue };
+  return { key, min, max, step, value, setValue, fallback };
 }
 
 export function createSettings(defaults: BoardConfig, engines: Engines) {
+  const [hotkeys, setHotkeys] = createSignal(readHotkeys(readSetting(hotkeysKey)));
   const savedEngine = readSetting(engineKey);
   const [engine, setEngine] = createSignal(engines.find(item => item.id === savedEngine) ?? engines[0]);
   const moveTime = createSlider("chess.calculationMs", 250, 500, 3000, 50);
@@ -70,7 +75,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   const pieces = createSlider("chess.pieceBrightness", 60, 90);
   const pieceSize = createSlider("chess.pieceSize", 60, 100, 110);
   const nightLight = createSlider("chess.nightLight", 0, 20);
-  const volume = createSlider("chess.soundVolume", 0, initialVolume());
+  const volume = createSlider("chess.soundVolume", 0, defaultVolume, 100, 1, initialVolume());
   const soundEnabled = createMemo(() => volume.value() > 0 && !!window.AudioContext);
   const sounds = createMemo(() => soundEnabled()
     ? createBoardSounds(() => maxSoundGain * volume.value() / 100)
@@ -93,6 +98,29 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
       setFailed(false);
     } catch (error) {
       console.error("Could not save settings.", error);
+      setFailed(true);
+    }
+  }
+
+  function reset() {
+    const sliders = [board, pieces, pieceSize, nightLight, tilt, volume, moveTime, analysisTime];
+    batch(() => {
+      for (const slider of sliders) slider.setValue(slider.fallback);
+      setSelected(original);
+      setUse3D(false);
+      setUnavailable(false);
+      setEngine(engines[0]);
+      setDifficulty(computer().defaultIndex);
+      setHotkeys(defaultHotkeys);
+    });
+    try {
+      for (const slider of sliders) localStorage.removeItem(slider.key);
+      for (const key of [colorsKey, styleKey, engineKey, difficultyKey, hotkeysKey, "chess.volume"]) {
+        localStorage.removeItem(key);
+      }
+      setFailed(false);
+    } catch (error) {
+      console.error("Could not reset settings.", error);
       setFailed(true);
     }
   }
@@ -128,6 +156,25 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
     );
   }
 
+  function ResetSettings() {
+    const [confirming, setConfirming] = createSignal(false);
+    return (
+      <div class={styles.section}>
+        <Show when={confirming()} fallback={
+          <button onClick={() => setConfirming(true)}>Reset to defaults</button>
+        }>
+          <div class={layout.pair}>
+            <button onClick={() => setConfirming(false)}>Cancel</button>
+            <button class={layout.confirm} onClick={() => {
+              reset();
+              setConfirming(false);
+            }}>Confirm</button>
+          </div>
+        </Show>
+      </div>
+    );
+  }
+
   function Panel() {
     return (
       <ToolPanel title="Settings">
@@ -152,9 +199,8 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
         <Slider label="Night light" setting={nightLight} />
         <Slider label="Board tilt" setting={tilt} unit="°" />
         <Slider label="Sound volume" setting={volume} />
-        <section class={styles.engine} aria-labelledby="engine-title">
-          <h2 id="engine-title">Engine</h2>
-          <div class={layout.pair}>
+        <section class={styles.section} aria-label="Engine">
+          <div class={layout.pair + " " + styles.engines}>
             <For each={engines}>{item => (
               <button aria-pressed={engine() === item} onClick={() => {
                 setEngine(item);
@@ -173,13 +219,18 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
           <Slider label="Bot move time" setting={moveTime} unit=" ms" />
           <Slider label="Analysis time" setting={analysisTime} unit=" ms" />
         </section>
+        <HotkeyEditor keys={hotkeys()} change={keys => {
+          setHotkeys(keys);
+          save(hotkeysKey, JSON.stringify(keys));
+        }} />
+        <ResetSettings />
         <Show when={failed()}><ErrorNotice message="Could not save settings in this browser." /></Show>
       </ToolPanel>
     );
   }
 
   return {
-    engine, analysisMs: analysisTime.value, config, Panel, unavailable, fallback, sounds,
+    engine, hotkeys, analysisMs: analysisTime.value, config, Panel, unavailable, fallback, sounds,
     boardTilt: () => use3D() ? tilt.value() : 0,
     playSearch: () => preset().search,
     endgameSearch: () => computer().endgameSearch,

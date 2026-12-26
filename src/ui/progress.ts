@@ -10,7 +10,7 @@ export function initialTab(profile: Profile | null | undefined): Tool {
   if (profile) return profile.lastTab ?? "Settings";
   try {
     const tab = localStorage.getItem(tabKey);
-    if (isTool(tab) && tab !== "Programs") return tab;
+    if (isTool(tab)) return tab;
   } catch (error) {
     console.warn("Could not read the last tab.", error);
   }

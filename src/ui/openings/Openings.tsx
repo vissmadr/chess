@@ -5,6 +5,8 @@ import { acceptsMove, repertoireName, trainingHint } from "../../openings/traini
 import type { TrainingLine } from "../../openings/training.ts";
 import { squareName } from "../../rules/index.ts";
 import type { Color, Game, Move } from "../../rules/index.ts";
+import { shortcutTitle } from "../hotkeys";
+import { useShortcut } from "../ToolPanel";
 import styles from "../GameView.module.css";
 import openingStyles from "./Openings.module.css";
 
@@ -51,6 +53,7 @@ export function createOpenings(
   }
 
   function Controls(props: { play: (move: Move) => boolean }) {
+    const shortcut = useShortcut();
     const variation = createMemo(() => {
       const data = book();
       const active = session();
@@ -84,8 +87,8 @@ export function createOpenings(
             <button onClick={() => props.play(move())}>Random reply</button>
           )}</Show>
           <button disabled={!book()} class={complete() ? styles.primary : ""}
-            aria-keyshortcuts={canStart() ? "S" : undefined}
-            title={canStart() ? nextLabel() + " (S)" : nextLabel()} onClick={next}>
+            aria-keyshortcuts={canStart() ? shortcut("Start / Advance") : undefined}
+            title={canStart() ? shortcutTitle(nextLabel(), shortcut("Start / Advance")) : nextLabel()} onClick={next}>
             {nextLabel()}
           </button>
         </div>

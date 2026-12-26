@@ -25,7 +25,6 @@ function tagLabel(tag: string) {
 }
 
 type Rating = Pick<Filters, "min" | "max">;
-const popularity = "At least 1,000 plays and a Lichess popularity score of 95 or higher based on player votes.";
 
 export function RatingRange(props: { value: Rating; change: (value: Rating) => void }) {
   const percent = (rating: number) => 100 * (rating - ratingLimits.min) / (ratingLimits.max - ratingLimits.min) + "%";
@@ -92,11 +91,6 @@ export function PuzzleFilters(props: {
     <section class={styles.filters} aria-label="Puzzle filters">
       <div class={styles.body} inert={loading()}>
         <RatingRange value={draft()} change={value => change({ ...draft(), ...value })} />
-        <label title={popularity}>
-          <input type="checkbox" checked={draft().popular} aria-description={popularity}
-            onChange={event => change({ ...draft(), popular: event.currentTarget.checked })} />
-          Popular puzzles only
-        </label>
         <label>
           <input type="checkbox" checked={draft().tags.includes(personalOpening)}
             onChange={() => toggle(personalOpening)} />

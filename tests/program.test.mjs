@@ -24,10 +24,10 @@ function databases(t) {
     catalog.close();
   });
   catalog.exec(`
-    CREATE TABLE puzzles(id TEXT UNIQUE, rating INTEGER, fen TEXT, moves TEXT);
+    CREATE TABLE puzzles(id TEXT UNIQUE, rating INTEGER, fen TEXT, moves TEXT, popularity INTEGER);
     CREATE VIRTUAL TABLE search USING fts5(tags, content='', detail=none, columnsize=0);
   `);
-  const puzzle = catalog.prepare("INSERT INTO puzzles VALUES (?, ?, ?, ?)");
+  const puzzle = catalog.prepare("INSERT INTO puzzles VALUES (?, ?, ?, ?, 90)");
   const search = catalog.prepare("INSERT INTO search(rowid, tags) VALUES (?, ?)");
   for (const [index, side] of ["white", "black"].entries()) {
     const { fen, moves } = starterPuzzles[index];
