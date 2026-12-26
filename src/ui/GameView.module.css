@@ -472,9 +472,14 @@
   vertical-align: middle;
 }
 
-.notation {
+.fen, .pgn {
   display: grid;
+  grid-template-rows: auto 1fr;
   gap: .25rem;
+}
+
+.pgn {
+  flex-grow: 1;
 }
 
 .panel textarea {

@@ -1,5 +1,4 @@
 import { isTool, type Tool } from "../tools.ts";
-import { readPresets, type EditorPreset, type EditorPresets } from "../editor-presets.ts";
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
 import { isPuzzle, isPuzzleId } from "../puzzles.ts";
@@ -11,7 +10,7 @@ export function localPlay() {
 }
 
 const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
-export type Profile = { name: string; lastTab: Tool | undefined; presets: EditorPresets };
+export type Profile = { name: string; lastTab: Tool | undefined };
 
 export class ProfileChanged extends Error {}
 
@@ -42,13 +41,7 @@ export async function loadProfile(): Promise<Profile | null | undefined> {
   }
   localHeaders["X-Chess-Profile"] = data.token;
   const lastTab = "lastTab" in data && isTool(data.lastTab) ? data.lastTab : undefined;
-  return { name: data.name, lastTab, presets: "presets" in data ? readPresets(data.presets) : [] };
-}
-
-export async function savePreset(index: number, previous: EditorPreset | null, preset: EditorPreset | null) {
-  const response = await requestProgress("/presets", { body: { index, previous, preset }, keepalive: true });
-  if (!response.ok) throw new Error(`Could not save preset (HTTP ${response.status}).`);
-  return readPresets(await response.json());
+  return { name: data.name, lastTab };
 }
 
 export async function selectProfile() {

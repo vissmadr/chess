@@ -10,7 +10,7 @@ The control panel reopens the last tab saved in your profile. Without a profile,
 
 | Icon | Controls |
 | --- | --- |
-| Editor | Pieces, FEN, PGN and position presets |
+| Editor | Pieces, FEN and PGN |
 | Evaluation | Game review and position evaluation |
 | Puzzles | Free practice and scheduled reviews |
 | Programs | Woodpecker training with a local profile |
@@ -92,7 +92,7 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 On the standard starting board, **Evaluation** shows the three most common approved book moves. The graph starts at **+0.21** for White, the [published Stockfish 16 evaluation at depth 50](https://www.scacco.it/data/attachments/12941/chess-960-yearbook-2025.pdf#page=18). The app converts that score to estimates of 22% White win, 61% draw and 17% Black win without running a search. Other starting positions, including puzzles and edited boards, show a score from White’s perspective and up to three suggested moves immediately.
 
-Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. Each played move adds one dot to the graph. The graph grows upward when White gains ground and downward when Black does.
+Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The gold line and shaded area start at the left edge before the first move. Each played move adds one graded dot to the graph. The graph grows upward when White gains ground and downward when Black does.
 
 The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. When no score is available yet, the bar keeps its previous proportions and hides the percentages. The graph reserves space for at least ten individual moves.
 
@@ -102,19 +102,19 @@ Bronze marks **Book**. These moves come from strong games or the personal repert
 
 Evaluation checks each move against the book for the position it was played from. A suggested **Book** move keeps that label in the played card, move list and graph, even if an earlier move left the book. For example, after 1.g4 the engine grades g4, and 1...d5 is Book. Bronze shading on the graph covers each stretch of Book moves.
 
-Both suggestion rows show approved moves when available and use engine suggestions otherwise. The graph and outcome bar use stored Stockfish evaluations at depth 16 for Book moves. To grade a move outside the book, the selected engine evaluates the positions before and after it. This can update the preceding position’s score while its Book label stays in place. The percentages estimate the chances from the board position. Explore shows historical game results.
+Both suggestion rows show approved moves when available and use engine suggestions otherwise. The graph and outcome bar use stored Stockfish evaluations at depth 16 for Book moves. When play leaves the book, the selected engine evaluates the positions before and after the move. This can update the preceding position’s score while its Book label stays in place. The percentages estimate the chances from the board position. Explore shows historical game results.
 
-The Evaluation move list and both rows of cards show a grade icon before each move. Two special grades can highlight the engine’s first choice in the list and on the played card. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
+The Evaluation move list and both rows of cards show a grade icon before each move. The cards use the same check (+) and checkmate (#) notation as the list. Two special grades can highlight the engine’s first choice wherever it appears. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
-Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. When there are no approved book moves and the engine ranked another move first, the next card shows **Best**. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
+Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. When there are no approved book moves and the engine ranked another move first, the next card shows that choice with its **Best**, **Great** or **Brilliant** grade. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
 
 Evaluation uses the engine’s ranking from before your move. For **Book** suggestions it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. Rewinding to the standard starting position restores the opening suggestions and starting percentages while keeping the graded move list and graph available for navigation. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
+The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its first choice and any **Good** alternatives that match its mate status. Rewinding to the standard starting position restores the opening suggestions and starting percentages while keeping the graded move list and graph available for navigation. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
 
-Evaluation checks the played move first. Play a ranked reply and its cached score and alternatives appear immediately in the top row. The search for the new side to move can refine that grade. For a move outside the rankings, the better alternatives appear first. One search then supplies the missing grade and the replies.
+A ranked move keeps the same grade in the preview, played card, move list and graph. The next search can update the graph height and outcome percentages while the grade stays fixed. For a move outside the ranking, the alternatives appear first. Evaluation uses the resulting position’s score to grade that move once the search finishes.
 
-Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks moves under engine review. Book icons stay visible while the engine searches for replies. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
+Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks a search on an ungraded move. Known grades stay visible while the engine searches for replies. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
 Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
 
@@ -148,7 +148,7 @@ The bundled data covers 3,865 lines from [Lichess openings](https://github.com/l
 
 Below the buttons, the opening name and a short explanation follow the displayed position. During setup you’ll see the opening’s development plan. The title and explanation change when the opponent’s reply makes a variation relevant. After `1.Nf3 g6`, for example, the focus stays on the fianchetto until the center takes shape. Playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
 
-To practice early attacks, try **Scholar’s Mate attempt** or **Early Bc4 fork** as Black in the Pirc. The first shows how to stop an attack on f7. The second shows how an exposed king on d1 can let your knight fork king and rook. As White, try **Loose e-pawn** or **Early h-pawn** in the King’s Indian Attack. Use **Explore → Load line** to pick one, rewind to the opponent’s move and switch to **Repertoire**.
+To practice early attacks, try **Scholar’s Mate attempt** or **Early Bc4 fork** as Black in the Pirc. The first shows how to stop an attack on f7. The second shows how an exposed king on d1 can let your knight fork king and rook. As White, try **Loose e-pawn**, **Early h-pawn** or **Exposed rook** in the King’s Indian Attack. The last line starts with `1.Nf3 Nc6 2.g3` and shows how to exploit `6...b6` with `7.Nxe5 Nxe5 8.Bxa8`. Use **Explore → Load line** to pick one, rewind to the opponent’s move and switch to **Repertoire**.
 
 A legal move outside the repertoire returns to its starting square and leaves history unchanged. The first miss highlights a piece to move. The second also highlights its destination. **Hint** reveals the same two steps. Other repertoire moves remain available.
 
@@ -225,13 +225,7 @@ Click **FEN** or **PGN** to select the text for copying or pasting. FEN shows th
 
 Paste a six-field FEN to set a position or paste one PGN game or move list to replay its main line. The board and the other field update immediately. A red border marks invalid input.
 
-**Initial** restores the starting position. Choose **Add** in **Presets** to save the current board. Keep the suggested name or enter your own, choose a white or black piece as the icon and click **Save**. The list scrolls beneath the header as you add positions.
-
-Click a saved name to load its position. The pencil opens the saved position for editing. Change its name or icon, edit the board or paste a FEN, then save. **Use previous board** brings back the position you had before clicking the pencil. **Cancel** restores the previous draft without changing the preset. **Remove preset** asks for confirmation before deleting the row.
-
-Presets belong to the selected profile. Without a profile they stay in this browser in a separate list. Each preset stores its name, FEN and a single piece letter for the icon. Loading one keeps the board orientation.
-
-Piece edits, **Clear**, presets and changes to FEN or PGN ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
+**Initial** restores the starting position. Piece edits, **Clear** and changes to FEN or PGN ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
 
 Select another tool to apply a valid position. Invalid input leaves the original game intact. PGN restores the move history, including repetitions. Changing the position with FEN or board edits starts a fresh history.
 

@@ -88,7 +88,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const trainer = createCoordinates(progress.save);
   const flipped = () => trainingCoordinates() ? trainer.side() === "black" : gameFlipped();
   const bottom = () => flipped() ? "black" : "white";
-  const editor = createEditor(game, progress);
+  const editor = createEditor(game);
   const inPlayMode = () => !editor.unlocked() && !trainingCoordinates();
   const puzzlesVisible = () => tool() === "Puzzles";
   const programsVisible = () => tool() === "Programs";
@@ -262,7 +262,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function handleShortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target !== document.body && !(event.target instanceof Node && main.contains(event.target))) return;
-    if (editor.unlocked() && event.target instanceof HTMLInputElement && event.target.type === "text") return;
     if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
 
     const key = event.key.toLowerCase();

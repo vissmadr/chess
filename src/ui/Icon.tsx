@@ -3,7 +3,6 @@ import type { Piece } from "../rules/index.ts";
 import { drawPiece } from "./board/piece-art";
 
 const paths = {
-  add: "M5 12h14M12 5v14",
   editor: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4",
   programs: "M9 5H5v16h14V5h-4M9 3h6v4H9zM8 13l3 3 5-5",
   puzzle: "M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 0 0 6v5h-6a3 3 0 1 0-6 0H3z",

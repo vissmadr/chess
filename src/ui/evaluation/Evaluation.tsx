@@ -41,7 +41,7 @@ export function Evaluation(props: HistoryProps & {
   const cards = createMemo(() => {
     const game = selected();
     const current = position();
-    if (!game || !current) return;
+    if (!game || !current || props.book === undefined) return;
     if (!props.cursor && start()) return reviewCards(game, null, current, [], props.book ?? undefined);
     // A puzzle or an Analysis exercise can start after a setup move outside this line.
     const before = props.line[props.cursor - 1] ?? game;

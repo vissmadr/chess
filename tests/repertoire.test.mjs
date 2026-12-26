@@ -31,6 +31,22 @@ test("White can begin with Nf3 and transpose from the flank or center", () => {
   }
 });
 
+test("the King's Indian Attack keeps g3 in book after Nc6 and punishes b6", () => {
+  const knights = play(start, "g1f3", "b8c6");
+  assert.equal(choices(knights, "white")[0], "g2g3");
+  const flank = play(knights, "g2g3");
+  assert.ok(bookEvaluation(book, flank));
+  const setup = play(flank, "g8f6", "f1g2", "e7e5", "d2d3", "f8c5", "e1g1", "e8g8", "b1d2");
+  assert.equal(repertoireName(book, "white", setup), "King's Indian Attack");
+  const exposed = play(setup, "b7b6");
+  assert.equal(bookEvaluation(book, exposed), null);
+  assert.equal(repertoireName(book, "white", exposed), "King's Indian Attack · Exposed rook");
+  assert.deepEqual(choices(exposed, "white"), ["f3e5"]);
+  const recapture = play(exposed, "f3e5", "c6e5");
+  assert.deepEqual(choices(recapture, "white"), ["g2a8"]);
+  assert.equal(trainingStep("white", play(recapture, "g2a8")).status, "complete");
+});
+
 test("the French setup can start with either Nf3 or e4", () => {
   const knight = play(start, "g1f3", "e7e6");
   const pawn = play(start, "e2e4", "e7e6");

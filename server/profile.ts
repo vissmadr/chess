@@ -1,7 +1,6 @@
 import { type BigIntStats, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { readPresets, type EditorPresets } from "../src/editor-presets.ts";
 import { isTool, type Tool } from "../src/tools.ts";
 import { isProgramSetup, passes } from "../src/program.ts";
 import { isCount, isResultId } from "../src/progress.ts";
@@ -21,7 +20,7 @@ type Profile = {
   id: string;
   name: string;
   createdAt: string;
-  presets: EditorPresets;
+  legacyPresets?: readonly unknown[];
   lastTab?: Tool;
   db: DatabaseSync;
 };
@@ -152,8 +151,8 @@ export function parseProfile(value: unknown, catalogPath?: string): Profile {
     }
     if (!legacy && "program_lines" in value) validateProgramLines(db);
     validatePrograms(db);
-    const presets = "presets" in value ? readPresets(value.presets) : [];
-    const profile: Profile = { id, name, createdAt, db, presets };
+    const profile: Profile = { id, name, createdAt, db };
+    if (Array.isArray(value.presets)) profile.legacyPresets = value.presets;
     if (isTool(value.lastTab)) profile.lastTab = value.lastTab;
     return profile;
   } catch (error) {
@@ -167,7 +166,7 @@ function serialize(profile: Profile) {
   const details = { version: 2, name, id, createdAt, updatedAt: new Date().toISOString() };
   const fields = Object.entries(details).map(([key, value]) => `  "${key}": ${JSON.stringify(value)}`);
   if (profile.lastTab) fields.push('  "lastTab": ' + JSON.stringify(profile.lastTab));
-  if (profile.presets.length) fields.push('  "presets": ' + JSON.stringify(profile.presets));
+  if (profile.legacyPresets) fields.push('  "presets": ' + JSON.stringify(profile.legacyPresets));
   for (const table of tables) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
     const select = db.prepare(`SELECT ${columns.join(",")} FROM ${table}`);
@@ -212,7 +211,7 @@ export function profileStore(path: string) {
   }
 
   function create() {
-    const profile: Profile = { presets: [], id: crypto.randomUUID(), name: "Player", createdAt: new Date().toISOString(), db: openProgress() };
+    const profile: Profile = { id: crypto.randomUUID(), name: "Player", createdAt: new Date().toISOString(), db: openProgress() };
     try {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, serialize(profile), { flag: "wx", mode: 0o600, flush: true });

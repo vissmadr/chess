@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Index, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Index } from "solid-js";
 import { lastMoveText } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
 import type { EvaluatedPosition } from "./game-evaluation";
@@ -92,9 +92,6 @@ export function EvaluationGraph(props: HistoryProps & { positions: readonly Eval
           );
         }}</Index>
       </svg>
-      <Show when={!last() && props.positions[0]?.score}>{score => (
-        <span role="status">{score()}</span>
-      )}</Show>
       {/* Keep the slider track aligned with the plotted moves, allowing for the 12px thumb. */}
       <input hidden={!last()} ref={range} type="range" min="0" style={{ width: `calc((100% - 12px) * ${last() / span()} + 12px)` }}
         aria-label="Game evaluation graph" aria-valuetext={describePosition()}

@@ -17,6 +17,7 @@ const prerequisites = new Map([
   [attack + " · French · Early e4", ["e2e4", "e7e6", "d7d5"]],
   [attack + " · Sicilian · Early e4", ["e2e4", "c7c5"]],
   [attack + " · Caro-Kann", ["e2e4", "c7c6"]],
+  [attack + " · Exposed rook", ["b7b6"]],
   [defense + " · Fianchetto", ["f1g2"]],
   [defense + " · English", ["c2c4", "f1g2"]],
   [defense + " · Réti", ["e2e4"]],
@@ -71,6 +72,8 @@ const ideas = new Map([
 
   [attack + " · Loose e-pawn",
     "Black wants to push e4 and chase your knight. The pawn on d5 cannot defend e5. Take the loose pawn, then retreat when the bishop attacks."],
+  [attack + " · Exposed rook",
+    "…b6 clears b7 on the long diagonal. Taking on e5 moves your knight off f3. If Black recaptures with the c6 knight, your bishop on g2 can take the rook on a8."],
   [attack + " · Early h-pawn",
     "Black wants to open the h-file. Take space with d4. If …h4 follows, your knight can take because the g3 pawn covers h4 against the rook."],
 

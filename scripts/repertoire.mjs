@@ -20,6 +20,7 @@ export const repertoire = [
       ["Sicilian · Early e4", "e4 c5 Nf3 e6 d3 Nc6 g3 d5 Nbd2 Nf6 Bg2 Be7 O-O O-O Re1"],
       ["Caro-Kann", "e4 c6 d3 d5 Nd2 e5 Ngf3 Bd6 g3 Nf6 Bg2 O-O O-O"],
       ["Loose e-pawn", "Nf3 d5 g3 e5 Nxe5 Bd6 Nf3 Nf6 Bg2 O-O O-O"],
+      ["Exposed rook", "Nf3 Nc6 g3 Nf6 Bg2 e5 d3 Bc5 O-O O-O Nbd2 b6 Nxe5 Nxe5 Bxa8"],
       ["Early h-pawn", "Nf3 d5 g3 h5 d4 h4 Nxh4 Rxh4 gxh4 e5 dxe5"],
     ],
     // Alternate orders and replies. A null name inherits the variations at the position the route rejoins.

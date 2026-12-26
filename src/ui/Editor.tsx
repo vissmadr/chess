@@ -1,17 +1,14 @@
-import { editorPieces } from "../editor-presets.ts";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { castles, colorOf, startingFen } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
 import { type EditorDraft, editFen, editorDraft, editPgn, movePiece, placePiece } from "./editor-draft";
 import { describe } from "./board/piece-art";
-import { createEditorPresets } from "./editor-presets";
-import { EditorPresets } from "./EditorPresets";
-import type { Progress } from "./progress";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
 
-export function createEditor(current: () => Game, progress: Progress) {
-  const store = createEditorPresets(progress);
+const editorPieces = ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"] as const;
+
+export function createEditor(current: () => Game) {
   const [tool, setTool] = createSignal<Piece | null>(null);
   let original: EditorDraft | undefined;
   const [draft, setDraft] = createSignal<EditorDraft>();
@@ -93,18 +90,16 @@ export function createEditor(current: () => Game, progress: Progress) {
         </div>
         <Show when={draft()}>{active => (
           <>
-            <label class={styles.notation}>FEN
-              <textarea aria-label="FEN" rows="3" spellcheck={false} value={active().fen}
+            <label class={styles.fen}>FEN
+              <textarea aria-label="FEN" rows="4" spellcheck={false} value={active().fen}
                 aria-invalid={active().invalid === "fen"} onFocus={event => event.currentTarget.select()}
                 onInput={event => edit(position(), event.currentTarget.value)} />
             </label>
-            <label class={styles.notation}>PGN
+            <label class={styles.pgn}>PGN
               <textarea aria-label="PGN" rows="3" spellcheck={false} value={active().pgn}
                 aria-invalid={active().invalid === "pgn"} onFocus={event => event.currentTarget.select()}
                 onInput={event => setDraft(editPgn(active(), event.currentTarget.value))} />
             </label>
-            <EditorPresets store={store} draft={active()} stale={progress.stale()}
-              load={fen => edit(position(), fen)} restore={setDraft} />
           </>
         )}</Show>
       </>

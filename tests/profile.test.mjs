@@ -203,38 +203,20 @@ test("replacing the file with a different player invalidates open tabs before a 
   assert.equal((await request(selection, "", result, reopened.token)).status, 204);
 });
 
-test("position presets round trip through the selected profile alongside training records", async t => {
-  const { selection, env, dir, pick } = setup(t);
+test("training saves preserve old positions without exposing them in the profile response", async t => {
+  const { selection, dir, pick } = setup(t);
   const file = join(dir, "positions.json");
   pick(file);
   await selection.select();
-  const token = selection.current().token;
-  const preset = { name: "Pawns", icon: "P", fen: "8/6k1/7p/5K2/8/6P1/5P2/8 b - - 2 47" };
-  const save = (index, preset, previous = null) => request(selection, "/presets", { index, previous, preset }, token);
-  const original = readFileSync(file, "utf8");
-  assert.equal((await request(selection, "/presets", null, token)).status, 405);
-  assert.equal((await request(selection, "/presets", { index: 0, previous: null, preset }, "stale")).status, 412);
-  assert.equal((await save(0, { ...preset, fen: "8/8" })).status, 400);
-  assert.equal((await save(0, { ...preset, name: " " })).status, 400);
-  assert.equal((await save(6, preset)).status, 400);
-  assert.equal(readFileSync(file, "utf8"), original);
-
-  assert.deepEqual(JSON.parse((await save(0, preset)).body), [preset]);
+  const original = JSON.parse(readFileSync(file));
+  assert.equal("presets" in original, false);
+  const presets = [{ name: "Pawns", icon: "P", fen: "8/6k1/7p/5K2/8/6P1/5P2/8 b - - 2 47" }];
+  writeFileSync(file, JSON.stringify({ ...original, presets }));
+  const profile = JSON.parse((await request(selection, "/profile")).body);
+  assert.equal("presets" in profile, false);
   const result = { id: crypto.randomUUID(), kind: "repertoire", side: "white" };
-  assert.equal((await request(selection, "", result, token)).status, 204);
-  const changed = { name: "Opposition", icon: "k", fen: "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1" };
-  await save(1, preset);
-  await save(1, changed, preset);
-  assert.deepEqual(JSON.parse(readFileSync(file)).presets, [preset, changed]);
-  const reopened = profileSelection(env);
-  t.after(reopened.current().close);
-  const profile = JSON.parse((await request(reopened, "/profile")).body);
-  assert.deepEqual(profile.presets, [preset, changed]);
-  assert.equal(reopened.current().load().db.prepare("SELECT id FROM repertoire_lines").get().id, result.id);
-  await save(0, null, preset);
-  assert.equal((await save(0, null, preset)).status, 412);
-  await save(0, null, changed);
-  assert.equal("presets" in JSON.parse(readFileSync(file)), false);
+  assert.equal((await request(selection, "", result, profile.token)).status, 204);
+  assert.deepEqual(JSON.parse(readFileSync(file)).presets, presets);
 });
 
 test("the last tab belongs to the selected profile and survives training saves", async t => {
