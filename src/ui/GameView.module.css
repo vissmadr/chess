@@ -23,6 +23,38 @@
   user-select: none;
 }
 
+.game [data-quality="Book"] {
+  --quality: var(--book-color);
+}
+
+.game [data-quality="Brilliant"] {
+  --quality: #26c2a3;
+}
+
+.game [data-quality="Great"] {
+  --quality: #749bbf;
+}
+
+.game [data-quality="Best"] {
+  --quality: #81b64c;
+}
+
+.game [data-quality="Good"] {
+  --quality: #95b776;
+}
+
+.game [data-quality="Inaccuracy"] {
+  --quality: #f7c631;
+}
+
+.game [data-quality="Mistake"] {
+  --quality: #ffa459;
+}
+
+.game [data-quality="Blunder"] {
+  --quality: #fa412d;
+}
+
 .nightLight {
   position: fixed;
   inset: 0;

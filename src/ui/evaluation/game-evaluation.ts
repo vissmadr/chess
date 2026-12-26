@@ -228,6 +228,7 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonl
     if (!index || !book) return null;
     return bookEvaluation(book, index === last && beforeClaim ? beforeClaim : game);
   });
+  let previousScore: Evaluation | undefined;
   for (const [index, game] of line.entries()) {
     const incoming = moves[index];
     const outgoing = moves[index + 1];
@@ -246,7 +247,14 @@ export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonl
     const ranked = candidates?.find(choice => uci(choice.move) === played);
     let best: Evaluation | undefined = live ? top : undefined;
     if (!game.result && !best && stored !== undefined) best = { score: stored, mate: false };
-    if (!best && !game.result && ranked && game.previous) best = remainingScore(game.previous, ranked);
+    if (!game.result && ranked && game.previous && !best?.mate && !best?.forcedDraw) {
+      // A first choice loses nothing. Keep the displayed advantage across best
+      // replies even when successive searches disagree about the baseline.
+      const keepAdvantage = ranked === candidates?.[0] && !ranked.mate && !ranked.forcedDraw
+        && previousScore && !previousScore.mate && !previousScore.forcedDraw;
+      best = keepAdvantage ? previousScore : remainingScore(game.previous, ranked);
+    }
+    previousScore = best;
     if (!best && !game.result) {
       positions.push({ quality });
       continue;

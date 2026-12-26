@@ -1,6 +1,6 @@
 # Endgame positions
 
-[Endgames](../README.md#endgames) starts a shuffled exercise as White when you select a topic. Numbers below refer to the order in the [catalog](../src/endgames/catalog.ts), counting from one. Diagrams and notation here use the original placements. Practice also mirrors files and, when there are no pawns, rotates and reflects the entire position. The selected engine searches the displayed board for every hint and reply at full strength within the selected calculation time. Its moves can differ from the examples below.
+[Endgames](../README.md#endgames) starts a shuffled exercise as White when you select a topic. Numbers below refer to the order in the [catalog](../src/endgames/catalog.ts), counting from one. Diagrams and notation here use the original placements. Practice also mirrors files and, when there are no pawns, rotates and reflects the entire position. The selected engine searches the displayed board for every hint and reply at full strength within the **Bot move time** set in Settings. Its moves can differ from the examples below.
 
 ## What the public examples show
 

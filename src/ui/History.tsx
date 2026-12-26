@@ -25,7 +25,13 @@ export function MoveList(props: HistoryProps & {
       list.scrollTop = 0;
       return;
     }
-    const padding = parseFloat(getComputedStyle(list).paddingTop);
+    const style = getComputedStyle(list);
+    let padding = parseFloat(style.paddingTop);
+    if (props.evaluation) {
+      const rowStep = selected.offsetHeight + parseFloat(style.rowGap);
+      const available = (list.clientHeight - selected.offsetHeight) / 2;
+      padding = Math.min(padding + 2 * rowStep, Math.max(0, available));
+    }
     const top = selected.offsetTop - padding;
     const bottom = selected.offsetTop + selected.offsetHeight + padding;
     if (top < list.scrollTop) list.scrollTop = top;

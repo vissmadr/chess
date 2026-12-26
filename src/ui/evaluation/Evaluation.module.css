@@ -55,10 +55,6 @@
   font-size: .75rem;
 }
 
-.review [data-quality="Book"] {
-  --quality: var(--book-color);
-}
-
 .review [role="group"] {
   grid-auto-rows: minmax(2rem, auto);
   scrollbar-gutter: stable;
@@ -67,34 +63,6 @@
 .review [role="group"] button {
   justify-content: flex-start;
   padding-inline-start: .75rem;
-}
-
-.review [data-quality="Brilliant"] {
-  --quality: #26c2a3;
-}
-
-.review [data-quality="Great"] {
-  --quality: #749bbf;
-}
-
-.review [data-quality="Best"] {
-  --quality: #81b64c;
-}
-
-.review [data-quality="Good"] {
-  --quality: #95b776;
-}
-
-.review [data-quality="Inaccuracy"] {
-  --quality: #f7c631;
-}
-
-.review [data-quality="Mistake"] {
-  --quality: #ffa459;
-}
-
-.review [data-quality="Blunder"] {
-  --quality: #fa412d;
 }
 
 .review button:not([data-quality]) {

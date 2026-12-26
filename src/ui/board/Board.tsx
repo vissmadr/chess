@@ -11,6 +11,8 @@ import type { BoardConfig } from "./config";
 import type { CoordinateAnswer, TrainingMode } from "../coordinate-training";
 import { boardSize, colorOf, pieceAt, squareName } from "../../rules/index.ts";
 import type { BoardSquares, Game, LegalMove, Move, Piece } from "../../rules/index.ts";
+import type { EvaluatedPosition } from "../evaluation/game-evaluation";
+import { MoveGradeIcon } from "../evaluation/MoveGradeIcon";
 import { PromotionPicker } from "./PromotionPicker";
 import type { PromotionInput } from "../MoveInput";
 import { describe, piecePalette } from "./piece-art";
@@ -34,6 +36,7 @@ export function Board(props: {
   pieceBrightness: number;
   pieceSize: number;
   game: Game;
+  moveGrade: EvaluatedPosition["quality"];
   played: boolean;
   input: "enabled" | "select" | "disabled" | (() => void);
   flipped: boolean;
@@ -102,6 +105,12 @@ export function Board(props: {
   function center(index: number) {
     return squareCenter(orient(index, props.flipped));
   }
+
+  const badge = createMemo(() => {
+    const move = props.game.lastMove;
+    if (!props.moveGrade || !move || pending()) return;
+    return { ...center(move.to), quality: props.moveGrade };
+  });
 
   const [scene, setScene] = createSignal<Scene>();
   const angle = () => props.tilt * Math.PI / 180;
@@ -403,6 +412,7 @@ export function Board(props: {
                   const label = () => {
                     if (hidePieces()) return squareName(index());
                     let text = squareName(index()) + ", " + describe(piece());
+                    if (props.moveGrade && index() === props.game.lastMove?.to) text += ", " + props.moveGrade;
                     if (inPlayMode() && index() === props.game.checkedKing) text += ", in check";
                     if (index() === props.openingHint?.from) text += ", move from here";
                     if (index() === props.openingHint?.to) text += ", move here";
@@ -434,6 +444,15 @@ export function Board(props: {
             </div>
           )}
         </Index>
+        <Show when={badge()}>{grade => (
+          <span class={styles.badge} data-quality={grade().quality} aria-hidden="true"
+            style={{
+              left: Math.min(grade().x + .42, boardSize - .21) * 100 / boardSize + "%",
+              top: Math.max(grade().y - .42, .27) * 100 / boardSize + "%",
+            }}>
+            <MoveGradeIcon quality={grade().quality} />
+          </span>
+        )}</Show>
       </div>
       <Show when={training()}>
         <div class={styles.prompt} role="status" data-black={props.flipped}>

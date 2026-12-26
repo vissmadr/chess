@@ -180,7 +180,7 @@ export function createWoodpecker(
     onCleanup(() => setEnding(false));
     const showSetup = () => program() === null || creating();
     return (
-      <div class={game.stack} aria-busy={!!request()}>
+      <div class={`${game.stack} ${styles.controls}`} aria-busy={!!request()}>
         <Show when={error()}><ErrorNotice message={error()} /></Show>
         <Show when={!showSetup() && (program() === undefined || error())}>
           <button class={error() ? game.errorBorder : undefined} disabled={busy()} onClick={() => load()}>
@@ -210,28 +210,23 @@ export function createWoodpecker(
         <Show when={report()}>{data => (
           <>
             <Report program={data()} />
-            <details class={styles.details} onToggle={event => {
-              if (!event.currentTarget.open) setEnding(false);
-            }}>
-              <summary>Details</summary>
-              <div class={styles.mix}>
-                <For each={data().topics}>{topic => (
-                  <div><span>{topic.name}</span><strong>{topic.count}</strong></div>
-                )}</For>
-                <div><span>Started</span><strong>{new Date(data().started * 1000).toLocaleDateString()}</strong></div>
-                <div><span>Rating</span><strong>{data().min} – {data().max}</strong></div>
-              </div>
-              <Show when={data().next}>
-                <Show when={ending()} fallback={
-                  <button disabled={busy()} onClick={() => setEnding(true)}>End program</button>
-                }>
-                  <div class={game.pair}>
-                    <button onClick={() => setEnding(false)}>Cancel</button>
-                    <button class={styles.confirm} disabled={busy()} onClick={() => load({ end: data().id })}>Confirm</button>
-                  </div>
-                </Show>
+            <div class={styles.mix}>
+              <For each={data().topics}>{topic => (
+                <div><span>{topic.name}</span><strong>{topic.count}</strong></div>
+              )}</For>
+              <div><span>Started</span><strong>{new Date(data().started * 1000).toLocaleDateString()}</strong></div>
+              <div><span>Rating</span><strong>{data().min} – {data().max}</strong></div>
+            </div>
+            <Show when={data().next}>
+              <Show when={ending()} fallback={
+                <button disabled={busy()} onClick={() => setEnding(true)}>End program</button>
+              }>
+                <div class={game.pair}>
+                  <button onClick={() => setEnding(false)}>Cancel</button>
+                  <button class={styles.confirm} disabled={busy()} onClick={() => load({ end: data().id })}>Confirm</button>
+                </div>
               </Show>
-            </details>
+            </Show>
           </>
         )}</Show>
       </div>

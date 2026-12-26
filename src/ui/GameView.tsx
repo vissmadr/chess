@@ -7,6 +7,7 @@ import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, claimedDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
+import type { EvaluatedPosition } from "./evaluation/game-evaluation";
 import { Evaluation } from "./evaluation/Evaluation";
 import { drillAttempt, repertoireAttempt } from "./attempts";
 import { Board } from "./board/Board";
@@ -76,6 +77,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const game = createMemo(() => gameAt(cursor()));
   const [tool, setTool] = createSignal<Tool>("Settings");
   const shortcuts = createPanelShortcuts(!!props.profile, selectTool);
+  const [moveGrade, setMoveGrade] = createSignal<EvaluatedPosition["quality"]>();
   const [previewMove, setPreviewMove] = createSignal<Move>();
   const [gameFlipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
@@ -352,7 +354,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         {playerStrip(flipped() ? "white" : "black")}
         <Board tilt={settings.boardTilt()} on3DFailure={settings.fallback}
           config={settings.config()} pieceBrightness={settings.pieceBrightness()} pieceSize={settings.pieceSize()}
-          game={game()} flipped={flipped()} coordinates={coordinates()} onMove={play}
+          game={game()} moveGrade={moveGrade()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           played={history().played} input={boardAction() ?? boardInput()} editor={editor.board()}
           training={trainingCoordinates() ? trainer.board() : undefined}
           promotion={keyboard.promotion} preview={boardPreview()}
@@ -376,8 +378,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <openingBook.Status />
           <Show when={computer.failed()}><ErrorNotice message="Computer unavailable." /></Show>
         </Show>
-        <Evaluation line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
-          milliseconds={settings.milliseconds()} book={openingBook.book()} />
+        <Evaluation onGrade={setMoveGrade} line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
+          milliseconds={settings.analysisMs()} book={openingBook.book()} />
         <ToolPanel title="Puzzles">
           <practice.Controls />
           <practice.PuzzleControls />

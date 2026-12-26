@@ -41,8 +41,9 @@ function createSlider(key: string, min: number, fallback: number, max = 100, ste
 export function createSettings(defaults: BoardConfig, engines: Engines) {
   const savedEngine = readSetting(engineKey);
   const [engine, setEngine] = createSignal(engines.find(item => item.id === savedEngine) ?? engines[0]);
-  const time = createSlider("chess.calculationMs", 250, 500, 3000, 50);
-  const computer = createMemo(() => engine().configure(time.value()));
+  const moveTime = createSlider("chess.calculationMs", 250, 500, 3000, 50);
+  const analysisTime = createSlider("chess.analysisMs", 250, 1500, 3000, 50);
+  const computer = createMemo(() => engine().configure(moveTime.value()));
   const savedDifficulty = readSetting(difficultyKey);
   const savedIndex = computer().presets.findIndex(level => level.label === savedDifficulty);
   const [difficulty, setDifficulty] = createSignal(savedIndex < 0 ? computer().defaultIndex : savedIndex);
@@ -169,7 +170,8 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
               onInput={event => setDifficulty(event.currentTarget.valueAsNumber)}
               onChange={() => save(difficultyKey, preset().label)} />
           </label>
-          <Slider label="Calculation time" setting={time} unit=" ms" />
+          <Slider label="Bot move time" setting={moveTime} unit=" ms" />
+          <Slider label="Analysis time" setting={analysisTime} unit=" ms" />
         </section>
         <Show when={failed()}><ErrorNotice message="Could not save settings in this browser." /></Show>
       </ToolPanel>
@@ -177,7 +179,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   }
 
   return {
-    engine, milliseconds: time.value, config, Panel, unavailable, fallback, sounds,
+    engine, analysisMs: analysisTime.value, config, Panel, unavailable, fallback, sounds,
     boardTilt: () => use3D() ? tilt.value() : 0,
     playSearch: () => preset().search,
     endgameSearch: () => computer().endgameSearch,

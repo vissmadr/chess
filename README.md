@@ -18,7 +18,7 @@ The control panel reopens the last tab saved in your profile. Without a profile,
 | Explore | Opening moves and variations |
 | Coordinates | Timed practice and the session heat map |
 | Editor | Pieces, FEN and PGN |
-| Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation time |
+| Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation times |
 
 Selecting the active icon again keeps the current view open. Select **Evaluation** to return to the game controls. Switching tools pauses practice. With a local profile, **Programs** appears immediately after **Evaluation**. Local **Stats** stays fully expanded.
 
@@ -36,9 +36,9 @@ Press **1** through **9** to select a tool by its position from left to right. P
 
 With **Evaluation** open, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move. Leaving Evaluation turns off both bots. Endgames controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for computer moves, Endgames and Evaluation from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Bot move time** gives the computer 500 ms per move by default, including Endgames hints and replies. **Analysis time** gives Evaluation 1500 ms per position by default. Both sliders range from 250 to 3000 ms in 50 ms steps. The browser remembers your engine, difficulty and both times.
 
-**Settings → Engine → Difficulty** controls computer moves in Evaluation only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Settings → Engine → Difficulty** controls computer moves in Evaluation only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -91,7 +91,7 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 On the standard starting board, **Evaluation** shows the three most common approved book moves. The graph starts at **+0.21** for White, the [published Stockfish 16 evaluation at depth 50](https://www.scacco.it/data/attachments/12941/chess-960-yearbook-2025.pdf#page=18). The app converts that score to estimates of 22% White win, 61% draw and 17% Black win without running a search. Other starting positions, including puzzles and edited boards, show a score from White’s perspective and up to three suggested moves immediately.
 
-Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The gold line and shaded area start at the left edge before the first move. Each played move adds one graded dot to the graph. The graph grows upward when White gains ground and downward when Black does.
+Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. As you step through the game, the list keeps up to two rows visible on either side of the selected move. Color shows each move’s grade. The gold line and shaded area start at the left edge before the first move. Each played move adds one graded dot to the graph. The graph grows upward when White gains ground and downward when Black does.
 
 The bar below the graph estimates the chances of a White win, draw and Black win for the displayed board. Higher percentages use brighter text. When no score is available yet, the bar keeps its previous proportions and hides the percentages. The graph reserves space for at least ten individual moves.
 
@@ -103,7 +103,7 @@ Evaluation checks each move against the book for the position it was played from
 
 Both suggestion rows show approved moves when available and use engine suggestions otherwise. The graph and outcome bar use stored Stockfish evaluations at depth 16 for Book moves. When play leaves the book, the selected engine evaluates the positions before and after the move. This can update the preceding position’s score while its Book label stays in place. The percentages estimate the chances from the board position. Explore shows historical game results.
 
-The Evaluation move list and both rows of cards show a grade icon before each move. The cards use the same check (+) and checkmate (#) notation as the list. Two special grades can highlight the engine’s first choice wherever it appears. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
+The Evaluation move list and both rows of cards show a grade icon before each move. While Evaluation is open, the same icon appears at the upper right of the piece that just moved. It follows the selected move through history and stays hidden until the grade is ready. The cards use the same check (+) and checkmate (#) notation as the list. Two special grades can highlight the engine’s first choice wherever it appears. Steel blue **Great (!)** means the next best move would have cost at least 10 percentage points of expected score. Teal **Brilliant (!!)** means the opponent could take the moved piece and gain at least two pawns’ worth of material even after an immediate recapture. A sacrifice can qualify even if the opponent declined it. Both grades require a competitive position and a scored alternative that isn’t already clearly winning. These are local estimates independent of player rating.
 
 Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mistake** and red **Blunder**. The gold-bordered card on the left shows the played move and its grade. When there are no approved book moves and the engine ranked another move first, the next card shows that choice with its **Best**, **Great** or **Brilliant** grade. The remaining slots show close alternatives in engine order, even when you played the best move. A **Good** alternative costs less than five percentage points of expected score compared with the best move. If only one move meets that standard, it stands alone.
 
@@ -111,11 +111,11 @@ Evaluation uses the engine’s ranking from before your move. For **Book** sugge
 
 The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its first choice and any **Good** alternatives that match its mate status. Rewinding to the standard starting position restores the opening suggestions and starting percentages while keeping the graded move list and graph available for navigation. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
 
-A ranked move keeps the same grade in the preview, played card, move list and graph. The next search can update the graph height and outcome percentages while the grade stays fixed. For a move outside the ranking, the alternatives appear first. Evaluation uses the resulting position’s score to grade that move once the search finishes.
+A ranked move keeps the same grade in the preview, played card, move list and graph. The graph and outcome bar use the score from that ranking. Playing the engine’s first choice preserves the displayed advantage, even if the next search estimates a different centipawn score. A forced mate, forced draw or game result takes precedence. For a move outside the ranking, the alternatives appear first. Evaluation uses the resulting position’s score to grade that move once the search finishes.
 
 Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks a search on an ungraded move. Known grades stay visible while the engine searches for replies. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
-Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
+Changing the engine or **Analysis time** in **Settings** clears cached results for the next review. Changing **Bot move time** keeps those results. Close the panel to pause and reopen it to resume with the scores already calculated.
 
 ## Explore
 
@@ -168,7 +168,7 @@ The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring th
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. With defenders left, a queen or rook promotion finishes the exercise if the selected engine finds a forced mate for White and Black cannot immediately capture the promoted piece or claim a draw. Unresolved races stay in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-Hints and replies use the engine and **Calculation time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. A timed search can still miss a forced result.
+Hints and replies use the engine and **Bot move time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. A timed search can still miss a forced result.
 
 ## Coordinates
 
@@ -247,7 +247,7 @@ The default set has 700 positions rated 500–1500, split evenly between White a
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
 - Switch to **Puzzles** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
-Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set of repertoire middlegames and endgames. To stop early, choose **Details → End program → Confirm**. Results stay in Stats. Starting another program replaces the pass comparison.
+Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set of repertoire middlegames and endgames. To stop early, choose **End program → Confirm** at the bottom of Programs. Results stay in Stats. Starting another program replaces the pass comparison.
 
 ## Local progress
 
@@ -267,7 +267,7 @@ The app remembers the last file in `CHESS_PROFILE_PATH` in the project’s Git-i
 
 Keep personal profiles outside the public repository. Copy the JSON file to back up your training history, review schedule and program progress. Chess converts older profiles to the compact format on the next save. Each table lists its columns once, followed by one line per record.
 
-Programs keep the puzzle IDs in order, with the original ratings and topics. Chess looks up each position and solution in `data/puzzles.sqlite` when you reach it. Keep the catalog for an active program. If a replacement catalog lacks a puzzle, restore the original catalog and choose **Reload program**, or end the program under **Details**. Stats works without the catalog.
+Programs keep the puzzle IDs in order, with the original ratings and topics. Chess looks up each position and solution in `data/puzzles.sqlite` when you reach it. Keep the catalog for an active program. If a replacement catalog lacks a puzzle, restore the original catalog and choose **Reload program**, or choose **End program**. Stats works without the catalog.
 
 ### Reading Stats
 

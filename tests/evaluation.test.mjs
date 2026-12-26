@@ -412,9 +412,9 @@ test("12...Qxf5 has one grade in the reply, correction, played card and history"
     }
     results.set(before, moves);
     assert.equal(review().quality, "Great");
-    assert.equal(review().score, repliesFirst ? "+1.00" : "−3.50");
+    assert.equal(review().score, "−3.50");
     results.set(after, result(after, -50));
-    assert.equal(review().score, "−0.50");
+    assert.equal(review().score, "−3.50");
     assert.equal(review().quality, "Great");
     assert.deepEqual(reviewCards(before, after.lastMove, review(), moves, openings)[0], expected);
 
@@ -425,12 +425,37 @@ test("12...Qxf5 has one grade in the reply, correction, played card and history"
   }
 });
 
-test("every suggested rank keeps its grade when the next search changes the position score", () => {
+test("5.Ng5 loses ground and best reply 5...O-O preserves the advantage through the next search", () => {
+  const line = readPgn("1.e4 d6 2.Nf3 Nf6 3.Nc3 g6 4.Bc4 Bg7 5.Ng5 O-O 6.h4 *");
+  const [before, knight, castle, pawn] = line.slice(8);
+  const replies = [candidate(knight, "e8g8", -50), candidate(knight, "e7e6", -40)];
+  assert.deepEqual(replyCards(knight, replies, openings)[0], { label: "O-O", quality: "Best" });
+
+  for (const ranked of [false, true]) {
+    const choices = [candidate(before, "d2d4", 50)];
+    if (ranked) choices.push(candidate(before, "f3g5", -60));
+    const results = new WeakMap([[before, choices], [knight, replies]]);
+    const review = () => reviewLine(line, results, openings).positions.slice(8);
+    const [start, mistake, best] = review();
+    assert.equal(mistake.quality, "Mistake");
+    assert.ok(mistake.advantage < start.advantage);
+    assert.deepEqual(best, { ...mistake, quality: "Best" });
+
+    results.set(castle, [candidate(castle, "d2d4", 0)]);
+    results.set(pawn, result(pawn, -120));
+    assert.deepEqual(review().slice(1), [mistake, best, {
+      score: "−1.20", quality: "Mistake", outcomes: [9, 36], advantage: -27,
+    }]);
+  }
+});
+
+test("every suggested rank keeps its grade and score when the next search disagrees", () => {
   const start = createGame();
   for (const before of [start, play(start, "e2e4")]) {
     const white = before.position.turn === "white";
     const choices = white ? ["e2e4", "d2d4", "g1f3"] : ["e7e5", "c7c5", "g8f6"];
     const moves = choices.map((move, i) => candidate(before, move, i * (white ? -10 : 10)));
+    const scores = white ? ["0.00", "−0.10", "−0.20"] : ["0.00", "+0.10", "+0.20"];
     const replies = replyCards(before, moves);
     assert.deepEqual(replies.map(card => card.quality), ["Best", "Good", "Good"]);
     for (const [i, move] of choices.entries()) {
@@ -439,6 +464,7 @@ test("every suggested rank keeps its grade when the next search changes the posi
       const cards = () => {
         const position = reviewLine([before, after], results).positions[1];
         assert.equal(position.quality, replies[i].quality);
+        assert.equal(position.score, scores[i]);
         return reviewCards(before, after.lastMove, position, moves);
       };
       const expected = [replies[i], ...replies.filter((_, rank) => rank !== i)];
@@ -744,6 +770,7 @@ test("a forced win found later keeps the close alternatives from the original ra
   const moves = [candidate(before, "e2e4", 900), candidate(before, "d2d4", 890)];
   const results = new WeakMap([[before, moves], [after, [{ move: after.moves[0], mate: true, score: 3 }]]]);
   const position = reviewLine([before, after], results).positions[1];
+  assert.equal(position.score, "+M3");
   assert.deepEqual(reviewCards(before, after.lastMove, position, moves), [
     { label: "e4", quality: "Best" }, { label: "d4", quality: "Good" },
   ]);

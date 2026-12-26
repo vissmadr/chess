@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, Index, mapArray, on, onCleanup,
 import type { Evaluate, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
+import type { EvaluatedPosition } from "./game-evaluation";
 import { replyCards, reviewCards, reviewLine, reviewSearches, startingEvaluation } from "./game-evaluation";
 import { ErrorNotice } from "../ErrorNotice";
 import { MoveList } from "../History";
@@ -14,6 +15,7 @@ import styles from "./Evaluation.module.css";
 
 export function Evaluation(props: HistoryProps & {
   evaluate: Evaluate;
+  onGrade: (quality: EvaluatedPosition["quality"]) => void;
   milliseconds: number;
   book: OpeningBook | null | undefined;
 }) {
@@ -37,6 +39,8 @@ export function Evaluation(props: HistoryProps & {
     return display;
   });
   const position = () => displayPositions()[props.cursor];
+
+  createEffect(() => props.onGrade(position()?.quality));
 
   const cards = createMemo(() => {
     const game = selected();
