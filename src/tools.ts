@@ -1,13 +1,12 @@
 export const tools = [
-  { title: "Editor", icon: "editor" },
   { title: "Evaluation", icon: "evaluation" },
-  { title: "Puzzles", icon: "puzzle" },
   { title: "Programs", icon: "programs" },
+  { title: "Puzzles", icon: "puzzle" },
   { title: "Endgames", icon: "endgame" },
-  { title: "Explore", icon: "book" },
   { title: "Repertoire", icon: "repertoire" },
+  { title: "Explore", icon: "book" },
   { title: "Coordinates", icon: "coordinates" },
-  { title: "Analysis", icon: "analysis" },
+  { title: "Editor", icon: "editor" },
   { title: "Settings", icon: "settings" },
 ] as const;
 

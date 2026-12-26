@@ -8,12 +8,13 @@ const selfPlayPauseMs = 1000;
 export function createComputer(
   playSearch: () => EngineSearch,
   game: () => Game,
+  atEnd: () => boolean,
   canToggle: () => boolean,
   record: (next: Game) => void,
 ) {
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
   const [failed, setFailed] = createSignal(false);
-  const searching = createMemo(() => canToggle() && automatic()[game().position.turn]);
+  const searching = createMemo(() => atEnd() && canToggle() && automatic()[game().position.turn]);
 
   function stop() {
     setAutomatic({ white: false, black: false });

@@ -1,4 +1,4 @@
-import { readGames, writePgn } from "../pgn.ts";
+import { readPgn, writePgn } from "../pgn.ts";
 import { createGame, pieceAt, remainingCastlingRights, toFen, writeSquare } from "../rules/index.ts";
 import type { BoardSquares, Game, Piece } from "../rules/index.ts";
 
@@ -30,14 +30,13 @@ export function editFen(original: EditorDraft, position: Position, fen = toFen(p
 }
 
 export function editPgn(draft: EditorDraft, pgn: string): EditorDraft {
-  let game;
+  let line: readonly Game[];
   try {
-    [game] = readGames(pgn, "single");
+    line = readPgn(pgn);
   } catch {
     return { ...draft, pgn, invalid: "pgn" };
   }
-  if (!game) throw new Error("Missing PGN game.");
-  return editorDraft(game.line, pgn);
+  return editorDraft(line, pgn);
 }
 
 export function placePiece(position: Position, index: number, tool: Piece | null): Position {

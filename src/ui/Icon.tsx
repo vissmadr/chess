@@ -19,7 +19,6 @@ const paths = {
   next: "M9 5l7 7-7 7",
   last: "M18 5v14M6 5l7 7-7 7",
   undo: "M9 4L3 10l6 6M4 10h10q7 0 7 6v3",
-  analysis: "M2 12h2m4 0h8m4 0h2M4 7h4v10H4zM16 7h4v10h-4zM8 5v14M16 5v14",
   evaluation: "M3 4v16h18M6 14l5-6 4 4 6-8",
   repertoire: "M6 8v8m0-3h6q6 0 6-5M3 3h6v5H3zM3 16h6v5H3zM15 3h6v5h-6z",
   settings: "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",

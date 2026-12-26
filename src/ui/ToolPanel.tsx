@@ -7,7 +7,7 @@ import styles from "./GameView.module.css";
 
 type SelectTool = (tool: Tool) => void;
 
-const toolKeys = "1234567890";
+const toolKeys = "123456789";
 const PanelsContext = createContext<() => Tool>();
 
 function useSelectedTool() {

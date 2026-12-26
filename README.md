@@ -1,6 +1,6 @@
 # Chess
 
-Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor, evaluation, analysis, openings and endgames work on static hosting. Puzzle search uses a small Node.js API with SQLite.
+Play chess locally with a friend or against a computer in your browser. SolidJS handles the interface and Vite builds the app. All moves are computed in the browser. The board, editor, evaluation, openings and endgames work on static hosting. Puzzle search uses a small Node.js API with SQLite.
 
 ## Playing
 
@@ -10,18 +10,17 @@ The control panel reopens the last tab saved in your profile. Without a profile,
 
 | Icon | Controls |
 | --- | --- |
-| Editor | Pieces, FEN and PGN |
 | Evaluation | Game review and position evaluation |
-| Puzzles | Free practice and scheduled reviews |
 | Programs | Woodpecker training with a local profile |
+| Puzzles | Free practice and scheduled reviews |
 | Endgames | Randomized practice as White with hints |
-| Explore | Opening moves and variations |
 | Repertoire | Practice opening lines as White or Black |
+| Explore | Opening moves and variations |
 | Coordinates | Timed practice and the session heat map |
-| Analysis | Review games and practice missed chances |
+| Editor | Pieces, FEN and PGN |
 | Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation time |
 
-Selecting the active icon again keeps the current view open. Select **Evaluation** to return to the game controls. Switching tools pauses practice. With a local profile, **Programs** appears immediately after **Puzzles**. Local **Stats** stays fully expanded.
+Selecting the active icon again keeps the current view open. Select **Evaluation** to return to the game controls. Switching tools pauses practice. With a local profile, **Programs** appears immediately after **Evaluation**. Local **Stats** stays fully expanded.
 
 In **Settings**, click the rightmost square in the color row to switch between **2D** (default) and **3D** without changing the position. **Board tilt** below **Night light** sets the 3D view from 22° to 42° away from overhead. You can set the angle while playing in 2D. The browser remembers the style and angle. The 3D renderer loads on demand and switches back to 2D with a notice if WebGL 2 is unavailable or the graphics context is lost.
 
@@ -33,11 +32,11 @@ Raise **Night light** to warm the entire page, including the board, panels and b
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN or PGN.
 
-Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
+Press **1** through **9** to select a tool by its position from left to right. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
-With **Evaluation** open, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move. Leaving Evaluation or navigating history turns off both bots. Endgames controls its own replies.
+With **Evaluation** open, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move. Leaving Evaluation turns off both bots. Endgames controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for computer moves, Endgames and Evaluation from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Analysis uses the selected engine with its own report timing.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for computer moves, Endgames and Evaluation from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time.
 
 **Settings → Engine → Difficulty** controls computer moves in Evaluation only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
@@ -55,7 +54,7 @@ When a pawn reaches the last rank, choose a piece from the picker. The queen sit
 
 Each player’s strip shows pieces captured since the first displayed position. The player ahead also sees the material difference. The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. To restore the starting position, open **Editor**, choose **Initial** and switch to **Evaluation**.
 
-Click any move to see the position after it. In Evaluation, drag along the graph to change positions. Practice panels with a move list also have four history buttons. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Evaluation** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
+Click any move to see the position after it. In Evaluation, drag along the graph to change positions. Practice panels with a move list also have four history buttons. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Evaluation** closed or the move field focused. While you review earlier positions, bots keep their assignments and pause. They resume when you return to the latest position or play a move that replaces the remaining moves.
 
 In Endgames, **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
 
@@ -117,22 +116,6 @@ A ranked move keeps the same grade in the preview, played card, move list and gr
 Evaluation scores up to eight positions at once, depending on how many processors the browser reports. You can keep playing or select any move while the engine runs. A spinning ring marks a search on an ungraded move. Known grades stay visible while the engine searches for replies. Muted moves and hollow graph markers are waiting for grades. Colors and suggestions appear as each move is graded.
 
 Changing the engine or calculation time in **Settings** clears cached results for the next review. Close the panel to pause and reopen it to resume with the scores already calculated.
-
-## Analysis
-
-Open **Analysis** and paste a game or move list into **PGN or FEN**, then choose **Import PGN**. You can also choose a color for the current game or use **Import PGN / report** to open a local file.
-
-For a single position, paste a six-field FEN and choose **Open in Evaluation**. This replaces the current board and move history. A report needs moves to review.
-
-A standard PGN can contain up to 50 games, 8,000 half-moves and 2 MB. Select your player name to follow both colors. The player list puts the most frequent names first and selects the first one. Repeated game links count once.
-
-Choose **1 s** or **2 s** (default) per position, then **Build report**. Keep Analysis open until the report is ready. Closing setup cancels a running search. For imported games **Save report** downloads `analysis.json` with the original PGN, player selection and evaluations. Reopen it with **Import PGN / report** to skip engine searches. Files stay local. Analysis never contacts a chess site or updates profile Stats.
-
-- **Patterns** lists situations with missed chances in at least three games. Each count compares affected games with games where the situation occurred. Opening groups include repeated positions, moves you played or missed, and responses to captures, checks, queen moves, pawn advances and newly attacked pieces. Only **Same position** requires the same board. One move can appear in several groups. A suggested move applies to its example position. Select a pattern to practice it.
-- **Results** shows final results by side and for games that reached each phase. Positions through move ten count as openings unless already in an endgame. Endgames have at most four pieces besides kings and pawns. A lead starts at 60% estimated score. A decision returning it to 50% or less counts once per phase, even in a game you won. Finishing behind means ending the phase at 40% or less. These are engine estimates, and a difficult position can still be saved.
-- **Practice** shows missed chances out of moves with a choice. A miss costs at least five percentage points of estimated score. Middlegame and endgame patterns require ten. The suggested focus is the phase with the largest average estimated loss per decision. Select a phase or goal for targeted practice, or use **Start practice** for up to five positions.
-
-Play on the board or type a move. A wrong answer returns the piece and closes any promotion picker so you can try again. **Hint** identifies a piece and **Show move** reveals the engine choice. After a solve, the panel shows the engine response to your original move. **S** builds the report, starts a set or advances after a solve. **Skip** keeps an exercise available. **Back to report** restores your previous board. The solved count stays in the tab until replaced or reloaded.
 
 ## Explore
 

@@ -21,7 +21,7 @@ export function material(game: Game, start: Game) {
   }
 
   const captures: Piece[] = [];
-  // Puzzle and Analysis starts may have earlier moves outside the displayed line.
+  // Puzzle starts may have earlier moves outside the displayed line.
   for (let current = game; current !== start && current.previous; current = current.previous) {
     const square = current.lastMove?.capture;
     if (square === undefined) continue;

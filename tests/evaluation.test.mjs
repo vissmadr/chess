@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { readGames } from "../src/pgn.ts";
+import { readPgn } from "../src/pgn.ts";
 import { applyMove, claimDraw, createGame, lastMoveText, uci } from "../src/rules/index.ts";
 import { isStandardStart, replyCards, reviewCards, reviewLine, reviewSearches, startingEvaluation } from "../src/ui/evaluation/game-evaluation.ts";
 import { book as openings } from "./opening-fixtures.mjs";
@@ -394,7 +394,7 @@ test("a book endpoint searches once for replies and keeps its stored evaluation 
 });
 
 test("12...Qxf5 has one grade in the reply, correction, played card and history", () => {
-  const [{ line }] = readGames(`1.Nf3 Nc6 2.g3 Nf6 3.Bg2 e5 4.d3 Bc5 5.O-O O-O 6.Nbd2 b6
+  const line = readPgn(`1.Nf3 Nc6 2.g3 Nf6 3.Bg2 e5 4.d3 Bc5 5.O-O O-O 6.Nbd2 b6
     7.c3 Bb7 8.b4 Bd6 9.Nh4 Qc8 10.Nc4 Be7 11.Nf5 d5 12.Nxe5 Qxf5 13.d4 Nxe5 *`);
   const before = line[23];
   const after = line[24];

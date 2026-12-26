@@ -43,7 +43,7 @@ export function Evaluation(props: HistoryProps & {
     const current = position();
     if (!game || !current || props.book === undefined) return;
     if (!props.cursor && start()) return reviewCards(game, null, current, [], props.book ?? undefined);
-    // A puzzle or an Analysis exercise can start after a setup move outside this line.
+    // A puzzle can start after a setup move outside this line.
     const before = props.line[props.cursor - 1] ?? game;
     const move = props.cursor ? game.lastMove : null;
     const candidates = results().get(before) ?? [];

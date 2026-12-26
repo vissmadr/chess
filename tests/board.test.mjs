@@ -322,13 +322,13 @@ test("editor drops replace identical pieces and work on incomplete drafts", () =
 test("the editor replays one PGN main line and exports the displayed moves through mate", () => {
   const start = editorDraft([createGame()]);
   assert.equal(start.pgn, "");
-  const draft = editPgn(start, "1.f3 e5 (1...d5) 2.g4 Qh4# 0-1");
+  const draft = editPgn(start, "1.f3 {[%clk 0:05:00]} e5 (1...d5 (1...c5)) 2.g4?? $4 ; comment\r2...Qh4# 0-1");
   assert.equal(draft.invalid, null);
   assert.equal(draft.line.length, 5);
   assert.equal(draft.fen, toFen(play(createGame(), "f2f3", "e7e5", "g2g4", "d8h4").position));
   assert.equal(editorDraft(draft.line).pgn, "1. f3 e5 2. g4 Qh4# 0-1");
   assert.equal(editorDraft(draft.line.slice(0, 4)).pgn, "1. f3 e5 2. g4 *");
-  for (const text of ["1. e5", "1. e4 * 1. d4 *", "1. e4 ("]) {
+  for (const text of ["1. e5", "1.e4* 1.d4*", '1.e4 [Event "Second"] 1.d4', "1. e4 ("]) {
     const invalid = editPgn(draft, text);
     assert.equal(invalid.invalid, "pgn");
     assert.equal(invalid.pgn, text);

@@ -1,6 +1,5 @@
 export { boardSize, files, pieceAt, squareName, writeSquare } from "./board-position.ts";
 export type { BoardSquares, Piece, Rank } from "./board-position.ts";
-export { isAttacked } from "./moves.ts";
 export { startingFen, toFen } from "./fen.ts";
 export { applyMove, applyUciMove, claimDraw, claimedDraw, createGame, drawClaim } from "./game.ts";
 export type { Game } from "./game.ts";

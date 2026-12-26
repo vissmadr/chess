@@ -7,8 +7,6 @@ import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, claimedDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
-import { createAnalysis } from "./analysis/Analysis";
-import type { AnalysisStep } from "./analysis/Analysis";
 import { Evaluation } from "./evaluation/Evaluation";
 import { drillAttempt, repertoireAttempt } from "./attempts";
 import { Board } from "./board/Board";
@@ -52,8 +50,7 @@ type HistoryState = Readonly<{
   session?:
     | { kind: "drill"; selection: DrillSession; finish: () => void }
     | { kind: "puzzle"; solution: Solution }
-    | { kind: "opening"; training: TrainingLine; finish: () => void }
-    | { kind: "analysis"; step: AnalysisStep; previous: { history: HistoryState; flipped: boolean } };
+    | { kind: "opening"; training: TrainingLine; finish: () => void };
 }>;
 
 export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; engines: Engines }) {
@@ -99,25 +96,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const openingsVisible = () => tool() === "Repertoire";
   const drillsVisible = () => tool() === "Endgames";
-  const activeAnalysis = createMemo(() => {
-    const current = session();
-    if (tool() === "Analysis" && current?.kind === "analysis") return current.step;
-  });
-  const analysis = createAnalysis(() => settings.engine().evaluate, line, bottom, activeAnalysis, step => {
-    const current = session();
-    const previous = current?.kind === "analysis" ? current.previous : { history: history(), flipped: flipped() };
-    navigate({ line: [step.item.game], cursor: 0, session: { kind: "analysis", step, previous } });
-    setFlipped(step.item.game.position.turn === "black");
-  }, () => {
-    const current = session();
-    if (current?.kind !== "analysis") throw new Error("Missing analysis session.");
-    navigate(current.previous.history);
-    setFlipped(current.previous.flipped);
-  }, position => {
-    loadLine([position]);
-    selectTool("Evaluation");
-  });
-  const practicing = () => !!activeAnalysis() || puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
+  const practicing = () => puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
   const endGame = createMemo(() => {
     const current = session();
     if (drillsVisible() && current?.kind === "drill") return current.selection;
@@ -142,7 +121,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const boardInput = createMemo(() => {
     if (trainingCoordinates()) return trainer.canAnswer() ? "enabled" : "disabled";
     if (editor.unlocked()) return "enabled";
-    if (activeAnalysis() && (cursor() || analysis.solved())) return "disabled";
     if (drillsVisible() && !activeDrill()) return "disabled";
     if (game().result || drills.result() || (activeOpening() && openingBook.book() === undefined)) return "disabled";
     if (opponentTurn() || scheduledReply()) return "select";
@@ -163,7 +141,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const boardPreview = createMemo(() => {
     if (!trainingCoordinates()) return keyboard.preview() ?? drills.hintMove() ?? previewMove();
   });
-  const computer = createComputer(settings.playSearch, game,
+  const computer = createComputer(settings.playSearch, game, atEnd,
     () => tool() === "Evaluation" && !promoting() && !!game().moves.length,
     next => record(next, true));
   const players = createMemo(() => material(game(), gameAt(0)));
@@ -235,7 +213,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   function navigate(next: HistoryState) {
-    computer.stop();
     keyboard.clear();
     setFeedback(undefined);
     setHistory({ ...next, played: false });
@@ -251,7 +228,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     Puzzles: practice.startOrAdvance,
     Programs: practice.startOrAdvance,
     Repertoire: openings.startOrAdvance,
-    Analysis: analysis.shortcut,
   };
   const retry: Partial<Record<Tool, () => void>> = {
     Endgames: drills.retry,
@@ -302,13 +278,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!next) return false;
     if (!openings.accept(move)) return false;
     keyboard.clear();
-    const answer = analysis.answer(next);
-    if (answer === "failure") {
-      setFeedback(answer);
-      return false;
-    }
     record(next);
-    if (answer) setFeedback(answer);
     return true;
   }
 
@@ -449,7 +419,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
               cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} />
           )}</Show>
         </ToolPanel>
-        <analysis.Panel />
         <settings.Panel />
         <Show when={settings.unavailable()}>
           <ErrorNotice message="3D board unavailable. Switched to 2D." />
