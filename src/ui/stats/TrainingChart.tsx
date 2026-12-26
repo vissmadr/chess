@@ -1,8 +1,6 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { accuracy } from "../../progress.ts";
 import type { Period, TrainingBar } from "../../progress.ts";
-import { createStatsPopup } from "./stats-popup";
-import popupStyles from "./StatsPopup.module.css";
 import styles from "./TrainingChart.module.css";
 
 const chartTitles = {
@@ -61,7 +59,19 @@ export function TrainingChart(props: { bars: TrainingBar[]; period: Period; kind
   const axis = createMemo(() => scale(Math.max(...bars().map(bar => bar.total)) || emptyScale()));
   const interval = () => allTime() ? "All-time" : props.period === "Today" ? "Hourly" : "Daily";
   const title = () => interval() + " " + chartTitles[props.kind];
-  const popup = createStatsPopup<ReturnType<typeof describe>>();
+
+  type Bar = ReturnType<typeof describe>;
+  const [preview, setPreview] = createSignal<Bar>();
+  const [pinned, setPinned] = createSignal<Bar>();
+
+  function dismiss(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    setPreview(undefined);
+    setPinned(undefined);
+  }
+
+  document.addEventListener("keydown", dismiss);
+  onCleanup(() => document.removeEventListener("keydown", dismiss));
 
   return (
     <section class={styles.chart} data-kind={props.kind} data-hourly={props.period === "Today"} role="group" aria-label={title()}>
@@ -72,9 +82,26 @@ export function TrainingChart(props: { bars: TrainingBar[]; period: Period; kind
       )}</For>
       <div class={styles.plot}>
         <For each={bars()}>{(bar, index) => {
-          const { visible, handlers } = popup(bar);
+          const visible = () => (preview() ?? pinned()) === bar;
+          function leave() {
+            if (preview() === bar) setPreview(undefined);
+          }
           return (
-            <button {...handlers} aria-expanded={visible()} aria-label={bar.description}>
+            <button aria-expanded={visible()} aria-label={bar.description}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true });
+                setPreview(undefined);
+                setPinned(previous => previous === bar ? undefined : bar);
+              }}
+              onPointerEnter={event => {
+                if (event.pointerType !== "touch") setPreview(bar);
+              }}
+              onPointerLeave={leave}
+              onFocus={() => setPreview(bar)}
+              onBlur={() => {
+                leave();
+                if (pinned() === bar) setPinned(undefined);
+              }}>
               <Show when={bar.total}>
                 <span class={styles.bar} style={{ height: bar.total / axis().max * 100 + "%" }}>
                   <Show when={bar.correct}><i style={{ flex: bar.correct, background: "var(--correct)" }} /></Show>
@@ -85,7 +112,7 @@ export function TrainingChart(props: { bars: TrainingBar[]; period: Period; kind
                 <span class={styles.label}>{bar.tick}</span>
               </Show>
               <Show when={visible()}>
-                <span class={popupStyles.popup} data-left={index() >= Math.floor(bars().length / 2)} aria-hidden="true">
+                <span class={styles.popup} data-left={index() >= Math.floor(bars().length / 2)} aria-hidden="true">
                   <strong>{bar.label}</strong>
                   <span>{bar.result}</span>
                   <Show when={bar.missedLabel}><span>{bar.missedLabel}</span></Show>

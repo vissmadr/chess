@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, Index, mapArray, on, onCleanup,
 import type { Evaluate, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
-import { atStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "./game-evaluation";
+import { isStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "./game-evaluation";
 import { ErrorNotice } from "../ErrorNotice";
 import { MoveList } from "../History";
 import type { HistoryProps } from "../History";
@@ -27,12 +27,14 @@ export function Evaluation(props: HistoryProps & {
     return reviewLine(line, results(), props.book);
   });
   const selected = () => props.line[props.cursor];
-  const standardStart = createMemo(() => open() && atStandardStart(props.line, 0));
+  const standardStart = createMemo(() => open() && isStandardStart(props.line[0]));
   const atStart = () => standardStart() && props.cursor === 0;
   const graphPositions = createMemo(() => {
     const positions = review().positions;
     if (!standardStart() || !count()) return positions;
-    return [{ quality: undefined, advantage: 0 }, ...positions.slice(1)];
+    const graph = positions.slice();
+    graph[0] = { quality: undefined, advantage: 0 };
+    return graph;
   });
   const position = () => review().positions[props.cursor];
   function bookForMove(index: number) {
@@ -53,7 +55,7 @@ export function Evaluation(props: HistoryProps & {
   });
   const replies = createMemo(() => {
     const game = selected();
-    if (!game || !props.cursor || game.result || !position()?.quality) return [];
+    if (!game || !props.cursor || !position()?.quality) return [];
     // The last book position gets a live search when the recorded line leaves theory.
     const replyIndex = Math.min(props.cursor + 1, count());
     return replyCards(game, results().get(game) ?? [], bookForMove(replyIndex));

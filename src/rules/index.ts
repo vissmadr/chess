@@ -2,7 +2,7 @@ export { boardSize, files, pieceAt, squareName, writeSquare } from "./board-posi
 export type { BoardSquares, Piece, Rank } from "./board-position.ts";
 export { isAttacked } from "./moves.ts";
 export { startingFen, toFen } from "./fen.ts";
-export { applyMove, applyUciMove, claimDraw, createGame, drawClaim } from "./game.ts";
+export { applyMove, applyUciMove, claimDraw, claimedDraw, createGame, drawClaim } from "./game.ts";
 export type { Game } from "./game.ts";
 export { findUciMove, lastMoveText, notation, uci } from "./notation.ts";
 export { matchingMoves, movePrefixLength } from "./move-input.ts";

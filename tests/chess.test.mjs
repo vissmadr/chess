@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { parseFen, startingFen } from "../src/rules/fen.ts";
 import {
-  applyMove, applyUciMove, claimDraw, createGame, drawClaim, lastMoveText, matchingMoves, movePrefixLength,
+  applyMove, applyUciMove, claimDraw, claimedDraw, createGame, drawClaim, lastMoveText, matchingMoves, movePrefixLength,
   notation, squareName, toFen, uci,
 } from "../src/rules/index.ts";
 import { moveOptions } from "../src/rules/moves.ts";
@@ -60,7 +60,7 @@ test("FEN fullmove numbers stay exact across Black's move", () => {
   assert.deepEqual(parseFen(fen), next.position);
 });
 
-test("illegal input is rejected and undo preserves the entire prior position", () => {
+test("illegal input is rejected and moves preserve the entire prior position", () => {
   const start = createGame();
   for (const move of [{ from: 12, to: 28 }, { from: 52, to: 28 }, { from: 52, to: 36, promotion: "r" }]) {
     assert.equal(applyMove(start, move), null);
@@ -227,7 +227,8 @@ test("threefold repetition is claimable and fivefold is automatic", () => {
   const drawn = claimDraw(before);
   assert.equal(drawn.position, before.position);
   assert.equal(drawn.previous, before.previous);
-  assert.equal(drawn.beforeClaim, before);
+  assert.equal(claimedDraw(before), false);
+  assert.equal(claimedDraw(drawn), true);
   assert.equal(lastMoveText(drawn), lastMoveText(before));
   const third = play(before, "f6g8");
   assert.equal(third.result, null);
@@ -242,6 +243,8 @@ test("50 and 75 moves are separate thresholds and mate takes precedence", () => 
   assert.ok(drawClaim(start(99)).intended);
   assert.deepEqual(drawClaim(start(100)), { reason: "Fifty-move rule", intended: null });
   assert.equal(start(150).result, "75-move rule");
+  assert.equal(claimedDraw(start(150)), false);
+  assert.equal(claimedDraw(claimDraw(start(100))), true);
   assert.equal(play(start(149), "g6g7").result, "Checkmate");
   const onlyPawnMoves = createGame("8/8/8/8/8/8/P1k5/K7 w - - 99 50");
   assert.ok(onlyPawnMoves.moves.length);

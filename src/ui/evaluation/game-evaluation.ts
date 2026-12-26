@@ -173,15 +173,14 @@ function playedScore(game: Game, candidates: readonly Candidate[]) {
   return { ...candidate, score: candidate.score - side };
 }
 
-export function atStandardStart(line: readonly Game[], cursor: number) {
-  const first = line[0];
-  return cursor === 0 && !!first && toFen(first.position) === startingFen;
+export function isStandardStart(game: Game | undefined) {
+  return !!game && toFen(game.position) === startingFen;
 }
 
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonly Candidate[]>, book?: OpeningBook | null) {
   const positions: EvaluatedPosition[] = [];
   const pending = new Set<Game>();
-  if (line.length === 1 && atStandardStart(line, 0)) {
+  if (line.length === 1 && isStandardStart(line[0])) {
     return { positions, pending, lastBook: 0 };
   }
   const opening: number[] = [];

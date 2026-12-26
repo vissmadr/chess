@@ -1,6 +1,6 @@
-# Project review · 24 December 2026
+# Project review · 26 December 2026
 
-Started at `7d17027` with a clean working tree. On the next pass, rebuild the inventory from tracked and untracked project files, clear the checkmarks and record the starting commit. Resume at unchecked files and reconcile additions and deletions against Git before signing off.
+Inventory taken at `cb6b070`. On the next pass, rebuild the inventory from tracked and untracked project files, clear the checkmarks and record the starting commit. Resume at unchecked files and reconcile additions and deletions against Git before signing off.
 
 For each directory, identify its owner and callers. Trace imports, public exports, data formats, CSS selectors, settings, documentation links and test fixtures back to active behavior. Remove obsolete paths and redundant tests together with their callers. Preserve supported profile data and cover the behavior that replaces deleted paths.
 
@@ -10,15 +10,15 @@ Scope includes project files, generated opening data and vendored assets. Exclud
 
 ## Findings and verification
 
-All 146 files matched the final Git inventory. The review combined source inspection, tracing callers and automated checks. Generated data, the lockfile and vendored code were checked through their formats, rebuilds or consumers.
+Reviewed 168 files from the starting inventory. Three modules were removed. All 165 remaining files match the working tree inventory below. Each checkmark records review, including files that needed no edits.
 
-- **Root and docs** — Checked package scripts, the 105 lockfile records, installed direct dependencies, TypeScript scope, Vite hooks, module reachability, named imports, CSS module references and local Markdown links. The remaining two dependency cycles involve type-only imports. Neither produces a runtime cycle.
-- **Game and board** — Move generation shares check detection with game status. Both sides share six compiled piece shapes. Coordinate training follows the selected tool and pauses on exit. Board and keyboard input now agree on when an automatic puzzle reply is pending.
-- **Evaluation and Analysis** — Evaluation starts at the first displayed snapshot, including after a puzzle setup move. A rejected promotion closes the picker and keeps the position. PGN parsing accepts an attached asterisk and comments ending in a carriage return. Analysis search and file validation share position order. Practice stops gathering examples after five distinct positions.
-- **Local progress** — Calendar requests a month and receives daily counts. Summary queries omit unused coordinate speed records and combine both sides. Program step identifiers live with the attempts that store them. Profile formats and migration remain intact.
-- **Public assets and tools** — Exercised the bundled Lozza worker. Regenerated the opening files using cached TSVs, counts and scores. Both matched byte for byte, covering 41 lines and 8,538 positions. Downloading the broadcast archives and rescoring the entire book were outside this check.
-- **Browser** — Used a temporary profile with the production bundle in headless Electron. Checked the nine tools, Calendar, coordinate pause and resume, drills, Previous board, paired Undo, puzzle replies, saving and Evaluation. Stats and the lower king aligned at 1400 × 940. The page fit at 390 × 844. A separate Analysis check rejected a knight promotion and accepted a queen on retry.
-- **Tests** — Passed `npm run check`, `npm run build`, `npm test`, both Python importer tests and `git diff --check`. All 191 Node tests passed in a single process in both Europe/Sofia and America/New_York.
+- **Architecture and configuration** — Traced the app, server, test and script imports. Found no runtime import cycles or orphaned source modules. Verified all 19 CSS modules against callers, checked local Markdown links and checked the 105 lockfile records against package metadata and installed dependencies.
+- **Board and tools** — Tool changes have one owner. Loading a line no longer selects a panel. Analysis carries its return position with the session. Capture lists stop at the displayed start. The model reader checks triangle indices, and a failed mesh download can be retried. Checked the seven sound offsets against the bundled 1.8-second WAV.
+- **Rules, engines and Analysis** — Draw claims use the result instead of a separate snapshot. Stockfish keeps its own skill selection near the fifty-move limit. Analysis classifies moves once, groups forced searches and keeps one copy of exercise progress. Both bundled engines found mate in one. Checked escaped PGN names and older reports.
+- **Progress and practice** — Moved pass scores from `PuzzleScores.tsx` to Woodpecker. Moved `stats-popup.ts` and `StatsPopup.module.css` into TrainingChart. Removed the unused preset GET handler. Verified saves stop on profile change, failed tab saves can be superseded, and three Programs visits make three report requests. Checked dismissible puzzle errors.
+- **Openings and endgames** — The two scoring tools share UCI process handling. A cached rebuild reproduced both opening files byte for byte with 45 lines and 8,581 positions. Compared fresh scores on 10 Lozza and two Stockfish positions. The offline suite replays all 572 endgame boards. The full broadcast download, full engine rescore and optional independent tablebase audit were outside this pass.
+- **Browser** — Headless Electron with temporary data covered all ten tools, nine without a profile, chart periods and popups, a saved preset, keyboard promotion, history, practice, Analysis rejection and solve, board restoration and 3D download recovery. Checked Stats alignment at 1400 × 940, Endgames actions at 320 × 680 and page width at 390 × 844.
+- **Verification** — Passed `npm run check`, `npm run build`, `npm test`, two Python importer tests and `git diff --check`. All 236 Node tests also passed in a single process in both Europe/Sofia and America/New_York.
 
 ## File inventory
 
@@ -35,6 +35,7 @@ All 146 files matched the final Git inventory. The review combined source inspec
 
 ### docs
 
+- [x] `docs/endgames.md`
 - [x] `docs/plan.md`
 
 ### docs/development
@@ -58,9 +59,18 @@ All 146 files matched the final Git inventory. The review combined source inspec
 - [x] `public/openings/lines.json`
 - [x] `public/openings/positions.json`
 
+### public/stockfish
+
+- [x] `public/stockfish/Copying.txt`
+- [x] `public/stockfish/stockfish-19-lite-single.js`
+- [x] `public/stockfish/stockfish-19-lite-single.wasm`
+- [x] `public/stockfish/worker.js`
+
 ### scripts
 
+- [x] `scripts/book-evaluations.mjs`
 - [x] `scripts/broadcasts.mjs`
+- [x] `scripts/check-endgames.py`
 - [x] `scripts/opening-scores.mjs`
 - [x] `scripts/opening-stats.mjs`
 - [x] `scripts/openings.mjs`
@@ -82,24 +92,31 @@ All 146 files matched the final Git inventory. The review combined source inspec
 
 ### src
 
-- [x] `src/drills.ts`
+- [x] `src/editor-presets.ts`
 - [x] `src/main.tsx`
 - [x] `src/pgn.ts`
 - [x] `src/program.ts`
 - [x] `src/progress.ts`
 - [x] `src/puzzle-line.ts`
 - [x] `src/puzzles.ts`
+- [x] `src/tools.ts`
+
+### src/endgames
+
+- [x] `src/endgames/catalog.ts`
+- [x] `src/endgames/drills.ts`
 
 ### src/engines
 
-- [x] `src/engines/lozza-uci.ts`
-- [x] `src/engines/lozza.ts`
 - [x] `src/engines/presets.ts`
 - [x] `src/engines/search-worker.ts`
+- [x] `src/engines/search.ts`
 - [x] `src/engines/types.ts`
+- [x] `src/engines/uci.ts`
 
 ### src/openings
 
+- [x] `src/openings/ideas.ts`
 - [x] `src/openings/index.ts`
 - [x] `src/openings/training.ts`
 
@@ -116,11 +133,13 @@ All 146 files matched the final Git inventory. The review combined source inspec
 
 ### src/ui
 
-- [x] `src/ui/Computer.tsx`
 - [x] `src/ui/Coordinates.module.css`
 - [x] `src/ui/Coordinates.tsx`
-- [x] `src/ui/Drills.tsx`
 - [x] `src/ui/Editor.tsx`
+- [x] `src/ui/EditorPresets.module.css`
+- [x] `src/ui/EditorPresets.tsx`
+- [x] `src/ui/EndGames.module.css`
+- [x] `src/ui/EndGames.tsx`
 - [x] `src/ui/ErrorNotice.module.css`
 - [x] `src/ui/ErrorNotice.tsx`
 - [x] `src/ui/GameView.module.css`
@@ -129,14 +148,18 @@ All 146 files matched the final Git inventory. The review combined source inspec
 - [x] `src/ui/Icon.tsx`
 - [x] `src/ui/MoveInput.module.css`
 - [x] `src/ui/MoveInput.tsx`
+- [x] `src/ui/PieceList.module.css`
+- [x] `src/ui/Pieces.tsx`
 - [x] `src/ui/PlayerStrip.module.css`
 - [x] `src/ui/PlayerStrip.tsx`
 - [x] `src/ui/Settings.module.css`
 - [x] `src/ui/Settings.tsx`
 - [x] `src/ui/ToolPanel.tsx`
 - [x] `src/ui/attempts.ts`
+- [x] `src/ui/computer.ts`
 - [x] `src/ui/coordinate-training.ts`
 - [x] `src/ui/editor-draft.ts`
+- [x] `src/ui/editor-presets.ts`
 - [x] `src/ui/local-progress.ts`
 - [x] `src/ui/material.ts`
 - [x] `src/ui/page.css`
@@ -152,6 +175,27 @@ All 146 files matched the final Git inventory. The review combined source inspec
 - [x] `src/ui/analysis/analysis-patterns.ts`
 - [x] `src/ui/analysis/analysis-report.ts`
 
+### src/ui/board
+
+- [x] `src/ui/board/Board.module.css`
+- [x] `src/ui/board/Board.tsx`
+- [x] `src/ui/board/PromotionPicker.tsx`
+- [x] `src/ui/board/board.wav`
+- [x] `src/ui/board/brightness.ts`
+- [x] `src/ui/board/canvas.ts`
+- [x] `src/ui/board/config.ts`
+- [x] `src/ui/board/geometry.ts`
+- [x] `src/ui/board/piece-art.ts`
+- [x] `src/ui/board/piece-transitions.ts`
+- [x] `src/ui/board/pointer.ts`
+- [x] `src/ui/board/sounds.ts`
+
+### src/ui/board/three
+
+- [x] `src/ui/board/three/models.ts`
+- [x] `src/ui/board/three/scene.ts`
+- [x] `src/ui/board/three/staunton.bin`
+
 ### src/ui/evaluation
 
 - [x] `src/ui/evaluation/Evaluation.module.css`
@@ -162,24 +206,12 @@ All 146 files matched the final Git inventory. The review combined source inspec
 - [x] `src/ui/evaluation/OutcomeBar.tsx`
 - [x] `src/ui/evaluation/game-evaluation.ts`
 
-### src/ui/board
-
-- [x] `src/ui/board/Board.module.css`
-- [x] `src/ui/board/Board.tsx`
-- [x] `src/ui/board/PromotionPicker.tsx`
-- [x] `src/ui/board/brightness.ts`
-- [x] `src/ui/board/canvas.ts`
-- [x] `src/ui/board/config.ts`
-- [x] `src/ui/board/geometry.ts`
-- [x] `src/ui/board/piece-art.ts`
-- [x] `src/ui/board/piece-transitions.ts`
-- [x] `src/ui/board/pointer.ts`
-
 ### src/ui/openings
 
 - [x] `src/ui/openings/OpeningBook.tsx`
 - [x] `src/ui/openings/OpeningExplorer.module.css`
 - [x] `src/ui/openings/OpeningExplorer.tsx`
+- [x] `src/ui/openings/Openings.module.css`
 - [x] `src/ui/openings/Openings.tsx`
 
 ### src/ui/puzzles
@@ -195,15 +227,10 @@ All 146 files matched the final Git inventory. The review combined source inspec
 
 ### src/ui/stats
 
-- [x] `src/ui/stats/Calendar.module.css`
-- [x] `src/ui/stats/Calendar.tsx`
-- [x] `src/ui/stats/PuzzleScores.tsx`
 - [x] `src/ui/stats/Stats.module.css`
 - [x] `src/ui/stats/Stats.tsx`
-- [x] `src/ui/stats/StatsPopup.module.css`
 - [x] `src/ui/stats/TrainingChart.module.css`
 - [x] `src/ui/stats/TrainingChart.tsx`
-- [x] `src/ui/stats/stats-popup.ts`
 
 ### tests
 
@@ -211,6 +238,8 @@ All 146 files matched the final Git inventory. The review combined source inspec
 - [x] `tests/board.test.mjs`
 - [x] `tests/chess.test.mjs`
 - [x] `tests/drills.test.mjs`
+- [x] `tests/editor-presets.test.mjs`
+- [x] `tests/endgame-lines.mjs`
 - [x] `tests/engines.test.mjs`
 - [x] `tests/evaluation.test.mjs`
 - [x] `tests/fixtures.mjs`

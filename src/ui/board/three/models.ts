@@ -18,5 +18,6 @@ export function readModels(data: ArrayBuffer) {
   if (bytes <= 0 || bytes % 12) throw new Error("Invalid chess model data.");
   const vertices = new Int16Array(data, counts.byteLength, bytes / 2);
   const indices = new Uint16Array(data, offset);
+  if (indices.some(index => index >= vertices.length / 6)) throw new Error("Invalid chess model vertex index.");
   return { vertices, indices, ranges };
 }

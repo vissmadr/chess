@@ -212,6 +212,7 @@ test("position presets round trip through the selected profile alongside trainin
   const preset = { name: "Pawns", icon: "P", fen: "8/6k1/7p/5K2/8/6P1/5P2/8 b - - 2 47" };
   const save = (index, preset, previous = null) => request(selection, "/presets", { index, previous, preset }, token);
   const original = readFileSync(file, "utf8");
+  assert.equal((await request(selection, "/presets", null, token)).status, 405);
   assert.equal((await request(selection, "/presets", { index: 0, previous: null, preset }, "stale")).status, 412);
   assert.equal((await save(0, { ...preset, fen: "8/8" })).status, 400);
   assert.equal((await save(0, { ...preset, name: " " })).status, 400);

@@ -105,5 +105,5 @@ export function createOpenings(
     );
   }
 
-  return { Controls, step, reply, hint, accept, complete, startOrAdvance };
+  return { Controls, reply, hint, accept, complete, startOrAdvance };
 }

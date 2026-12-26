@@ -18,8 +18,8 @@ test("PGN main lines follow the player across colors", () => {
   const games = readGames(archive);
   assert.equal(games.length, 2);
   assert.equal(games[0].line.at(-1).result, "Checkmate");
-  assert.deepEqual([...decisions(games, "Alice", "white").moves.keys()].map(lastMoveText), ["f3", "g4", "e5"]);
-  assert.deepEqual([...decisions(games, "", "black").moves.keys()].map(lastMoveText), ["e5", "Qh4#", "e5"]);
+  assert.deepEqual(decisions(games, "Alice", "white").moves.map(move => lastMoveText(move.next)), ["f3", "g4", "e5"]);
+  assert.deepEqual(decisions(games, "", "black").moves.map(move => lastMoveText(move.next)), ["e5", "Qh4#", "e5"]);
   assert.throws(() => readGames("1.e4 e5 2.e5"), /game 1 at ply 3/);
   assert.throws(() => readGames("1.e4 (1.d4"), /Unclosed/);
   assert.equal(readGames("1.e4 * ".repeat(50)).length, 50);
@@ -29,6 +29,17 @@ test("PGN main lines follow the player across colors", () => {
 test("compact PGN markers end a game and comments stop at either newline", () => {
   const games = readGames("1.e4* 1.d4 ; answer\r1...d5*");
   assert.deepEqual(games.map(game => game.line.slice(1).map(lastMoveText)), [["e4"], ["d4", "d5"]]);
+});
+
+test("PGN tags decode escaped quotes and backslashes before player selection", () => {
+  const player = 'A \\"quoted\\" \\\\ name';
+  const pgn = '[White "' + player + '"] 1.e4 *';
+  const games = readGames(pgn);
+  const input = decisions(games, 'A "quoted" \\ name', "black");
+  assert.equal(input.moves.length, 1);
+  const scores = new Map(input.positions.map(game => [game, [{ move: game.moves[0], score: 0, mate: false }]]));
+  const saved = writeAnalysis({ pgn, player, side: "black", milliseconds: 1000 }, scores);
+  assert.equal(readAnalysis(saved).archive.player, 'A "quoted" \\ name');
 });
 
 function candidate(game, move, score, mate = false) {
@@ -92,6 +103,20 @@ test("FEN starts, promotions and duplicate positions in a batch", () => {
   assert.equal(practiceSet(report, new Set()).length, 1);
 });
 
+test("analysis waits for a forced search before requesting its cached replies", async () => {
+  const games = readGames('[FEN "6q1/8/4R2K/8/8/8/1Q5r/7k w - - 0 1"] 1.Qxh2 Kxh2 2.Re7 *');
+  const input = decisions(games, "", "white");
+  const finished = new Set();
+  const report = await buildReport(input, async game => {
+    if (game.previous?.moves.length === 1) assert.ok(finished.has(game.previous));
+    await Promise.resolve();
+    finished.add(game);
+    return [{ move: game.moves[0], score: 0, mate: false }];
+  }, new AbortController().signal, () => {});
+  assert.deepEqual([...report.scores.keys()], games[0].line);
+  assert.equal(report.rows.find(row => row.phase === "Endgame").total, 1);
+});
+
 test("repeat counts use games, include good replies in the denominator and ignore repeated links", () => {
   const games = readGames([1, 2, 2, 3, 4].map(id =>
     '[Link "game-' + id + '"] 1. ' + (id === 4 ? "d4" : "f3") + ' 1-0').join("\n"));
@@ -145,6 +170,9 @@ test("saved reports replay locally, in PGN order, and reject mismatched or illeg
   assert.equal(saved.report.exercises[0].reply, "Qh4#");
   assert.deepEqual(saved.report.stats, report.stats);
   assert.throws(() => readAnalysis(text.replace("e2e4", "b2b8")), /Illegal/);
+  const invalid = JSON.parse(text);
+  invalid.positions[0][1][0].mate = true;
+  assert.throws(() => readAnalysis(JSON.stringify(invalid)), /Invalid saved evaluation/);
   const missing = JSON.parse(text);
   missing.positions.pop();
   assert.throws(() => readAnalysis(JSON.stringify(missing)), /length/);
@@ -177,5 +205,5 @@ test("opening pressure detects a new attack and excludes forced moves", () => {
   assert.equal(report.patterns.find(p => p.label === "Queen under attack").games, 3);
   assert.equal(report.patterns.some(p => p.label === "Knight under attack"), false);
   const forced = readGames('[FEN "8/8/8/8/2k5/8/1r6/K7 w - - 0 1"] 1.Kxb2 *');
-  assert.equal(decisions(forced, "", "white").moves.size, 0);
+  assert.equal(decisions(forced, "", "white").moves.length, 0);
 });

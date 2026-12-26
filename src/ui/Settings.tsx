@@ -10,7 +10,6 @@ import styles from "./Settings.module.css";
 
 const engineKey = "chess.engine";
 const difficultyKey = "chess.difficulty";
-const timeKey = "chess.calculationMs";
 const colorsKey = "chess.boardColors";
 const styleKey = "chess.boardStyle";
 const minBrightness = 60;
@@ -32,22 +31,19 @@ function initialVolume() {
   return Math.min(100, Math.round(previous / maxSoundGain));
 }
 
-function createSlider(key: string, min: number, fallback: number, max = 100) {
+function createSlider(key: string, min: number, fallback: number, max = 100, step = 1) {
   const stored = Number(readSetting(key) ?? fallback);
   const [value, setValue] = createSignal(
-    Number.isInteger(stored) && stored >= min && stored <= max ? stored : fallback,
+    Number.isInteger(stored) && stored >= min && stored <= max && (stored - min) % step === 0 ? stored : fallback,
   );
-  return { key, min, max, value, setValue };
+  return { key, min, max, step, value, setValue };
 }
 
 export function createSettings(defaults: BoardConfig, engines: Engines) {
   const savedEngine = readSetting(engineKey);
   const [engine, setEngine] = createSignal(engines.find(item => item.id === savedEngine) ?? engines[0]);
-  const time = Number(readSetting(timeKey));
-  const [milliseconds, setMilliseconds] = createSignal(
-    time >= 250 && time <= 3000 && time % 50 === 0 ? time : 500,
-  );
-  const computer = createMemo(() => engine().configure(milliseconds()));
+  const time = createSlider("chess.calculationMs", 250, 500, 3000, 50);
+  const computer = createMemo(() => engine().configure(time.value()));
   const savedDifficulty = readSetting(difficultyKey);
   const savedIndex = computer().presets.findIndex(level => level.label === savedDifficulty);
   const [difficulty, setDifficulty] = createSignal(savedIndex < 0 ? computer().defaultIndex : savedIndex);
@@ -113,7 +109,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   }
 
   function Slider(props: { label: string; setting: ReturnType<typeof createSlider>; unit?: string; offset?: number }) {
-    const { key, min, max, value, setValue } = props.setting;
+    const { key, min, max, step, value, setValue } = props.setting;
     const offset = props.offset ?? 0;
     const displayed = () => value() - offset;
     const label = () => displayed() + (props.unit ?? "%");
@@ -121,7 +117,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
       <label class={layout.slider}>
         {props.label}
         <strong>{label()}</strong>
-        <input type="range" min={min - offset} max={max - offset} value={displayed()}
+        <input type="range" min={min - offset} max={max - offset} step={step} value={displayed()}
           aria-label={props.label} aria-valuetext={label()}
           onInput={event => setValue(event.currentTarget.valueAsNumber + offset)}
           onChange={() => {
@@ -174,14 +170,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
               onInput={event => setDifficulty(event.currentTarget.valueAsNumber)}
               onChange={() => save(difficultyKey, preset().label)} />
           </label>
-          <label class={layout.slider}>
-            Calculation time
-            <strong>{milliseconds()} ms</strong>
-            <input type="range" min="250" max="3000" step="50" value={milliseconds()}
-              aria-label="Calculation time" aria-valuetext={milliseconds() + " ms"}
-              onInput={event => setMilliseconds(event.currentTarget.valueAsNumber)}
-              onChange={event => save(timeKey, event.currentTarget.value)} />
-          </label>
+          <Slider label="Calculation time" setting={time} unit=" ms" />
         </section>
         <Show when={failed()}><ErrorNotice message="Could not save settings in this browser." /></Show>
       </ToolPanel>
@@ -189,7 +178,7 @@ export function createSettings(defaults: BoardConfig, engines: Engines) {
   }
 
   return {
-    engine, milliseconds, config, Panel, unavailable, fallback, sounds,
+    engine, milliseconds: time.value, config, Panel, unavailable, fallback, sounds,
     boardTilt: () => use3D() ? tilt.value() : 0,
     playSearch: () => preset().search,
     endgameSearch: () => computer().endgameSearch,

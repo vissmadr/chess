@@ -175,6 +175,16 @@ test("Lozza avoids giving the opponent an intended fifty-move claim when a winni
   assert.equal(applyMove(game, reply.move).position.halfmoves, 0);
 });
 
+test("Stockfish keeps its own choice near the fifty-move limit", () => {
+  const game = createGame("7k/8/8/2Q5/8/8/2P5/2K5 w - - 98 50");
+  const { commands, read } = uciSession(game, { milliseconds: 500, skill: 0 });
+  read("uciok");
+  read("readyok");
+  assert.ok(!commands.some(command => command.includes("MultiPV")));
+  read("info score cp 950 pv c2c4");
+  assert.equal(uci(read("bestmove c2c3").move), "c2c3");
+});
+
 test("a partial report keeps a winning clock reset unless the new score rules it out", () => {
   const game = createGame("7k/8/8/8/8/8/1P6/K7 w - - 98 50");
   for (const [move, score, expected] of [["a1b1", 90, "b2b3"], ["b2b3", 0, "a1a2"], ["b2b4", 80, "b2b4"]]) {

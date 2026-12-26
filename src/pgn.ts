@@ -10,6 +10,10 @@ export type RecordedGame = {
   link: string;
 };
 
+export function decodeTag(value: string) {
+  return value.replace(/\\(["\\])/g, "$1");
+}
+
 // Read standard chess main lines. Comments may contain clocks, tags and parentheses.
 export function readGames(text: string) {
   const games: RecordedGame[] = [];
@@ -42,7 +46,7 @@ export function readGames(text: string) {
     } else if (depth) continue;
     else if (tag && value !== undefined) {
       if (line.length) finish();
-      tags.set(tag, value);
+      tags.set(tag, decodeTag(value));
     } else if (["1-0", "0-1", "1/2-1/2", "*"].includes(token)) {
       finish(token);
     } else {

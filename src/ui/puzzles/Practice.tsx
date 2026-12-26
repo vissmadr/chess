@@ -162,7 +162,7 @@ export function createPractice(
   function PuzzleControls() {
     return (
       <>
-        <span class={styles.spoken} role="alert">{free.skipped() ? "Invalid puzzle skipped" : ""}</span>
+        <Show when={free.skipped()}><ErrorNotice message="Invalid puzzle skipped." /></Show>
         <Show when={!filtering()} fallback={
           <PuzzleFilters reviews={!!progress.save} filters={free.filters()} apply={free.apply} close={() => setFiltering(false)} />
         }>

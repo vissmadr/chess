@@ -39,10 +39,6 @@ export function bookEvaluation(book: OpeningBook, game: Game) {
   return book.positions.get(game.previous.key)?.moves.find(m => m.uci === move)?.book ?? null;
 }
 
-export function isBookMove(book: OpeningBook, game: Game) {
-  return bookEvaluation(book, game) !== null;
-}
-
 export function openingName(book: OpeningBook, game: Game) {
   for (let current: Game | null = game; current; current = current.previous) {
     const name = book.positions.get(current.key)?.name;

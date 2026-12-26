@@ -62,7 +62,8 @@ test("tilted board bounds map every projected square center and reject the margi
 
 test("3D models have indexed triangles and unit normals for all six pieces", () => {
   const file = readFileSync(new URL("../src/ui/board/three/staunton.bin", import.meta.url));
-  const { vertices, indices, ranges } = readModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+  const data = file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
+  const { vertices, indices, ranges } = readModels(data);
   assert.deepEqual([...ranges.keys()].sort(), ["B", "K", "N", "P", "Q", "R"]);
   for (let i = 3; i < vertices.length; i += 6) {
     assert.ok(Math.abs(Math.hypot(vertices[i], vertices[i + 1], vertices[i + 2]) - 32767) < 1);
@@ -71,9 +72,10 @@ test("3D models have indexed triangles and unit normals for all six pieces", () 
     assert.ok(count > 3 && first + count <= indices.length);
     assert.equal(count % 3, 0);
     const triangles = indices.subarray(first, first + count);
-    assert.ok(triangles.every(index => index < vertices.length / 6));
     assert.equal(Math.min(...triangles.map(index => vertices[index * 6 + 1])), 0);
   }
+  indices[0] = vertices.length / 6;
+  assert.throws(() => readModels(data), /vertex index/);
 });
 
 function flippedPointer() {
@@ -399,16 +401,19 @@ test("en passant breaks the captured pawn on its square and zero durations stay 
 });
 
 test("material follows captures in the selected line, including en passant", () => {
-  const game = play(createGame(), "e2e4", "a7a6", "e4e5", "d7d5", "e5d6");
-  assert.deepEqual(material(game).white, { captures: ["p"], advantage: 1 });
-  assert.deepEqual(material(game.previous).white, { captures: [], advantage: 0 });
-  const reply = material(play(game, "c7d6"));
+  const start = createGame();
+  const game = play(start, "e2e4", "a7a6", "e4e5", "d7d5", "e5d6");
+  assert.deepEqual(material(game, start).white, { captures: ["p"], advantage: 1 });
+  assert.deepEqual(material(game.previous, start).white, { captures: [], advantage: 0 });
+  assert.deepEqual(material(game, game).white, { captures: [], advantage: 1 });
+  const reply = material(play(game, "c7d6"), game);
+  assert.deepEqual(reply.white.captures, []);
   assert.deepEqual(reply.black.captures, ["P"]);
   assert.equal(reply.white.advantage, 0);
 });
 
 test("material counts starting pieces and promotions separately from captures", () => {
   const game = createGame("1r5k/P7/8/8/8/8/8/7K w - - 0 1");
-  assert.deepEqual(material(game).black, { captures: [], advantage: 4 });
-  assert.deepEqual(material(play(game, "a7b8q")).white, { captures: ["r"], advantage: 9 });
+  assert.deepEqual(material(game, game).black, { captures: [], advantage: 4 });
+  assert.deepEqual(material(play(game, "a7b8q"), game).white, { captures: ["r"], advantage: 9 });
 });

@@ -13,12 +13,12 @@ export type Candidate = Readonly<{
 }>;
 export type Evaluate = (game: Game, milliseconds: number, signal: AbortSignal) => Promise<readonly Candidate[]>;
 
-export type EnginePreset = Readonly<{
+type EnginePreset = Readonly<{
   label: string;
   search: EngineSearch;
 }>;
 
-export type ComputerOptions = Readonly<{
+type ComputerOptions = Readonly<{
   endgameSearch: EndgameSearch;
   presets: readonly EnginePreset[];
   defaultIndex: number;

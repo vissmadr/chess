@@ -1,11 +1,11 @@
-import { batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 
 import { drillGame } from "../endgames/drills.ts";
 import type { DrillSession } from "../endgames/drills.ts";
 import type { Engines } from "../engines/types.ts";
 import { createTrainingLine } from "../openings/training.ts";
 import type { TrainingLine } from "../openings/training.ts";
-import { applyMove, claimDraw, createGame, drawClaim, notation } from "../rules/index.ts";
+import { applyMove, claimDraw, claimedDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
 import { createAnalysis } from "./analysis/Analysis";
 import type { AnalysisStep } from "./analysis/Analysis";
@@ -46,29 +46,18 @@ function status(game: Game) {
   return "";
 }
 
-const sessionTools = {
-  opening: "Repertoire",
-  puzzle: "Puzzles",
-  program: "Programs",
-  drill: "Endgames",
-  explore: "Explore",
-  analysis: "Analysis",
-} as const;
-
 type HistoryState = Readonly<{
   line: readonly Game[];
   cursor: number;
   session?:
     | { kind: "drill"; selection: DrillSession; finish: () => void }
-    | { kind: "puzzle" | "program"; solution: Solution }
+    | { kind: "puzzle"; solution: Solution }
     | { kind: "opening"; training: TrainingLine; finish: () => void }
-    | { kind: "analysis"; step: AnalysisStep }
-    | { kind: "explore" };
+    | { kind: "analysis"; step: AnalysisStep; previous: { history: HistoryState; flipped: boolean } };
 }>;
 
 export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; engines: Engines }) {
   let main!: HTMLElement;
-  const shortcuts = createPanelShortcuts();
   const settings = createSettings(props.config, props.engines);
   const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
     line: [createGame()], cursor: 0, played: false,
@@ -80,14 +69,16 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const session = createMemo(() => history().session);
   const puzzle = createMemo(() => {
     const current = session();
-    if (current?.kind === "puzzle" || current?.kind === "program") return current.solution;
+    if (current?.kind === "puzzle") return current.solution;
   });
-  const game = createMemo(() => {
-    const current = line()[cursor()];
+  function gameAt(index: number) {
+    const current = line()[index];
     if (!current) throw new Error("Missing board position.");
     return current;
-  });
+  }
+  const game = createMemo(() => gameAt(cursor()));
   const [tool, setTool] = createSignal<Tool>("Settings");
+  const shortcuts = createPanelShortcuts(!!props.profile, selectTool);
   const [previewMove, setPreviewMove] = createSignal<Move>();
   const [gameFlipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
@@ -97,14 +88,13 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const trainer = createCoordinates(progress.save);
   const flipped = () => trainingCoordinates() ? trainer.side() === "black" : gameFlipped();
   const bottom = () => flipped() ? "black" : "white";
-  const editor = createEditor(game, progress, position => start({ line: [position], cursor: 0 }));
+  const editor = createEditor(game, progress);
   const inPlayMode = () => !editor.unlocked() && !trainingCoordinates();
   const puzzlesVisible = () => tool() === "Puzzles";
   const programsVisible = () => tool() === "Programs";
   const practice = createPractice(puzzle, line, cursor, puzzlesVisible, programsVisible, progress, puzzle => {
     const first = puzzle.line[0];
-    const kind = puzzle.program ? "program" : "puzzle";
-    start({ line: [first], cursor: 0, session: { kind, solution: puzzle } });
+    navigate({ line: [first], cursor: 0, session: { kind: "puzzle", solution: puzzle } });
     setFlipped(first.position.turn === "black");
   });
   const openingsVisible = () => tool() === "Repertoire";
@@ -113,16 +103,16 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const current = session();
     if (tool() === "Analysis" && current?.kind === "analysis") return current.step;
   });
-  let beforeAnalysis: { history: HistoryState; flipped: boolean } | undefined;
   const analysis = createAnalysis(() => settings.engine().evaluate, line, bottom, activeAnalysis, step => {
-    if (!activeAnalysis()) beforeAnalysis = { history: history(), flipped: flipped() };
-    start({ line: [step.item.game], cursor: 0, session: { kind: "analysis", step } });
+    const current = session();
+    const previous = current?.kind === "analysis" ? current.previous : { history: history(), flipped: flipped() };
+    navigate({ line: [step.item.game], cursor: 0, session: { kind: "analysis", step, previous } });
     setFlipped(step.item.game.position.turn === "black");
   }, () => {
-    if (!beforeAnalysis) return;
-    navigate(beforeAnalysis.history);
-    setFlipped(beforeAnalysis.flipped);
-    beforeAnalysis = undefined;
+    const current = session();
+    if (current?.kind !== "analysis") throw new Error("Missing analysis session.");
+    navigate(current.previous.history);
+    setFlipped(current.previous.flipped);
   });
   const practicing = () => !!activeAnalysis() || puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
   const endGame = createMemo(() => {
@@ -131,7 +121,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const drills = createEndGames(settings.endgameSearch, endGame, game, selection => {
     const finish = drillAttempt(selection, progress.save);
-    start({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection, finish } });
+    navigate({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection, finish } });
     setFlipped(false);
   }, atEnd, next => record(next, true), () => {
     const current = session();
@@ -173,7 +163,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const computer = createComputer(settings.playSearch, game,
     () => tool() === "Evaluation" && !promoting() && !!game().moves.length,
     next => record(next, true));
-  const players = createMemo(() => material(game()));
+  const players = createMemo(() => material(game(), gameAt(0)));
 
   function flip() {
     if (trainingCoordinates()) return trainer.flip();
@@ -185,12 +175,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     return edgeCoordinates() ? "edges" : "none";
   }
 
-  function start(next: HistoryState) {
-    if (next.session?.kind !== "analysis") beforeAnalysis = undefined;
-    navigate(next);
-    setTool(next.session ? sessionTools[next.session.kind] : "Evaluation");
-  }
-
   function chooseSide(side: Color, mode: "here" | "new" | "next") {
     const book = openingBook.book();
     const variation = mode === "next" && book
@@ -199,22 +183,26 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const training = createTrainingLine(side, mode === "here" ? line() : variation ?? [createGame()]);
     const position = { line: training.history, cursor: mode === "here" ? cursor() : training.history.length - 1 };
     const finish = repertoireAttempt(side, progress.save);
-    start({ ...position, session: { kind: "opening", training, finish } });
+    navigate({ ...position, session: { kind: "opening", training, finish } });
     setFlipped(side === "black");
   }
 
   function loadLine(line: readonly Game[]) {
-    start({ line, cursor: line.length - 1, session: { kind: "explore" } });
+    navigate({ line, cursor: line.length - 1 });
   }
 
-  function selectTool(next: Tool) {
+  function selectTool(next: Tool, restore = false) {
     if (next === tool()) return;
     batch(() => {
       if (tool() === "Evaluation") computer.stop();
-      if (editor.unlocked()) editor.close();
+      if (editor.unlocked()) {
+        const edited = editor.close();
+        if (edited) navigate({ line: [edited], cursor: 0 });
+      }
       if (next === "Editor") editor.open();
-      if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", "here");
+      if (next === "Repertoire" && session()?.kind !== "opening") chooseSide("white", "here");
       setTool(next);
+      if (!restore) progress.saveTab(next);
     });
   }
 
@@ -227,11 +215,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   function record(next: Game, engine = false) {
     const previousResult = practiceResult();
-    const index = cursor() + (next.beforeClaim ? 0 : 1);
+    const played = !claimedDraw(next);
+    const index = played ? cursor() + 1 : cursor();
     const current = session();
-    if (!next.beforeClaim && current?.kind === "opening") current.training.remember(next);
-    setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index, played: !next.beforeClaim });
-    if (current?.kind === "opening" && !engine && !next.beforeClaim && openings.complete()) {
+    if (played && current?.kind === "opening") current.training.remember(next);
+    setHistory({ ...history(), line: [...line().slice(0, index), next], cursor: index, played });
+    if (current?.kind === "opening" && !engine && played && openings.complete()) {
       current.finish();
     }
     const result = previousResult ? undefined : practiceResult();
@@ -338,8 +327,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  selectTool(initialTab(props.profile));
-  createEffect(on(tool, progress.saveTab, { defer: true }));
+  selectTool(initialTab(props.profile), true);
 
   function LineHistory() {
     return <History line={line()} cursor={cursor()} go={setCursor} />;
@@ -402,8 +390,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <keyboard.Controls />
         </div>
       </div>
-      <shortcuts.Panels inert={promoting()} selected={tool()} select={selectTool}
-        programs={!!progress.profile} progress={
+      <shortcuts.Panels inert={promoting()} selected={tool()} progress={
         <Show when={localPlay()}>
           <aside class={styles.progress} aria-label="Training progress">
             <StatsPanel progress={progress} />

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import type { Evaluate } from "../../engines/types.ts";
 import { readGames } from "../../pgn.ts";
 import type { RecordedGame } from "../../pgn.ts";
@@ -25,7 +25,7 @@ function download(archive: Archive, report: Report) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export type AnalysisStep = { training: Training; set: Exercise[]; index: number; item: Exercise };
+export type AnalysisStep = Readonly<{ set: readonly Exercise[]; index: number; item: Exercise }>;
 
 export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Game[], side: () => Color,
   active: () => AnalysisStep | undefined, start: (step: AnalysisStep) => void, restore: () => void) {
@@ -107,7 +107,7 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
     const selected = color() ?? side();
     const input = decisions(games, player(), selected);
     const archive = imported && { pgn: imported.pgn, player: player(), side: selected, milliseconds: milliseconds() };
-    if (!input.moves.size) return setError({ message: "No moves to review for this player." });
+    if (!input.moves.length) return setError({ message: "No moves to review for this player." });
     const controller = new AbortController();
     request = controller;
     setError(undefined);
@@ -122,31 +122,28 @@ export function createAnalysis(evaluate: () => Evaluate, line: () => readonly Ga
     }
   }
 
-  function show(set: Exercise[], index = 0) {
+  function show(set: readonly Exercise[], index = 0) {
     const item = set[index];
-    const current = training();
-    if (!item || !current) return;
-    start({ training: current, set, index, item });
+    if (item) start({ set, index, item });
   }
 
-  createEffect(() => {
-    const step = active();
-    if (step) setTraining(step.training);
+  createEffect(on(active, () => {
     setHint(0);
     setMessage("");
-  });
+  }));
 
   function answer(next: Game) {
     const step = active();
     if (!step || !next.lastMove || solved()) return;
+    const current = training();
+    if (!current) throw new Error("Missing analysis report.");
     const { item } = step;
     const move = uci(next.lastMove);
     if (next.result !== "Checkmate" && !item.answers.some(candidate => uci(candidate.move) === move)) {
       setMessage(lastMoveText(next) + " · Try again");
       return "failure";
     }
-    step.training = { ...step.training, solved: new Set(step.training.solved).add(item) };
-    setTraining(step.training);
+    setTraining({ ...current, solved: new Set(current.solved).add(item) });
     setMessage(lastMoveText(next) + " · Correct");
     return "success";
   }

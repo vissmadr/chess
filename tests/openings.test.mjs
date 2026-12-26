@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { readBroadcast } from "../scripts/broadcasts.mjs";
-import { gameCount, isBookMove, openingName, readOpeningBook } from "../src/openings/index.ts";
+import { bookEvaluation, gameCount, openingName, readOpeningBook } from "../src/openings/index.ts";
 import { applyMove, createGame, toFen, uci } from "../src/rules/index.ts";
 import { book, start } from "./opening-fixtures.mjs";
 import { play } from "./fixtures.mjs";
@@ -78,20 +78,20 @@ test("book moves follow the position across transpositions", () => {
   assert.equal(a.key, b.key);
   for (const position of [a, b]) {
     const game = play(position, "b1c3", "f8g7", "e2e4", "d7d6");
-    assert.ok(isBookMove(book, game));
+    assert.ok(bookEvaluation(book, game));
     assert.match(openingName(book, game), /King's Indian Defense/);
   }
   const pirc = play(start, "e2e4", "d7d6", "d2d4", "g8f6", "b1c3", "g7g6");
   assert.match(openingName(book, pirc), /Pirc Defense/);
-  assert.ok(isBookMove(book, pirc));
+  assert.ok(bookEvaluation(book, pirc));
 });
 
 test("opening names do not excuse losing moves", () => {
   const game = play(start, "e2e4", "e7e5", "e1e2");
   assert.match(openingName(book, game), /Bongcloud/);
-  assert.equal(isBookMove(book, game), false);
-  assert.equal(isBookMove(book, game.previous), true);
-  assert.equal(isBookMove(book, play(start, "f2f3")), false);
+  assert.equal(bookEvaluation(book, game), null);
+  assert.ok(bookEvaluation(book, game.previous));
+  assert.equal(bookEvaluation(book, play(start, "f2f3")), null);
 });
 
 test("malformed lines and statistics fail at load", () => {

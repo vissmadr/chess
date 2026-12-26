@@ -1,5 +1,5 @@
 import { editorPieces } from "../editor-presets.ts";
-import { batch, createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { castles, colorOf, startingFen } from "../rules/index.ts";
 import type { Game, Piece, Rank } from "../rules/index.ts";
 import { editorDraft, movePiece, placePiece } from "./editor-draft";
@@ -10,7 +10,7 @@ import type { Progress } from "./progress";
 import { PieceIcon } from "./Icon";
 import styles from "./GameView.module.css";
 
-export function createEditor(current: () => Game, progress: Progress, commit: (game: Game) => void) {
+export function createEditor(current: () => Game, progress: Progress) {
   const store = createEditorPresets(progress);
   const [tool, setTool] = createSignal<Piece | null>(null);
   const [draft, setDraft] = createSignal<ReturnType<typeof editorDraft>>();
@@ -44,12 +44,9 @@ export function createEditor(current: () => Game, progress: Progress, commit: (g
   }
 
   function close() {
-    const active = draft();
-    if (!active) return;
-    batch(() => {
-      if (active.game && active.game !== current()) commit(active.game);
-      setDraft(undefined);
-    });
+    const edited = draft()?.game;
+    setDraft(undefined);
+    if (edited && edited !== current()) return edited;
   }
 
   function Controls() {

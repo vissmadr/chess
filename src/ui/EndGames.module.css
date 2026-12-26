@@ -1,13 +1,5 @@
 .actions {
-  display: grid;
   grid-template-columns: 1fr 1.15fr 1.7fr;
-  gap: .5rem;
-}
-
-.actions button {
-  min-width: 0;
-  padding-inline: .25rem;
-  font-size: .9rem;
 }
 
 .goal {

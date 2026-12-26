@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { applyMove, createGame, notation, uci } from "../src/rules/index.ts";
-import { atStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "../src/ui/evaluation/game-evaluation.ts";
+import { isStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "../src/ui/evaluation/game-evaluation.ts";
 import { book as openings } from "./opening-fixtures.mjs";
 import { play } from "./fixtures.mjs";
 
@@ -26,10 +26,9 @@ test("rewinding identifies the standard start while preserving graded history", 
   const white = play(start, "e2e4");
   const line = [start, white];
   const review = reviewLine(line, new WeakMap(), openingBook(white));
-  assert.equal(atStandardStart(line, 1), false);
-  assert.equal(atStandardStart(line, 0), true);
+  assert.equal(isStandardStart(line[1]), false);
+  assert.equal(isStandardStart(line[0]), true);
   assert.equal(review.positions[1].quality, "Book");
-  assert.equal(atStandardStart([white], 0), false);
 });
 
 test("evaluation waits for the first move on the standard starting board", () => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { repertoireIdea } from "../src/openings/ideas.ts";
-import { isBookMove, openingHistory } from "../src/openings/index.ts";
+import { bookEvaluation, openingHistory } from "../src/openings/index.ts";
 import { acceptsMove, createTrainingLine, repertoireName, trainingHint } from "../src/openings/training.ts";
 import { findUciMove, uci } from "../src/rules/index.ts";
 import { book, choices, start, trainingStep } from "./opening-fixtures.mjs";
@@ -133,7 +133,7 @@ test("every branch is reachable, legal and ends on the player's move", () => {
       }
       for (const row of rows) {
         const next = play(game, row.uci);
-        if (game.position.turn === side) assert.ok(isBookMove(book, next), game.key + " " + row.uci);
+        if (game.position.turn === side) assert.ok(bookEvaluation(book, next), game.key + " " + row.uci);
         assert.ok(book.positions.has(next.key));
         visit(next, ply + 1);
       }

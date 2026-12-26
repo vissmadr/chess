@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isBookMove } from "../src/openings/index.ts";
+import { bookEvaluation } from "../src/openings/index.ts";
 import { acceptsMove, repertoireName, trainingHint } from "../src/openings/training.ts";
 import { book, choices, start, trainingStep } from "./opening-fixtures.mjs";
 import { play } from "./fixtures.mjs";
@@ -23,7 +23,7 @@ test("White can begin with Nf3 and transpose from the flank or center", () => {
     for (const move of line) {
       if (game.position.turn === "white") assert.ok(choices(game, "white").includes(move));
       game = play(game, move);
-      assert.ok(isBookMove(book, game), move);
+      assert.ok(bookEvaluation(book, game), move);
     }
     assert.equal(game.key, expected.key);
     assert.deepEqual(choices(game, "white"), choices(expected, "white"));
@@ -53,7 +53,7 @@ test("direct transpositions work for the player and the opponent without changin
   assert.equal(knight.key, play(start, "g1f3", "c7c6", "e2e4", "d7d5", "d2d3").key);
   assert.equal(choices(caro, "white")[0], "b1d2");
   assert.ok(choices(caro, "white").includes("g1f3"));
-  assert.ok(isBookMove(book, knight));
+  assert.ok(bookEvaluation(book, knight));
 
   const queenPawn = play(start, "d2d4", "d7d6");
   const pirc = play(queenPawn, "e2e4");
@@ -77,7 +77,7 @@ test("Black can develop the bishop before the knight and rejoin the same defense
     for (const move of line) {
       if (game.position.turn === "black") assert.ok(choices(game, "black").includes(move));
       game = play(game, move);
-      assert.ok(isBookMove(book, game), move);
+      assert.ok(bookEvaluation(book, game), move);
     }
     const next = trainingStep("black", game);
     assert.equal(next.status, "reply");

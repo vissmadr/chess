@@ -4,7 +4,7 @@ import type { Engine, Engines } from "./types.ts";
 
 type Level = {
   label: string;
-  lozza: Omit<Difficulty, "milliseconds">;
+  lozza: Pick<Difficulty, "variation">;
   stockfish: { skill: number };
 };
 

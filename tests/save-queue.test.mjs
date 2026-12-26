@@ -69,3 +69,31 @@ test("rapid tab changes save the latest selection without refreshing Stats", asy
   assert.equal(progress.revision(), 0);
   assert.equal(progress.synced(), true);
 });
+
+test("a profile change detected elsewhere stops an in-flight queue after the current write", async t => {
+  const progress = createProgress({ name: "Player" });
+  const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }));
+  progress.save(clean());
+  progress.saveTab("Puzzles");
+  progress.setStale(true);
+  await setImmediate();
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(progress.synced(), false);
+});
+
+test("a new tab supersedes a failed tab save", async t => {
+  const progress = createProgress({ name: "Player" });
+  const writes = [];
+  t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    writes.push(JSON.parse(options.body));
+    return new Response(null, { status: writes.length === 1 ? 503 : 204 });
+  });
+  progress.saveTab("Editor");
+  await setImmediate();
+  assert.equal(progress.unsaved(), true);
+  progress.saveTab("Programs");
+  await setImmediate();
+  assert.deepEqual(writes, ["Editor", "Programs"]);
+  assert.equal(progress.synced(), true);
+});

@@ -16,7 +16,8 @@ function useSelectedTool() {
   return selected;
 }
 
-export function createPanelShortcuts() {
+export function createPanelShortcuts(programs: boolean, select: SelectTool) {
+  const available = tools.filter(tool => tool.title !== "Programs" || programs);
   let navigation!: HTMLElement;
 
   function handleShortcut(event: KeyboardEvent) {
@@ -26,24 +27,20 @@ export function createPanelShortcuts() {
     const target = event.target;
     if (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox") return;
     if (target instanceof HTMLElement && target.isContentEditable) return;
-    const button = navigation.children[index];
-    if (!(button instanceof HTMLButtonElement)) return;
+    const tool = available[index];
+    if (!tool) return;
     event.preventDefault();
     if (event.repeat) return;
-    button.scrollIntoView({ block: "nearest" });
-    if (button.getAttribute("aria-pressed") !== "true") button.click();
+    navigation.children[index]?.scrollIntoView({ block: "nearest" });
+    select(tool.title);
   }
 
   function Panels(props: {
     inert: boolean;
     progress: JSX.Element;
-    programs: boolean;
     selected: Tool;
-    select: SelectTool;
     children: JSX.Element;
   }) {
-    const available = tools.filter(tool => tool.title !== "Programs" || props.programs);
-
     return (
       <PanelsContext.Provider value={() => props.selected}>
         <div class={styles.panels} inert={props.inert}>
@@ -54,7 +51,7 @@ export function createPanelShortcuts() {
                 <nav ref={navigation} class={styles.navigation} aria-label="Select tool">
                   <For each={available}>{(tool, index) => (
                     <ToolButton title={tool.title} icon={tool.icon} shortcut={toolKeys[index()]}
-                      selected={props.selected === tool.title} select={props.select} />
+                      selected={props.selected === tool.title} select={select} />
                   )}</For>
                 </nav>
                 {props.children}

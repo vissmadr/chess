@@ -58,7 +58,7 @@ export function StatsPanel(props: { progress: Progress }) {
   const [loading, setLoading] = createSignal(false);
   const [selecting, setSelecting] = createSignal(false);
   const [fileError, setFileError] = createSignal(profile === undefined ? "Could not open the saved stats file." : "");
-  const canSelect = () => !stale() && synced() && !selecting();
+  const canSelect = () => synced() && !selecting();
 
   function selectPeriod(next: Period) {
     if (next === period() && failed()) refresh(n => n + 1);

@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readPreset, updatePreset } from "../src/editor-presets.ts";
 import { isTool } from "../src/tools.ts";
 import { isProgramSetup } from "../src/program.ts";
-import { periods } from "../src/progress.ts";
+import { isCount, periods } from "../src/progress.ts";
 import { SelectionError, type profileSelection } from "./profile-selection.ts";
 import { isResult, saveResult } from "./progress.ts";
 import { readStats } from "./stats.ts";
@@ -44,8 +44,7 @@ function updateProgram(db: DatabaseSync, action: unknown) {
     }
     return true;
   }
-  if (!action || typeof action !== "object" || !("end" in action)
-    || typeof action.end !== "number" || !Number.isSafeInteger(action.end) || action.end <= 0) return false;
+  if (!action || typeof action !== "object" || !("end" in action) || !isCount(action.end) || !action.end) return false;
   endProgram(db, action.end);
   return true;
 }
@@ -66,7 +65,7 @@ export async function serveProgress(
   if (!local(request)) return response.writeHead(403).end();
   const post = request.method === "POST";
   if (request.method !== "GET" && !post) return response.writeHead(405).end();
-  if (post && puzzles) return response.writeHead(405).end();
+  if ((post && puzzles) || (!post && presets)) return response.writeHead(405).end();
 
   const params = new URLSearchParams(search);
   try {
@@ -86,20 +85,18 @@ export async function serveProgress(
     if (profile) {
       data = { token: store.token, name: user.name, lastTab: user.lastTab, presets: user.presets.length ? user.presets : undefined };
     } else if (presets) {
-      if (post) {
-        if (!input || typeof input !== "object" || !("index" in input) || typeof input.index !== "number"
-          || !("previous" in input) || !("preset" in input)) return response.writeHead(400).end();
-        try {
-          const previous = input.previous === null ? null : readPreset(input.previous);
-          const preset = input.preset === null ? null : readPreset(input.preset);
-          const updated = updatePreset(user.presets, input.index, previous, preset);
-          if (!updated) return response.writeHead(412).end();
-          user.presets = updated;
-        } catch {
-          return response.writeHead(400).end();
-        }
-        store.save(user);
+      if (!input || typeof input !== "object" || !("index" in input) || typeof input.index !== "number"
+        || !("previous" in input) || !("preset" in input)) return response.writeHead(400).end();
+      try {
+        const previous = input.previous === null ? null : readPreset(input.previous);
+        const preset = input.preset === null ? null : readPreset(input.preset);
+        const updated = updatePreset(user.presets, input.index, previous, preset);
+        if (!updated) return response.writeHead(412).end();
+        user.presets = updated;
+      } catch {
+        return response.writeHead(400).end();
       }
+      store.save(user);
       data = user.presets;
     } else if (program) {
       if (post) {

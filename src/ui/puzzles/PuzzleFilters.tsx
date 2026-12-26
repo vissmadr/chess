@@ -2,6 +2,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { defaults, groups, personalOpening, ratingLimits } from "../../puzzles.ts";
 import type { Filters } from "../../puzzles.ts";
 import type { createPuzzleSet } from "./puzzle-set";
+import { ErrorNotice } from "../ErrorNotice";
 import styles from "./PuzzleFilters.module.css";
 import game from "../GameView.module.css";
 
@@ -32,7 +33,7 @@ export function RatingRange(props: { value: Rating; change: (value: Rating) => v
   function changeRating(bound: "min" | "max", input: HTMLInputElement) {
     const value = input.valueAsNumber;
     input.valueAsNumber = bound === "min" ? Math.min(value, props.value.max) : Math.max(value, props.value.min);
-    props.change({ ...props.value, [bound]: input.valueAsNumber });
+    props.change({ min: props.value.min, max: props.value.max, [bound]: input.valueAsNumber });
   }
 
   return (
@@ -124,7 +125,7 @@ export function PuzzleFilters(props: {
           </details>
         )}</For>
       </div>
-      <span class={game.spoken} role="alert">{error()}</span>
+      <Show when={error()}><ErrorNotice message={error()} /></Show>
       <div class={game.choices}>
         <button disabled={loading()} onClick={() => change(defaults)}>Reset</button>
         <button onClick={props.close}>Cancel</button>

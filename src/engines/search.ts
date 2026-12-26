@@ -50,7 +50,8 @@ export function startPlay(
   random = Math.random,
 ) {
   const { variation } = difficulty;
-  const resets = resetMoves(game);
+  // Stockfish accounts for the clock and chooses its own move at reduced skill.
+  const resets = difficulty.skill === undefined ? resetMoves(game) : [];
   // Pick a rank up front so most searches only need one line.
   const rank = resets.length ? Math.min(12, game.moves.length) : chooseRank(game, variation, random);
   // A partial final iteration can omit a winning reset from the last complete report.

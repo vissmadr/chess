@@ -1,12 +1,6 @@
 import { applyMove, colorOf, isAttacked, lastMoveText, notation, pieceAt, uci } from "../../rules/index.ts";
 import type { Game } from "../../rules/index.ts";
-import type { Exercise, Scores, Selection } from "./analysis-report.ts";
-
-export function phaseOf(game: Game): "Opening" | "Middlegame" | "Endgame" {
-  const pieces = game.position.squares.flat().filter(piece => piece && !/[pPkK]/.test(piece));
-  if (pieces.length <= 4) return "Endgame";
-  return game.position.fullmove <= 10n ? "Opening" : "Middlegame";
-}
+import type { Decision, Exercise, Scores, Selection } from "./analysis-report.ts";
 
 type Pattern = {
   label: string;
@@ -40,13 +34,10 @@ function openingPressure(game: Game) {
   return labels;
 }
 
-export function recurringPatterns(moves: Map<Game, Selection>, exercises: Exercise[], scores: Scores) {
+export function recurringPatterns(moves: readonly Decision[], exercises: readonly Exercise[], scores: Scores) {
   const groups = new Map<string, Pattern>();
   const misses = new Map(exercises.map(item => [item.game, item]));
-  for (const [next, source] of moves) {
-    const game = next.previous;
-    const played = next.lastMove;
-    if (!game || !played) throw new Error("Missing analysis move.");
+  for (const { game, played, next, source, phase } of moves) {
     const best = scores.get(game)?.[0];
     if (!best) throw new Error("Missing pattern evaluation.");
     const miss = misses.get(game);
@@ -65,7 +56,6 @@ export function recurringPatterns(moves: Map<Game, Selection>, exercises: Exerci
       if (miss && miss.loss >= threshold) group.examples.push(miss);
     }
 
-    const phase = phaseOf(game);
     const number = game.position.fullmove + (source.side === "white" ? "." : "…");
     track("position " + game.key, "Same position · " + number + choice,
       color + " · " + (previous ? "after " + previous : "initial"), phase === "Opening" ? 5 : 10);

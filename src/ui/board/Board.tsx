@@ -204,16 +204,18 @@ export function Board(props: {
   const use3D = createMemo(() => props.tilt > 0);
   createEffect(on(use3D, enabled => {
     if (!enabled) return;
-    let disposed = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     onCleanup(() => {
-      disposed = true;
+      controller.abort();
       scene()?.dispose();
       setScene(undefined);
     });
-    import("./three/scene").then(({ createScene }) => {
-      if (!disposed) setScene(createScene(props.on3DFailure));
+    import("./three/scene").then(module => module.loadScene(props.on3DFailure, signal)).then(loaded => {
+      if (signal.aborted) loaded.dispose();
+      else setScene(loaded);
     }).catch(error => {
-      if (disposed) return;
+      if (signal.aborted) return;
       console.error("Could not start 3D board.", error);
       props.on3DFailure();
     });

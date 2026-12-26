@@ -101,6 +101,15 @@ test("taking the last pawn only finishes if the rook survives", () => {
   assert.equal(drillResult(rook, play(hanging, "b1b4")), undefined);
 });
 
+test("a bare king can still claim a draw before the exercise awards a win", () => {
+  const rook = session("Rook vs Pawns");
+  const move = clock => play(createGame(`k7/8/8/8/8/4K3/8/1R6 w - - ${clock} 50`), "b1c1");
+  assert.equal(drillResult(rook, move(97)), "Complete");
+  const claimable = move(98);
+  assert.equal(drillResult(rook, claimable), undefined);
+  assert.equal(drillResult(rook, claimDraw(claimable)), "Try again");
+});
+
 test("the position determines whether a stalemate saves or spoils the exercise", () => {
   const attack = session("Queen vs Pawns");
   const defense = session("Queen vs Pawns", 2);
@@ -161,7 +170,6 @@ test("Lucena requires a win while Philidor accepts a claimed draw", () => {
   assert.equal(drawn.result, "Threefold repetition");
   assert.equal(drillResult(philidor, drawn), "Complete");
   assert.equal(drillResult(lucena, drawn), "Try again");
-  assert.equal(drillResult(philidor, drawn.beforeClaim), undefined);
 });
 
 test("opposition requires protecting the promotion square, and mirroring preserves underpromotion", () => {

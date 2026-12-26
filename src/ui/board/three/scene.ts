@@ -6,9 +6,17 @@ import type { BoardPoint } from "../geometry";
 import { readModels } from "./models";
 import modelUrl from "./staunton.bin?url";
 
-const response = await fetch(modelUrl);
-if (!response.ok) throw new Error("Cannot load 3D chess pieces.");
-const { vertices, indices, ranges } = readModels(await response.arrayBuffer());
+let models: ReturnType<typeof readModels> | undefined;
+
+export async function loadScene(onLoss: () => void, signal: AbortSignal) {
+  if (!models) {
+    const response = await fetch(modelUrl, { signal });
+    if (!response.ok) throw new Error("Cannot load 3D chess pieces.");
+    models = readModels(await response.arrayBuffer());
+  }
+  signal.throwIfAborted();
+  return createScene(models, onLoss);
+}
 
 function requireResource<T>(resource: T | null): T {
   if (!resource) throw new Error("Cannot initialize the 3D chessboard.");
@@ -118,7 +126,7 @@ function bevel(context: CanvasRenderingContext2D, step: number) {
 
 export type Scene = ReturnType<typeof createScene>;
 
-export function createScene(onLoss: () => void) {
+function createScene({ vertices, indices, ranges }: ReturnType<typeof readModels>, onLoss: () => void) {
   const pieces = layer();
   pieces.dataset.pieces = "";
   const overlay = layer();

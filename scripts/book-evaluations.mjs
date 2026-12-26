@@ -25,27 +25,44 @@ export async function bookEvaluations(keys) {
   return scores;
 }
 
+function stockfishScore(line) {
+  const match = / depth 16 .* score cp (-?\d+) /.exec(line);
+  if (match) return Number(match[1]);
+}
+
 async function evaluate(queue, scores) {
-  const child = spawn(process.execPath, [`${directory}/${engine}.js`], { stdio: ["pipe", "pipe", "inherit"] });
+  const path = `${directory}/${engine}.js`;
+  for await (const [key, score] of searchPositions(queue, { path, depth: 16, readScore: stockfishScore })) {
+    scores.set(key, key.split(" ")[1] === "w" ? score : -score);
+    if (scores.size % 500 === 0) {
+      console.log(scores.size, "positions evaluated");
+      writeFileSync(cache, JSON.stringify([...scores]));
+    }
+  }
+}
+
+export async function* searchPositions(keys, { path, depth, readScore, options = "" }) {
+  const child = spawn(process.execPath, [path], { stdio: ["pipe", "pipe", "inherit"] });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  child.stdin.write("uci\nisready\n");
+  async function readLine(context) {
+    const { value, done } = await lines.next();
+    if (done) throw new Error(path + " stopped during " + context);
+    return value.trim();
+  }
+
   try {
-    for (const key of queue) {
-      child.stdin.write(`ucinewgame\nposition fen ${key} 0 1\ngo depth 16\n`);
+    child.stdin.write("uci\n" + options + "isready\n");
+    while (await readLine("startup") !== "readyok") continue;
+    for (const key of keys) {
+      child.stdin.write(`ucinewgame\nposition fen ${key} 0 1\ngo depth ${depth}\n`);
       let score;
       while (true) {
-        const { value, done } = await lines.next();
-        if (done) throw new Error("Stockfish stopped during " + key);
+        const value = await readLine(key);
         if (value.startsWith("bestmove")) break;
-        const match = / depth 16 .* score cp (-?\d+) /.exec(value);
-        if (match) score = Number(match[1]);
+        score = readScore(value) ?? score;
       }
-      if (score === undefined) throw new Error("Missing depth 16 evaluation for " + key);
-      scores.set(key, key.split(" ")[1] === "w" ? score : -score);
-      if (scores.size % 500 === 0) {
-        console.log(scores.size, "positions evaluated");
-        writeFileSync(cache, JSON.stringify([...scores]));
-      }
+      if (!Number.isFinite(score)) throw new Error("Missing evaluation from " + path + " for " + key);
+      yield [key, score];
     }
   } finally {
     child.stdin.end("quit\n");

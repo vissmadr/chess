@@ -1,9 +1,8 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { defaultProgram, passes } from "../../program.ts";
 import type { Program, ProgramPuzzle, ProgramSetup } from "../../program.ts";
-import type { ProgramStep } from "../../progress.ts";
+import { accuracy, type ProgramStep, type PuzzleScore } from "../../progress.ts";
 import { ProfileChanged, requestProgram } from "../local-progress";
-import { PuzzleScores } from "../stats/PuzzleScores";
 import { RatingRange } from "./PuzzleFilters";
 import { ErrorNotice } from "../ErrorNotice";
 import type { Progress } from "../progress";
@@ -67,6 +66,25 @@ function ProgressBar(props: { label: string; value: number; goal: number }) {
   );
 }
 
+function PassScores(props: { rows: PuzzleScore[] }) {
+  return (
+    <table class={styles.scores} aria-label="Results by pass">
+      <thead><tr><th>Pass</th><th>Solves</th><th>Misses</th><th>Accuracy</th><th aria-label="Average time">Avg.</th></tr></thead>
+      <tbody>
+        <For each={props.rows}>{(row, index) => (
+          <tr>
+            <th>{index() + 1}</th>
+            <td>{row.solved}</td>
+            <td>{row.attempts - row.solved}</td>
+            <td>{accuracy(row.solved, row.attempts)}</td>
+            <td>{row.solved ? (row.averageMs / 1000).toFixed(1) + " s" : "—"}</td>
+          </tr>
+        )}</For>
+      </tbody>
+    </table>
+  );
+}
+
 function Report(props: { program: Program }) {
   const program = () => props.program;
   const pass = () => Math.min(passes, Math.floor(program().done / program().size) + 1);
@@ -82,7 +100,7 @@ function Report(props: { program: Program }) {
         <strong role="status">Program complete</strong>
       </Show>
       <Show when={program().rounds.length}>
-        <PuzzleScores rows={program().rounds} />
+        <PassScores rows={program().rounds} />
       </Show>
     </section>
   );
@@ -102,8 +120,7 @@ export function createWoodpecker(
   const report = () => creating() ? undefined : program();
   const active = () => !!current() && current()?.id === report()?.id;
   const onCurrentStep = () => active() && current()?.step === program()?.done;
-  const synced = () => progress.synced() && !progress.stale();
-  const busy = () => !synced() || !!request();
+  const busy = () => !progress.synced() || !!request();
   const ready = () => !busy() && !error() && !ending() && !creating();
   const canAdvance = () => ready() && !!program()?.next && !onCurrentStep();
 
@@ -149,7 +166,7 @@ export function createWoodpecker(
   }
 
   createEffect(() => {
-    if (!visible() || !synced()) return;
+    if (!visible() || !progress.synced()) return;
     progress.today();
     controller = new AbortController();
     void load();

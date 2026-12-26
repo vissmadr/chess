@@ -10,12 +10,29 @@ export function localPlay() {
   return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 }
 
-export const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
+const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
 export type Profile = { name: string; lastTab: Tool | undefined; presets: EditorPresets };
+
+export class ProfileChanged extends Error {}
+
+type ProgressRequest = { body?: unknown; signal?: AbortSignal; keepalive?: boolean };
+
+export async function requestProgress(path: string, { body, ...options }: ProgressRequest = {}) {
+  const init: RequestInit = { ...options, headers: localHeaders };
+  if (body !== undefined) {
+    init.method = "POST";
+    init.headers = { ...localHeaders, "Content-Type": "application/json" };
+    init.body = JSON.stringify(body);
+  }
+  const response = await fetch("/api/progress" + path, init);
+  if (response.status === 412) throw new ProfileChanged();
+  if (response.status === 409) throw new Error(await response.text());
+  return response;
+}
 
 export async function loadProfile(): Promise<Profile | null | undefined> {
   if (!localPlay()) return;
-  const response = await fetch("/api/progress/profile", { headers: localHeaders });
+  const response = await requestProgress("/profile");
   if (response.status === 204) return null;
   if (!response.ok) throw new Error("Could not open the local profile.");
   const data: unknown = await response.json();
@@ -29,24 +46,13 @@ export async function loadProfile(): Promise<Profile | null | undefined> {
 }
 
 export async function savePreset(index: number, previous: EditorPreset | null, preset: EditorPreset | null) {
-  const response = await fetch("/api/progress/presets", {
-    method: "POST",
-    headers: { ...localHeaders, "Content-Type": "application/json" },
-    body: JSON.stringify({ index, previous, preset }),
-    keepalive: true,
-  });
-  if (response.status === 412) throw new ProfileChanged();
+  const response = await requestProgress("/presets", { body: { index, previous, preset }, keepalive: true });
   if (!response.ok) throw new Error(`Could not save preset (HTTP ${response.status}).`);
   return readPresets(await response.json());
 }
 
 export async function selectProfile() {
-  const response = await fetch("/api/progress/profile", {
-    method: "POST",
-    headers: { ...localHeaders, "Content-Type": "application/json" },
-    body: JSON.stringify("select"),
-  });
-  if (response.status === 409) throw new Error(await response.text());
+  const response = await requestProgress("/profile", { body: "select" });
   if (!response.ok) throw new Error("Could not select the stats file.");
   return response.status === 204;
 }
@@ -77,14 +83,11 @@ function isStats(value: unknown, period: Period): value is Stats {
     && counts(value, ["drills", "repertoire", "coordinates"]);
 }
 
-export class ProfileChanged extends Error {}
-
 export type LoadedStats = { period: Period; data: Stats };
 
 export async function fetchStats(period: Period, signal: AbortSignal): Promise<LoadedStats> {
   const params = new URLSearchParams({ period });
-  const response = await fetch("/api/progress?" + params, { headers: localHeaders, signal });
-  if (response.status === 412) throw new ProfileChanged();
+  const response = await requestProgress("?" + params, { signal });
   if (!response.ok) throw new Error(`Stats unavailable (HTTP ${response.status}).`);
   const data: unknown = await response.json();
   if (!isStats(data, period)) throw new Error("Invalid training stats.");
@@ -92,14 +95,7 @@ export async function fetchStats(period: Period, signal: AbortSignal): Promise<L
 }
 
 export async function postProgress(result: Result | Tool) {
-  const body = JSON.stringify(result);
-  const response = await fetch("/api/progress", {
-    method: "POST",
-    headers: { ...localHeaders, "Content-Type": "application/json" },
-    body,
-    keepalive: true,
-  });
-  if (response.status === 412) throw new ProfileChanged();
+  const response = await requestProgress("", { body: result, keepalive: true });
   if (response.status !== 204) throw new Error(`Could not save progress (HTTP ${response.status}).`);
 }
 
@@ -135,15 +131,7 @@ function isProgram(value: unknown): value is Program {
 }
 
 export async function requestProgram(signal: AbortSignal, action?: ProgramSetup | { end: number }) {
-  const url = "/api/progress/program";
-  const response = action ? await fetch(url, {
-    method: "POST",
-    headers: { ...localHeaders, "Content-Type": "application/json" },
-    body: JSON.stringify(action),
-    signal,
-  }) : await fetch(url, { headers: localHeaders, signal });
-  if (response.status === 412) throw new ProfileChanged();
-  if (response.status === 409) throw new Error(await response.text());
+  const response = await requestProgress("/program", { body: action, signal });
   if (!response.ok) throw new Error("Program unavailable. Check Vite and the puzzle catalog.");
   const data: unknown = await response.json();
   if (data !== null && !isProgram(data)) throw new Error("Invalid training program.");

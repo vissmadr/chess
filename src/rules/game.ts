@@ -18,7 +18,6 @@ export type Game = Readonly<{
   repetitionCount: number;
   previous: Game | null;
   lastMove: LegalMove | null;
-  beforeClaim: Game | null;
 }>;
 
 function insufficientMaterial(squares: BoardSquares) {
@@ -63,7 +62,7 @@ function evaluate(position: Position, previous: Game | null, lastMove: LegalMove
   else if (halfmoves >= 150) result = "75-move rule";
   return {
     position, moves: result ? [] : moves, checkedKing, result, key,
-    repetitionCount, previous, lastMove, beforeClaim: null,
+    repetitionCount, previous, lastMove,
   };
 }
 
@@ -119,5 +118,9 @@ export function drawClaim(game: Game): DrawClaim | null {
 export function claimDraw(game: Game): Game | null {
   const claim = drawClaim(game);
   if (!claim) return null;
-  return { ...game, result: claim.reason, moves: [], beforeClaim: game };
+  return { ...game, result: claim.reason, moves: [] };
+}
+
+export function claimedDraw(game: Game) {
+  return game.result === "Threefold repetition" || game.result === "Fifty-move rule";
 }

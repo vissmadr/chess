@@ -12,7 +12,7 @@ export function pieceValue(piece: Piece) {
 
 const order = "pPnNbBrRqQ";
 
-export function material(game: Game) {
+export function material(game: Game, start: Game) {
   let balance = 0;
   for (const rank of game.position.squares) {
     for (const piece of rank) {
@@ -21,7 +21,8 @@ export function material(game: Game) {
   }
 
   const captures: Piece[] = [];
-  for (let current = game; current.previous; current = current.previous) {
+  // Puzzle and Analysis starts may have earlier moves outside the displayed line.
+  for (let current = game; current !== start && current.previous; current = current.previous) {
     const square = current.lastMove?.capture;
     if (square === undefined) continue;
     const piece = pieceAt(current.previous.position.squares, square);

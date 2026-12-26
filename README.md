@@ -53,7 +53,7 @@ With the keyboard, Tab into the board, navigate with the arrow keys, and press E
 
 When a pawn reaches the last rank, choose a piece from the picker. The queen sits on the promotion square, followed by the knight, rook, bishop and cancel button toward the center of the board. Type **Q**, **N**, **R** or **B** to highlight a piece, or **X** or **C** to highlight **×**. Press **Enter** or **J** to confirm the highlighted choice. You can also cancel the move by clicking **×** or the board outside the picker.
 
-The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
+Each player’s strip shows pieces captured since the first displayed position. The player ahead also sees the material difference. The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. To restore the starting position, open **Editor**, choose **Initial** and switch to **Evaluation**.
 
 Click any move to see the position after it. In Evaluation, drag along the graph to change positions. Practice panels with a move list also have four history buttons. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Evaluation** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
 
@@ -142,7 +142,7 @@ The bundled data covers 3,865 lines from [Lichess openings](https://github.com/l
 
 **Repertoire** opens on the displayed position with **White** selected for the King’s Indian Attack. Choose **Black** to practice the King’s Indian Defense and Pirc. Switching colors keeps the position if it belongs to the new side’s repertoire, including the last move of a loaded variation. Otherwise it starts a new game. Reopening the panel resumes the same color and line. As White, try `Nf3`, `g3`, `d3` or `e4`. The opponent varies its replies. Move orders that reach the same position share the same continuations.
 
-Below the buttons, the opening name and a short explanation follow the displayed position. During setup you’ll see the opening’s development plan. The title and explanation change when the opponent’s reply makes a variation relevant. After `1.Nf3 g6`, for example, the focus stays on the fianchetto until the center takes shape. For example, playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
+Below the buttons, the opening name and a short explanation follow the displayed position. During setup you’ll see the opening’s development plan. The title and explanation change when the opponent’s reply makes a variation relevant. After `1.Nf3 g6`, for example, the focus stays on the fianchetto until the center takes shape. Playing against **f4** in the Pirc can bring up **Pirc Defense · Austrian**. Rewind or play a different reply to see the name change.
 
 To practice early attacks, try **Scholar’s Mate attempt** or **Early Bc4 fork** as Black in the Pirc. The first shows how to stop an attack on f7. The second shows how an exposed king on d1 can let your knight fork king and rook. As White, try **Loose e-pawn** or **Early h-pawn** in the King’s Indian Attack. Use **Explore → Load line** to pick one, rewind to the opponent’s move and switch to **Repertoire**.
 
@@ -225,7 +225,7 @@ Presets belong to the selected profile. Without a profile they stay in this brow
 
 Piece edits, **Clear**, presets and FEN changes ease pieces in and out on the affected squares. Enable reduced motion or set `moveDurationMs` to zero in the [board config](public/config/board.json) for instant changes.
 
-Turn off **Editor** to apply a valid position. If the FEN is invalid, turning off **Editor** discards the draft and restores the original board. Selecting another tool also closes Editor. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
+Select another tool to apply a valid position. If the FEN is invalid, leaving Editor discards the draft and restores the original board. A changed position starts a fresh history. FEN preserves counters and special move rights but cannot restore earlier repetitions.
 
 ## Puzzles
 
@@ -289,7 +289,7 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 - **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, rewinding and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. In Puzzles and Programs, the clock runs only while the matching panel is open and the page is visible and focused.
 - **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
-- **Endgames** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
+- **Endgames** counts one completion per start. You can rewind a failed line and still earn the completion. Retry starts a new attempt.
 - **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after rewinding adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. The graph stacks green correct answers above red misses across both sides.
 
@@ -325,11 +325,11 @@ Rebuild any puzzle database created before the Personal Opening filter by rerunn
 - `npm test` runs every `tests/*.test.mjs` file against the TypeScript source using Node’s built-in test runner.
 - `python3 -B -m unittest discover -s tests` tests the puzzle importer.
 - `npm run check` checks TypeScript.
-- `npm run build` checks types and builds the app and copies the bundled worker and public assets into `dist/`.
+- `npm run build` checks types, builds the app and copies the bundled worker and public assets into `dist/`.
 
 Vite serves `/api/puzzles` during development and preview. For deployment, serve `dist/` as static files and proxy `/api/puzzles` to `http://127.0.0.1:8787`. Run `npm run api` from the project root on the same host as the proxy. The API reads `data/puzzles.sqlite` and uses only Node built-ins. Keep the database outside the public directory.
 
-The Endgames catalog, hints and goals live in `src/endgames/`. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust skill and move variation in the presets.
+The Endgames catalog and goals live in `src/endgames/`. `src/ui/EndGames.tsx` requests hints and replies from the selected engine. The browser code uses `src/ui/`, `src/rules/`, `src/openings/` and `src/engines/`. The browser and API share puzzle filters and page types in `src/puzzles.ts`. The standalone entry point supplies the view with presets from `src/engines/presets.ts`. Adjust skill and move variation in the presets.
 
 Edit [the board config](public/config/board.json) to tune input, animations, colors and markers. Reload the page to apply changes. A built site reads the same config from `dist/config/board.json`. The 2D canvas draws pieces from local SVG paths adapted from the project's Neo reference.
 

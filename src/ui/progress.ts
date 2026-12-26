@@ -1,6 +1,6 @@
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { isTool, type Tool } from "../tools.ts";
-import type { Result } from "../progress.ts";
+import type { Result, SaveResult } from "../progress.ts";
 import { localPlay, postProgress, ProfileChanged } from "./local-progress.ts";
 import type { Profile } from "./local-progress.ts";
 
@@ -24,7 +24,7 @@ export function createProgress(profile: Profile | null | undefined) {
   const [status, setStatus] = createSignal<"synced" | "saving" | "failed">("synced");
   const [revision, setRevision] = createSignal(0);
   const [stale, setStale] = createSignal(false);
-  const synced = () => status() === "synced";
+  const synced = () => status() === "synced" && !stale();
   const unsaved = () => status() === "failed";
   const pending: (Result | Tool)[] = [];
 
@@ -41,7 +41,7 @@ export function createProgress(profile: Profile | null | undefined) {
     setStatus("saving");
     let resultsChanged = false;
     try {
-      while (pending[0]) {
+      while (pending[0] && !stale()) {
         await postProgress(pending[0]);
         if (typeof pending[0] !== "string") resultsChanged = true;
         pending.shift();
@@ -56,18 +56,18 @@ export function createProgress(profile: Profile | null | undefined) {
     }
   }
 
-  function save(result: Result) {
-    pending.push(result);
-    void untrack(flush);
+  function enqueue(result: Result | Tool) {
+    untrack(() => {
+      if (stale()) return;
+      const lastInFlight = pending.length === 1 && status() === "saving";
+      if (!lastInFlight && typeof result === "string" && typeof pending.at(-1) === "string") pending.pop();
+      pending.push(result);
+      void flush();
+    });
   }
 
   function saveTab(tab: Tool) {
-    if (profile) {
-      if (pending.length > 1 && typeof pending.at(-1) === "string") pending.pop();
-      pending.push(tab);
-      void untrack(flush);
-      return;
-    }
+    if (profile) return enqueue(tab);
     try {
       localStorage.setItem(tabKey, tab);
     } catch (error) {
@@ -75,5 +75,6 @@ export function createProgress(profile: Profile | null | undefined) {
     }
   }
 
-  return { profile, saveTab, save: profile ? save : undefined, flush, revision, synced, unsaved, stale, setStale, today };
+  const save: SaveResult | undefined = profile ? enqueue : undefined;
+  return { profile, saveTab, save, flush, revision, synced, unsaved, stale, setStale, today };
 }

@@ -77,36 +77,6 @@
   padding-top: .45rem;
 }
 
-.scores {
-  font-size: .84rem;
-  text-align: right;
-  border-collapse: collapse;
-}
-
-.scores th {
-  font-weight: 500;
-  padding-block: .15rem;
-}
-
-.scores th:first-child {
-  text-align: left;
-}
-
-.scores thead {
-  color: var(--muted);
-}
-
-.scores td, .scores th:not(:first-child) {
-  padding-left: .3rem;
-  white-space: nowrap;
-}
-
-@container (max-width: 21rem) {
-  table.scores {
-    font-size: .74rem;
-  }
-}
-
 @container (height < 47rem) {
   .summary {
     font-size: .85rem;
