@@ -78,19 +78,25 @@ export function startPlay(
 
 // Search one line without Play's variation or alternative move selection.
 export function createBestMoveSearch(createWorker: () => Worker, limits: SearchLimits): EndgameSearch {
-  return (game, signal) => searchWorker(
-    createWorker,
-    signal,
-    send => startSearch(game, limits, 1, send, (move, report) => {
-      const best = report[0];
+  return (game, signal) => {
+    // A timed search can end halfway through a new depth with only a score bound.
+    let exact: Evaluation | undefined;
+    return searchWorker(createWorker, signal, send => startSearch(game, limits, 1, send, (move, report) => {
       const mate = mateBeforeClaim(game);
-      const claim = !mate && shouldClaim(game, best);
+      const claim = !mate && shouldClaim(game, report[0]);
       const next = claim ? claimDraw(game) : applyMove(game, mate ?? move);
       if (!next) throw new Error("Illegal endgame reply.");
-      const forcedLoss = !next.result && !!best?.mate && !best.lowerBound && best.score < 0 && best.move === uci(move);
-      return { next, forcedLoss };
-    }),
-  );
+      const score = !next.result && exact?.move === uci(move) ? exact : undefined;
+      return {
+        next,
+        forcedLoss: !!score?.mate && score.score < 0,
+        forcedWin: !!score?.mate && score.score > 0,
+        scoreCp: score?.mate ? undefined : score?.score,
+      };
+    }, ([best]) => {
+      if (best && !best.lowerBound && !best.upperBound) exact = best;
+    }));
+  };
 }
 
 export function createPlaySearch(createWorker: () => Worker, difficulty: Difficulty): EngineSearch {

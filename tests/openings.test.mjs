@@ -86,6 +86,25 @@ test("book moves follow the position across transpositions", () => {
   assert.ok(bookEvaluation(book, pirc));
 });
 
+test("common tournament continuations stay in book outside the personal repertoire", () => {
+  const lines = [
+    ["c2c4", "e7e6", "b1c3", "d7d5", "d2d4"],
+    ["d2d4", "d7d5", "c1f4", "g8f6", "e2e3"],
+    ["e2e4", "c7c5", "g1f3", "b8c6", "f1b5", "e7e6", "e1g1"],
+    ["b2b3", "g7g6", "c1b2", "g8f6", "g1f3", "f8g7"],
+  ];
+  for (const line of lines) {
+    let game = start;
+    for (const move of line) {
+      game = play(game, move);
+      assert.ok(bookEvaluation(book, game), line.join(" ") + " at " + move);
+    }
+    const position = book.positions.get(game.previous.key);
+    assert.equal(position.white, undefined);
+    assert.equal(position.black, undefined);
+  }
+});
+
 test("opening names do not excuse losing moves", () => {
   const game = play(start, "e2e4", "e7e5", "e1e2");
   assert.match(openingName(book, game), /Bongcloud/);

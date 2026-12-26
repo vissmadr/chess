@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
-import type { EngineSearch } from "../engines/types.ts";
+import type { EndgameSearch, EngineSearch } from "../engines/types.ts";
 import { applyMove, claimDraw } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
 
@@ -10,13 +10,45 @@ export function createComputer(
   game: () => Game,
   atEnd: () => boolean,
   canToggle: () => boolean,
+  canPlayOnce: () => boolean,
   record: (next: Game) => void,
 ) {
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
   const [failed, setFailed] = createSignal(false);
   const searching = createMemo(() => atEnd() && canToggle() && automatic()[game().position.turn]);
 
+  let pending: AbortController | undefined;
+
+  function cancelMove() {
+    pending?.abort();
+    pending = undefined;
+  }
+
+  createEffect(() => {
+    game();
+    if (canPlayOnce() && !searching()) onCleanup(cancelMove);
+  });
+
+  async function playOnce(search: EndgameSearch) {
+    if (pending || searching() || !canPlayOnce()) return;
+    const current = game();
+    const controller = new AbortController();
+    pending = controller;
+    setFailed(false);
+    try {
+      const { next } = await search(current, controller.signal);
+      if (!controller.signal.aborted && game() === current) record(next);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error("Chess computer failed.", error);
+      setFailed(true);
+    } finally {
+      if (pending === controller) pending = undefined;
+    }
+  }
+
   function stop() {
+    cancelMove();
     setAutomatic({ white: false, black: false });
     setFailed(false);
   }
@@ -61,5 +93,5 @@ export function createComputer(
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  return { automatic, canToggle, toggleSide, stop, failed };
+  return { automatic, canToggle, toggleSide, playOnce, stop, failed };
 }

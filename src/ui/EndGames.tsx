@@ -4,6 +4,8 @@ import { drills, themes } from "../endgames/catalog.ts";
 import type { Theme } from "../endgames/catalog.ts";
 import { createDrillPicker, drillPosition, drillResult } from "../endgames/drills.ts";
 import type { DrillSession } from "../endgames/drills.ts";
+import { drillReply } from "../endgames/reply.ts";
+import type { EarlyFinish } from "../endgames/reply.ts";
 import type { EndgameSearch } from "../engines/types.ts";
 import { claimedDraw, lastMoveText } from "../rules/index.ts";
 import type { Game, Piece } from "../rules/index.ts";
@@ -26,23 +28,26 @@ export function createEndGames(
   start: (selection: DrillSession) => void,
   atEnd: () => boolean,
   respond: (next: Game) => void,
-  finishPromotion: () => void,
+  finishEarly: (result: EarlyFinish["result"]) => void,
 ) {
   const pick = createDrillPicker();
   const [page, setPage] = createSignal<Page>("Themes");
   const active = createMemo(() => page() === "Board" ? session() : undefined);
-  const [winningPromotion, setWinningPromotion] = createSignal<Game>();
+  const [earlyFinish, setEarlyFinish] = createSignal<EarlyFinish>();
   const result = createMemo(() => {
     const current = active();
     if (!current) return;
-    return drillResult(current, game(), winningPromotion() === game());
+    const finish = earlyFinish();
+    if (finish?.board === game()) return finish.result;
+    if (finish?.result === "Try again" && finish.reply === game()) return finish.result;
+    return drillResult(current, game());
   });
   const complete = () => result() === "Complete";
   const missed = () => result() === "Try again";
 
   function begin(selection: DrillSession) {
     batch(() => {
-      setWinningPromotion(undefined);
+      setEarlyFinish(undefined);
       setPage("Board");
       start(selection);
     });
@@ -81,6 +86,14 @@ export function createEndGames(
   createEffect(on([active, game], () => setShowHint(false)));
 
   createEffect(() => {
+    const finish = earlyFinish();
+    if (finish?.result !== "Try again" || !active() || game() !== finish.board || !atEnd()) return;
+    // Let the board's 800 ms failure flash finish before showing Black's reply.
+    const timer = window.setTimeout(() => respond(finish.reply), 800);
+    onCleanup(() => window.clearTimeout(timer));
+  });
+
+  createEffect(() => {
     attempt();
     setResponse(undefined);
     const current = active();
@@ -93,14 +106,16 @@ export function createEndGames(
     setResponse("searching");
     const controller = new AbortController();
     onCleanup(() => controller.abort());
-    search(board, controller.signal).then(({ next, forcedLoss }) => {
+    const pending = white
+      ? search(board, controller.signal).then(reply => reply.next)
+      : drillReply(current, board, search, controller.signal);
+    pending.then(next => {
       if (controller.signal.aborted || game() !== board) return;
-      if (white) return setResponse(next);
-      setResponse(undefined);
-      if (forcedLoss && drillResult(current, board, true) === "Complete") {
-        setWinningPromotion(board);
-        finishPromotion();
-      } else respond(next);
+      if ("board" in next) {
+        setEarlyFinish(next);
+        finishEarly(next.result);
+      } else if (white) setResponse(next);
+      else respond(next);
     }, error => {
       if (controller.signal.aborted || game() !== board) return;
       console.error("Endgame search failed.", error);

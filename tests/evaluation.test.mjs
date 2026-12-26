@@ -615,15 +615,17 @@ test("6.Nbd2 keeps its grade card when the book ends at 5...Be7", () => {
   for (const move of ["g1f3", "g8f6", "g2g3", "d7d5", "f1g2", "c7c5", "d2d3", "e7e6", "e1g1", "f8e7"]) {
     line.push(play(line.at(-1), move));
   }
+  const shortBook = openingBook(...line.slice(1));
   const game = play(line.at(-1), "b1d2");
   line.push(game);
-  const review = reviewLine(line, new WeakMap(), openings);
+  assert.equal(reviewLine(line, new WeakMap(), openings).positions.at(-1).quality, "Book");
+  const review = reviewLine(line, new WeakMap(), shortBook);
   assert.ok(review.positions.slice(1, 11).every(position => position.quality === "Book"));
   assert.deepEqual([...review.pending], [game.previous, game]);
   const alternatives = [candidate(game.previous, "b1c3", 0)];
   const suggestions = score => {
     const results = new WeakMap([[game.previous, alternatives], [game, result(game, score)]]);
-    const position = reviewLine(line, results, openings).positions.at(-1);
+    const position = reviewLine(line, results, shortBook).positions.at(-1);
     return reviewCards(game.previous, game.lastMove, position, alternatives);
   };
   assert.deepEqual(suggestions(-40), [{ label: "Nbd2", quality: "Good" }, { label: "Nc3", quality: "Best" }]);

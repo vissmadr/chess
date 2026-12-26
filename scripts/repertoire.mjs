@@ -33,6 +33,7 @@ export const repertoire = [
       ["French", "Nf3 e6 g3 d5 Bg2 Nf6 O-O c5 d3 Nc6 Nbd2 Be7 e4 O-O Re1"],
       ["French", "Nf3 d5 g3 c5 Bg2 Nf6 O-O e6 d3 Nc6 Nbd2 Be7 e4 O-O Re1"],
       [null, "Nf3 c5 g3 Nc6 Bg2 d5 O-O e5 d3"],
+      [null, "Nf3 Nf6 g3 d5 Bg2 g6 O-O Bg7 d3 O-O Nbd2"],
       ["Symmetrical", "Nf3 g6 g3 Bg7 Bg2 d6 O-O Nf6 d3 O-O e4"],
       ["London setup", "Nf3 c6 g3 d5 Bg2 Nf6 O-O Bf5 d3"],
       ["Yugoslav", "Nf3 d5 g3 Nf6 Bg2 c6 O-O Bg4 d3"],

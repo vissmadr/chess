@@ -511,13 +511,26 @@ test("Stockfish limits skill only in Play and always uses its top move in Endgam
   assert.equal((await claim).next.result, "Fifty-move rule");
 
   const defend = createGame("3Q3k/8/8/8/8/8/6p1/K7 b - - 0 1");
-  for (const [score, forcedLoss] of [["cp -900", false], ["mate 3", false],
-    ["mate -5 lowerbound", false], ["mate -5", true]]) {
+  for (const [score, forcedLoss] of [["cp -900", false], ["cp 0 lowerbound", false], ["mate 3", false],
+    ["mate 3 upperbound", false], ["mate -5 lowerbound", false], ["mate -5", true]]) {
     const reply = search(defend, signal);
     worker.onmessage({ data: "uciok" });
     worker.onmessage({ data: "readyok" });
     worker.onmessage({ data: "info depth 14 score " + score + " pv h8h7" });
     worker.onmessage({ data: "bestmove h8h7" });
-    assert.equal((await reply).forcedLoss, forcedLoss);
+    const result = await reply;
+    assert.equal(result.forcedWin, score === "mate 3");
+    assert.equal(result.forcedLoss, forcedLoss);
+    assert.equal(result.scoreCp, score === "cp -900" ? -900 : undefined);
+  }
+
+  for (const move of ["h8h7", "h8g7"]) {
+    const reply = search(defend, signal);
+    worker.onmessage({ data: "uciok" });
+    worker.onmessage({ data: "readyok" });
+    worker.onmessage({ data: "info depth 14 score cp 600 pv h8h7" });
+    worker.onmessage({ data: "info depth 15 score upperbound 580 pv " + move });
+    worker.onmessage({ data: "bestmove " + move });
+    assert.equal((await reply).scoreCp, move === "h8h7" ? 600 : undefined);
   }
 });

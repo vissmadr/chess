@@ -11,11 +11,11 @@ const start = createGame();
 const lines = [];
 const positions = new Map();
 
-function position(game, side, variations) {
-  let entry = positions.get(game.key);
+function position(key, side, variations) {
+  let entry = positions.get(key);
   if (!entry) {
     entry = { moves: new Set() };
-    positions.set(game.key, entry);
+    positions.set(key, entry);
   }
   if (side) {
     entry[side] ??= { moves: new Set(), variations: new Set() };
@@ -26,7 +26,7 @@ function position(game, side, variations) {
 
 function indexLine(name, pgn, side, variations) {
   let game = start;
-  let entry = position(game, side, variations);
+  let entry = position(game.key, side, variations);
   const moves = [];
   for (const token of pgn.split(/\s+/)) {
     if (/^\d+\.$/.test(token)) continue;
@@ -37,7 +37,7 @@ function indexLine(name, pgn, side, variations) {
     entry.moves.add(move);
     if (side) entry[side].moves.add(move);
     game = applyMove(game, legal[0]);
-    entry = position(game, side, variations);
+    entry = position(game.key, side, variations);
   }
   return { end: entry, moves };
 }
@@ -94,7 +94,7 @@ const scores = new Map(JSON.parse(readFileSync("data/opening-scores.json", "utf8
 const stats = JSON.parse(readFileSync("data/opening-stats.json", "utf8"));
 const counts = new Map();
 for (const [key, move, white, draws, black] of stats) {
-  positions.get(key).moves.add(move);
+  position(key).moves.add(move);
   counts.set(key + " " + move, [white, draws, black]);
 }
 
@@ -171,4 +171,4 @@ readOpeningBook(lines, rows);
 mkdirSync("public/openings", { recursive: true });
 writeFileSync("public/openings/lines.json", JSON.stringify(lines) + "\n");
 writeFileSync("public/openings/positions.json", JSON.stringify(rows) + "\n");
-console.log(approved.length, "book moves");
+console.log(approved.length, "book moves across", rows.length, "positions");

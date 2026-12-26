@@ -34,11 +34,13 @@ Press **Shift+R** to reload the page, even with the move field focused. The shor
 
 Press **1** through **9** to select a tool by its position from left to right. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
+Press **M** in Evaluation, Explore or Settings to have the selected engine play one turn at Master strength using **Bot move time**. This works with the move field focused and keeps both bot settings unchanged. Playing from an earlier position replaces the continuation.
+
 With **Evaluation** open, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move. Leaving Evaluation turns off both bots. Endgames controls its own replies.
 
 In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Bot move time** gives the computer 500 ms per move by default, including Endgames hints and replies. **Analysis time** gives Evaluation 1500 ms per position by default. Both sliders range from 250 to 3000 ms in 50 ms steps. The browser remembers your engine, difficulty and both times.
 
-**Settings → Engine → Difficulty** controls computer moves in Evaluation only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Settings → Engine → Difficulty** controls automatic bot moves in Evaluation. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -99,7 +101,7 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Evaluation checks each move against the book for the position it was played from. A suggested **Book** move keeps that label in the played card, move list and graph, even if an earlier move left the book. For example, after 1.g4 the engine grades g4, and 1...d5 is Book. Bronze shading on the graph covers each stretch of Book moves.
+Evaluation checks each move against the book for the position it was played from. The book includes common positions from tournament games even when the move order falls outside the named openings and personal repertoire. A suggested **Book** move keeps that label in the played card, move list and graph, even if an earlier move left the book. For example, after 1.g4 the engine grades g4, and 1...d5 is Book. Bronze shading on the graph covers each stretch of Book moves.
 
 Both suggestion rows show approved moves when available and use engine suggestions otherwise. The graph and outcome bar use stored Stockfish evaluations at depth 16 for Book moves. When play leaves the book, the selected engine evaluates the positions before and after the move. This can update the preceding position’s score while its Book label stays in place. The percentages estimate the chances from the board position. Explore shows historical game results.
 
@@ -168,7 +170,11 @@ The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring th
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. With defenders left, a queen or rook promotion finishes the exercise if the selected engine finds a forced mate for White and Black cannot immediately capture the promoted piece or claim a draw. Unresolved races stay in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-Hints and replies use the engine and **Bot move time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. A timed search can still miss a forced result.
+In **½** drills, aim to hold for eight moves of your own. From your eighth move onward, you get credit for holding the promotion corner with your lone king against a rook pawn, even if Black also has a bishop that cannot cover that corner. You also get credit from move eight if the engine rates Black’s advantage at 0.25 pawns or less. If Black can promote, the drill checks the reply before awarding credit.
+
+After a serious blunder, the board flashes red on your move. Black then plays one reply so you can see the consequence. The drill stays stopped with both moves in history. In a win or checkmate exercise, this includes giving up the win for a draw. In a **½** exercise you can still draw, but allowing a winning reply can end the attempt immediately. For example, letting Black promote to a safe queen against your lone king costs the attempt unless you can claim a draw. Press **S** to retry or step back in history to try another move.
+
+Hints and replies use the engine and **Bot move time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. When a score suggests a blunder, the engine can spend another move’s time checking your alternatives. Timed evaluations can misjudge a position.
 
 ## Coordinates
 

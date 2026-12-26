@@ -6,6 +6,8 @@ import { zstdDecompressSync } from "node:zlib";
 import { applyMove, createGame, matchingMoves, uci } from "../src/rules/index.ts";
 import { readBroadcast } from "./broadcasts.mjs";
 
+const discoveryPlies = 12;
+const minimumGames = 20;
 const start = createGame();
 const keys = new Set(JSON.parse(readFileSync("data/opening-keys.json", "utf8")));
 
@@ -56,10 +58,10 @@ function readGames() {
 function openingMoves(opening) {
   const moves = new Map();
   let game = start;
-  for (const san of opening) {
+  for (const [ply, san] of opening.entries()) {
     const legal = matchingMoves(game, san);
     if (legal.length !== 1) return null;
-    if (keys.has(game.key) && !moves.has(game.key)) moves.set(game.key, uci(legal[0]));
+    if ((ply < discoveryPlies || keys.has(game.key)) && !moves.has(game.key)) moves.set(game.key, uci(legal[0]));
     game = applyMove(game, legal[0]);
   }
   return moves;
@@ -106,10 +108,18 @@ if (parentPort) {
     }
   }
   if (!totals.size) throw new Error("No matching games");
-  const rows = [...totals.keys()].sort().map(id => {
+  const visits = new Map();
+  for (const [id, [white, draws, black]] of totals) {
+    const key = id.slice(0, id.lastIndexOf(" "));
+    visits.set(key, (visits.get(key) ?? 0) + white + draws + black);
+  }
+  const rows = [];
+  for (const id of [...totals.keys()].sort()) {
     const split = id.lastIndexOf(" ");
-    return [id.slice(0, split), id.slice(split + 1), ...totals.get(id)];
-  });
+    const key = id.slice(0, split);
+    if (!keys.has(key) && visits.get(key) < minimumGames) continue;
+    rows.push([key, id.slice(split + 1), ...totals.get(id)]);
+  }
   const skipped = parts.reduce((sum, p) => sum + p.skipped, 0);
   console.log(games.length - skipped, "games,", skipped, "unreadable records excluded,", rows.length, "moves");
   writeFileSync("data/opening-stats.json", JSON.stringify(rows));

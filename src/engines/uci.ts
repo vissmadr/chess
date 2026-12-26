@@ -20,6 +20,7 @@ export type Evaluation = Readonly<{
   score: number;
   mate: boolean;
   lowerBound: boolean;
+  upperBound: boolean;
 }>;
 
 function ranksAhead(line: Evaluation, previous: Evaluation) {
@@ -50,6 +51,7 @@ function createReport(count: number, onComplete?: (report: readonly Evaluation[]
       score: Number(value),
       mate: unit === "mate",
       lowerBound: unit === "lowerbound" || bound === "lowerbound",
+      upperBound: unit === "upperbound" || bound === "upperbound",
     };
     const previous = lines.at(-1);
     if (rank !== lines.length + 1 || lines.some(other => other.move === entry.move)

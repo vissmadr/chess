@@ -107,7 +107,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const finish = drillAttempt(selection, progress.save);
     navigate({ line: [drillGame(selection)], cursor: 0, session: { kind: "drill", selection, finish } });
     setFlipped(false);
-  }, atEnd, next => record(next, true), () => {
+  }, atEnd, next => record(next, true), result => {
+    if (result === "Try again") return setFeedback("failure");
     const current = session();
     if (current?.kind === "drill") current.finish();
     setFeedback("success");
@@ -145,6 +146,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   });
   const computer = createComputer(settings.playSearch, game, atEnd,
     () => tool() === "Evaluation" && !promoting() && !!game().moves.length,
+    () => canPlay() && !practicing() && !promoting(),
     next => record(next, true));
   const players = createMemo(() => material(game(), gameAt(0)));
 
@@ -177,7 +179,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function selectTool(next: Tool, restore = false) {
     if (next === tool()) return;
     batch(() => {
-      if (tool() === "Evaluation") computer.stop();
+      computer.stop();
       if (editor.unlocked()) {
         const edited = editor.close();
         if (edited) loadLine(edited);
@@ -258,6 +260,11 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       return;
     }
     if (!inPlayMode()) return;
+    if (key === "m" && !event.shiftKey && !promoting()) {
+      event.preventDefault();
+      if (!event.repeat) void computer.playOnce(settings.endgameSearch());
+      return;
+    }
     const previousMove = key === "," || key === "<";
     if (previousMove || key === "." || key === ">") {
       event.preventDefault();
@@ -308,7 +315,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   function ClaimDraw() {
-    const claim = createMemo(() => opponentTurn() ? null : drawClaim(game()));
+    const claim = createMemo(() => opponentTurn() || drills.result() ? null : drawClaim(game()));
     return (
       <Show when={claim()}>{available => (
         <button onClick={() => {
@@ -376,8 +383,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         </ToolPanel>
         <Show when={tool() === "Evaluation"}>
           <openingBook.Status />
-          <Show when={computer.failed()}><ErrorNotice message="Computer unavailable." /></Show>
         </Show>
+        <Show when={computer.failed()}><ErrorNotice message="Computer unavailable." /></Show>
         <Evaluation onGrade={setMoveGrade} line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
           milliseconds={settings.analysisMs()} book={openingBook.book()} />
         <ToolPanel title="Puzzles">

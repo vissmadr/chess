@@ -89,6 +89,39 @@ function wonEnding(game: Game, forcedMate: boolean) {
     && !game.moves.some(move => move.capture === promotion.to);
 }
 
+function practicedDefense(game: Game) {
+  // The fullmove counter advances after Black replies.
+  const whiteMoves = game.position.turn === "black" ? game.position.fullmove : game.position.fullmove - 1n;
+  return whiteMoves >= 8n;
+}
+
+function loneKingResult(game: Game, defending: boolean) {
+  const board = game.position.squares.flat();
+  if (board.some(piece => piece && piece !== "K" && colorOf(piece) === "white")) return;
+
+  if (game.position.turn === "white") {
+    const safeMajor = board.some((piece, square) => (piece === "q" || piece === "r")
+      && !game.moves.some(move => move.capture === square));
+    if (safeMajor && !drawClaim(game)) return "Try again";
+  }
+
+  if (!defending || !practicedDefense(game)) return;
+
+  // A lone king in the promotion corner holds against a rook pawn and a wrong-colored bishop.
+  const pawn = board.indexOf("p");
+  if (pawn < 0 || (pawn % 8 !== 0 && pawn % 8 !== 7)) return;
+  const corner = 56 + pawn % 8;
+  if (board[corner] !== "K") return;
+  const bishop = board.indexOf("b");
+  if (board.some((piece, square) => piece && piece !== "K" && piece !== "k"
+    && square !== pawn && square !== bishop)) return;
+  if (bishop < 0 || squareColor(bishop) !== squareColor(corner)) return "Complete";
+}
+
+function squareColor(square: number) {
+  return (Math.floor(square / 8) + square % 8) % 2;
+}
+
 export function drillResult(selection: DrillSession, game: Game, forcedMate = false) {
   const { goal } = drillPosition(selection);
   if (game.result) {
@@ -96,4 +129,11 @@ export function drillResult(selection: DrillSession, game: Game, forcedMate = fa
     return success ? "Complete" : "Try again";
   }
   if (goal === "Win" && wonEnding(game, forcedMate)) return "Complete";
+  return loneKingResult(game, goal === "Draw or win");
+}
+
+export function heldDraw(selection: DrillSession, game: Game, reply: Game, score: number | undefined) {
+  return drillPosition(selection).goal === "Draw or win" && game.position.turn === "black"
+    && practicedDefense(game) && score !== undefined && score <= 25
+    && !reply.result && !reply.lastMove?.promotion && loneKingResult(reply, true) !== "Try again";
 }

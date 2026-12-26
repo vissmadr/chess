@@ -2,7 +2,14 @@ import type { Game, LegalMove, Move } from "../rules/index.ts";
 
 export type EngineReply = Readonly<{ move: Move } | { claim: true }>;
 export type EngineSearch = (game: Game, signal: AbortSignal) => Promise<EngineReply>;
-export type EndgameSearch = (game: Game, signal: AbortSignal) => Promise<{ next: Game; forcedLoss: boolean }>;
+// Endgame scores are relative to the side choosing the move.
+export type EndgameReply = Readonly<{
+  next: Game;
+  forcedLoss: boolean;
+  forcedWin: boolean;
+  scoreCp: number | undefined;
+}>;
+export type EndgameSearch = (game: Game, signal: AbortSignal) => Promise<EndgameReply>;
 
 export type Candidate = Readonly<{
   move: LegalMove;

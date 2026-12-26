@@ -31,6 +31,23 @@ test("White can begin with Nf3 and transpose from the flank or center", () => {
   }
 });
 
+test("the King's Indian Attack keeps castling and d3 in book against an early d5 and g6", () => {
+  const orders = [
+    ["g8f6", "d7d5", "g7g6", "f8g7"],
+    ["d7d5", "g7g6", "f8g7", "g8f6"],
+    ["g8f6", "g7g6", "f8g7", "d7d5"],
+  ];
+  for (const [first, second, third, fourth] of orders) {
+    const setup = play(start, "g1f3", first, "g2g3", second, "f1g2", third);
+    assert.ok(choices(setup, "white").includes("e1g1"));
+    const castled = play(setup, "e1g1");
+    assert.ok(bookEvaluation(book, castled));
+    const reply = play(castled, fourth);
+    assert.ok(choices(reply, "white").includes("d2d3"));
+    assert.ok(bookEvaluation(book, play(reply, "d2d3")));
+  }
+});
+
 test("the King's Indian Attack keeps g3 in book after Nc6 and punishes b6", () => {
   const knights = play(start, "g1f3", "b8c6");
   assert.equal(choices(knights, "white")[0], "g2g3");

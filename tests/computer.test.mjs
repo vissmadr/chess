@@ -27,7 +27,7 @@ test("review keeps the bot assigned and ignores a canceled reply even after retu
   }
   const computer = createRoot(dispose => {
     t.after(dispose);
-    return createComputer(() => search, game, atEnd, () => true, next => replies.push(next));
+    return createComputer(() => search, game, atEnd, () => true, () => true, next => replies.push(next));
   });
 
   computer.toggleSide("black");
@@ -54,4 +54,44 @@ test("review keeps the bot assigned and ignores a canceled reply even after retu
   await Promise.resolve();
   assert.equal(replies.length, 1);
   assert.equal(replies[0].previous, d4);
+});
+
+test("one best move leaves assignments alone and cancels stale or duplicate requests", async t => {
+  const start = createGame();
+  const e4 = applyUciMove(start, "e2e4");
+  const [game, setGame] = createSignal(start);
+  const [enabled, setEnabled] = createSignal(true);
+  const searches = [];
+  const replies = [];
+  const computer = createRoot(dispose => {
+    t.after(dispose);
+    return createComputer(() => assert.fail(), game, () => true, () => true, enabled, next => replies.push(next));
+  });
+  function search(position, signal) {
+    return new Promise(resolve => searches.push({ position, signal, resolve }));
+  }
+
+  const first = computer.playOnce(search);
+  await computer.playOnce(search);
+  assert.equal(searches.length, 1);
+  setGame(e4);
+  setGame(start);
+  assert.equal(searches[0].signal.aborted, true);
+  searches[0].resolve({ next: e4 });
+  await first;
+  assert.deepEqual(replies, []);
+
+  const second = computer.playOnce(search);
+  setEnabled(false);
+  assert.equal(searches[1].signal.aborted, true);
+  searches[1].resolve({ next: e4 });
+  await second;
+  await computer.playOnce(search);
+  assert.equal(searches.length, 2);
+  setEnabled(true);
+  const third = computer.playOnce(search);
+  searches[2].resolve({ next: e4 });
+  await third;
+  assert.deepEqual(replies, [e4]);
+  assert.deepEqual(computer.automatic(), { white: false, black: false });
 });

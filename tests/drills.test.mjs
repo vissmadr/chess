@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { drills, themes } from "../src/endgames/catalog.ts";
 import {
-  createDrillPicker, drillGame, drillPosition, drillResult, variantCount,
+  createDrillPicker, drillGame, drillPosition, drillResult, heldDraw, variantCount,
 } from "../src/endgames/drills.ts";
 import { claimDraw, createGame, lastMoveText, uci } from "../src/rules/index.ts";
 import { drillExample } from "./endgame-lines.mjs";
@@ -70,7 +70,49 @@ test("only White’s safe major promotions finish an attacking endgame", () => {
   }
   assert.equal(drillResult(pawn, play(start, "e7e8n")), "Try again");
   const black = createGame("8/8/8/8/8/3k4/4p3/6K1 b - - 0 1");
-  assert.equal(drillResult(pawn, play(black, "e2e1q")), undefined);
+  assert.equal(drillResult(pawn, play(black, "e2e1q")), "Try again");
+});
+
+test("the rook pawn corner earns credit only after eight White moves", () => {
+  for (const variant of [0, 1]) {
+    const selection = session("Bishop", 1, variant);
+    const start = drillGame(selection);
+    assert.equal(drillResult(selection, start), undefined);
+    const move = variant ? "g1h1" : "b1a1";
+    assert.equal(drillResult(selection, play(start, move)), undefined);
+    const eighth = createGame(start.key + " 0 8");
+    assert.equal(drillResult(selection, play(eighth, move)), "Complete");
+  }
+  const bishop = session("Bishop", 1);
+  assert.equal(drillResult(bishop, createGame("8/8/8/8/2bk4/8/p7/K7 w - - 0 36")), "Complete");
+  for (const placement of ["8/8/8/8/2bk4/8/p7/K7", "8/8/8/8/3k4/8/p7/K7"]) {
+    assert.equal(drillResult(bishop, createGame(placement + " w - - 0 8")), undefined);
+    assert.equal(drillResult(bishop, createGame(placement + " w - - 0 9")), "Complete");
+  }
+  for (const placement of ["8/8/8/8/1b6/p1k5/8/K7", "8/8/8/8/2b5/ppk5/8/K7"]) {
+    assert.equal(drillResult(bishop, createGame(placement + " b - - 0 8")), undefined);
+  }
+});
+
+test("holding eight moves needs a favorable reply search and cannot hide a promotion", () => {
+  const draw = session("Drawn King and Pawn");
+  const board = move => createGame(`8/8/8/4p3/4k3/8/8/4K3 b - - 0 ${move}`);
+  const game = board(8);
+  const next = play(game, "e4d4");
+  assert.equal(heldDraw(draw, board(7), play(board(7), "e4d4"), 0), false);
+  assert.equal(heldDraw(draw, game, next, 25), true);
+  assert.equal(heldDraw(draw, game, next, 26), false);
+  assert.equal(heldDraw(draw, game, next, undefined), false);
+  assert.equal(heldDraw(session("Winning King and Pawn"), game, next, 0), false);
+  const lost = createGame("8/8/8/8/8/2bk4/p7/2K5 b - - 0 8");
+  for (const piece of ["q", "r"]) {
+    const promoted = play(lost, "a2a1" + piece);
+    assert.equal(heldDraw(draw, lost, promoted, 0), false);
+    assert.equal(drillResult(draw, promoted), "Try again");
+  }
+  const hanging = play(createGame("8/8/8/8/8/4k3/pK6/8 b - - 0 8"), "a2a1q");
+  assert.equal(drillResult(draw, hanging), undefined);
+  assert.equal(drillResult(draw, play(hanging, "b2a1")), "Complete");
 });
 
 test("a hanging promotion stays live and stalemate takes precedence", () => {

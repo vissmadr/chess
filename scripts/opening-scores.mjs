@@ -8,6 +8,7 @@ copyFileSync("public/lozza/lozza12_256.js", engine);
 const indexed = new Set(JSON.parse(readFileSync("data/opening-keys.json", "utf8")));
 const stats = JSON.parse(readFileSync("data/opening-stats.json", "utf8"));
 for (const [key, move, white, draws, black] of stats) {
+  indexed.add(key);
   if (white + draws + black < 20) continue;
   const game = createGame(key + " 0 1");
   const next = applyUciMove(game, move);
