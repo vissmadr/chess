@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, Index, mapArray, on, onCleanup,
 import type { Evaluate, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
-import { replyCards, reviewCards, reviewLine, reviewSearches } from "./game-evaluation";
+import { atStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "./game-evaluation";
 import { ErrorNotice } from "../ErrorNotice";
 import { MoveList } from "../History";
 import type { HistoryProps } from "../History";
@@ -27,6 +27,13 @@ export function Evaluation(props: HistoryProps & {
     return reviewLine(line, results(), props.book);
   });
   const selected = () => props.line[props.cursor];
+  const standardStart = createMemo(() => open() && atStandardStart(props.line, 0));
+  const atStart = () => standardStart() && props.cursor === 0;
+  const graphPositions = createMemo(() => {
+    const positions = review().positions;
+    if (!standardStart() || !count()) return positions;
+    return [{ quality: undefined, advantage: 0 }, ...positions.slice(1)];
+  });
   const position = () => review().positions[props.cursor];
   function bookForMove(index: number) {
     if (review().lastBook > 0 && index <= review().lastBook) return props.book ?? undefined;
@@ -35,7 +42,9 @@ export function Evaluation(props: HistoryProps & {
   const cards = createMemo(() => {
     const game = selected();
     const current = position();
-    if (!game || !current) return;
+    if (!game) return;
+    if (atStart()) return reviewCards(game, null, { quality: undefined }, [], props.book ?? undefined);
+    if (!current) return;
     // A puzzle or an Analysis exercise can start after a setup move outside this line.
     const before = props.line[props.cursor - 1] ?? game;
     const move = props.cursor ? game.lastMove : null;
@@ -122,13 +131,9 @@ export function Evaluation(props: HistoryProps & {
             </div>
           )}</Index>
         </div>
-        <Show when={count()} fallback={
-          <div class={styles.graph} role="status">{position()?.score}</div>
-        }>
-          <EvaluationGraph line={props.line} cursor={props.cursor} go={props.go}
-            positions={review().positions} lastBook={review().lastBook} />
-        </Show>
-        <OutcomeBar active={open()} chances={position()?.outcomes} />
+        <EvaluationGraph line={props.line} cursor={props.cursor} go={props.go}
+          positions={graphPositions()} lastBook={review().lastBook} />
+        <OutcomeBar active={open()} neutral={atStart()} chances={position()?.outcomes} />
       </div>
       <Show when={hasError()}>
         <ErrorNotice message="Evaluation unavailable." action={{ label: "Retry evaluation", run: () => setFailed(undefined) }} />

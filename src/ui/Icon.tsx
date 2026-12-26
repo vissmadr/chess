@@ -5,6 +5,7 @@ import { drawPiece } from "./board/piece-art";
 const paths = {
   add: "M5 12h14M12 5v14",
   editor: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4",
+  programs: "M9 5H5v16h14V5h-4M9 3h6v4H9zM8 13l3 3 5-5",
   puzzle: "M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 0 0 6v5h-6a3 3 0 1 0-6 0H3z",
   endgame: "M12 2v5M9.5 4h5M12 9c-3-4-10-2-9 3l3 6h12l3-6c1-5-6-7-9-3Zm-6 9v3h12v-3M12 9v4",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
@@ -21,7 +22,7 @@ const paths = {
   undo: "M9 4L3 10l6 6M4 10h10q7 0 7 6v3",
   analysis: "M2 12h2m4 0h8m4 0h2M4 7h4v10H4zM16 7h4v10h-4zM8 5v14M16 5v14",
   evaluation: "M3 4v16h18M6 14l5-6 4 4 6-8",
-  moves: "M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12",
+  repertoire: "M6 8v8m0-3h6q6 0 6-5M3 3h6v5H3zM3 16h6v5H3zM15 3h6v5h-6z",
   settings: "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
 };
 

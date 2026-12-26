@@ -53,3 +53,19 @@ test("changing profiles stops the old tab's queue even if more results arrive", 
   assert.equal(request.mock.callCount(), 1);
   assert.equal(progress.synced(), false);
 });
+
+test("rapid tab changes save the latest selection without refreshing Stats", async t => {
+  const progress = createProgress({ name: "Player" });
+  const writes = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    writes.push(JSON.parse(options.body));
+    return new Response(null, { status: 204 });
+  });
+  progress.saveTab("Editor");
+  progress.saveTab("Puzzles");
+  progress.saveTab("Programs");
+  await setImmediate();
+  assert.deepEqual(writes, ["Editor", "Programs"]);
+  assert.equal(progress.revision(), 0);
+  assert.equal(progress.synced(), true);
+});

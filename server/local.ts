@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { readPreset, updatePreset } from "../src/editor-presets.ts";
+import { isTool } from "../src/tools.ts";
 import { isProgramSetup } from "../src/program.ts";
 import { periods } from "../src/progress.ts";
 import { SelectionError, type profileSelection } from "./profile-selection.ts";
@@ -83,7 +84,7 @@ export async function serveProgress(
     const db = user.db;
     let data;
     if (profile) {
-      data = { token: store.token, name: user.name, presets: user.presets.length ? user.presets : undefined };
+      data = { token: store.token, name: user.name, lastTab: user.lastTab, presets: user.presets.length ? user.presets : undefined };
     } else if (presets) {
       if (post) {
         if (!input || typeof input !== "object" || !("index" in input) || typeof input.index !== "number"
@@ -116,8 +117,12 @@ export async function serveProgress(
         db.exec("DETACH DATABASE catalog");
       }
     } else if (post) {
-      if (!isResult(input)) return response.writeHead(400).end();
-      saveResult(db, input);
+      if (isTool(input)) {
+        user.lastTab = input;
+      } else {
+        if (!isResult(input)) return response.writeHead(400).end();
+        saveResult(db, input);
+      }
       store.save(user);
       return response.writeHead(204).end();
     } else {

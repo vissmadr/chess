@@ -1,26 +1,11 @@
 import { createContext, createMemo, createSignal, For, Show, useContext } from "solid-js";
+import { tools, type Tool } from "../tools.ts";
 import type { JSX } from "solid-js";
 import { ErrorStack } from "./ErrorNotice";
 import { Icon } from "./Icon";
 import styles from "./GameView.module.css";
 
-const groups = [
-  { title: "Editor", icon: "editor", views: ["Editor"] },
-  { title: "Play", icon: "moves", views: ["Play"] },
-  { title: "Puzzles", icon: "puzzle", views: ["Puzzles", "Programs"] },
-  { title: "Endgames", icon: "endgame", views: ["Endgames"] },
-  { title: "Openings", icon: "book", views: ["Explore", "Repertoire"] },
-  { title: "Coordinates", icon: "coordinates", views: ["Coordinates"] },
-  { title: "Evaluation", icon: "evaluation", views: ["Evaluation"] },
-  { title: "Analysis", icon: "analysis", views: ["Analysis"] },
-  { title: "Settings", icon: "settings", views: ["Settings"] },
-] as const;
-
-export type Tool = typeof groups[number]["views"][number];
-
 type SelectTool = (tool: Tool) => void;
-
-const modeLabels: Partial<Record<Tool, string>> = { Puzzles: "Practice" };
 
 const toolKeys = "1234567890";
 const PanelsContext = createContext<() => Tool>();
@@ -57,16 +42,7 @@ export function createPanelShortcuts() {
     select: SelectTool;
     children: JSX.Element;
   }) {
-    const available = groups.map(group => ({
-      ...group, views: group.views.filter(view => view !== "Programs" || props.programs),
-    }));
-    const current = createMemo(() => {
-      const group = available.find(group => group.views.includes(props.selected));
-      if (!group) throw new Error("Missing tool group for " + props.selected);
-      return group;
-    });
-
-    const grouped = () => current().views.length > 1;
+    const available = tools.filter(tool => tool.title !== "Programs" || props.programs);
 
     return (
       <PanelsContext.Provider value={() => props.selected}>
@@ -76,22 +52,11 @@ export function createPanelShortcuts() {
             <aside class={styles.tools} aria-label="Game tools">
               <div class={styles.panel}>
                 <nav ref={navigation} class={styles.navigation} aria-label="Select tool">
-                  <For each={available}>{(group, index) => (
-                    <ToolButton title={group.title} icon={group.icon} views={group.views} shortcut={toolKeys[index()]}
-                      selected={current() === group} select={props.select} />
+                  <For each={available}>{(tool, index) => (
+                    <ToolButton title={tool.title} icon={tool.icon} shortcut={toolKeys[index()]}
+                      selected={props.selected === tool.title} select={props.select} />
                   )}</For>
                 </nav>
-                <Show when={grouped()}>
-                  <div class={styles.modes} role="group" aria-label={current().title}>
-                    <For each={current().views}>{view => (
-                      <button aria-pressed={props.selected === view}
-                        onClick={() => props.selected !== view && props.select(view)}>
-                        {modeLabels[view] ?? view}
-                        <PanelSpinner />
-                      </button>
-                    )}</For>
-                  </div>
-                </Show>
                 {props.children}
               </div>
             </aside>
@@ -105,22 +70,17 @@ export function createPanelShortcuts() {
 }
 
 function ToolButton(props: {
-  title: string;
-  icon: typeof groups[number]["icon"];
-  views: readonly Tool[];
+  title: Tool;
+  icon: typeof tools[number]["icon"];
   shortcut: string | undefined;
   selected: boolean;
   select: SelectTool;
 }) {
-  const selected = useSelectedTool();
   const [preview, setPreview] = createSignal(false);
-  const lastView = createMemo<Tool | undefined>(previous => props.selected ? selected() : previous);
 
   function open() {
-    const view = lastView() ?? props.views[0];
-    if (!view) throw new Error("Missing panel view.");
     setPreview(false);
-    props.select(view);
+    props.select(props.title);
   }
 
   return (
@@ -131,7 +91,7 @@ function ToolButton(props: {
       onFocus={event => setPreview(event.currentTarget.matches(":focus-visible"))}
       onBlur={() => setPreview(false)} onClick={open}>
       <Icon name={props.icon} />
-      <Show when={props.title === "Play" || props.title === "Endgames"}><PanelSpinner /></Show>
+      <Show when={props.title === "Programs" || props.title === "Endgames"}><PanelSpinner /></Show>
     </button>
   );
 }

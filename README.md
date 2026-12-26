@@ -6,21 +6,22 @@ Play chess locally with a friend or against a computer in your browser. SolidJS 
 
 Play either side directly on the board. **Flip board** changes the view without switching players.
 
-The control panel starts on **Play**, with computer controls above the move list. The nine icons run from left to right in one row. Hover over an icon or focus it to see its name.
+The control panel reopens the last tab saved in your profile. Without a profile, the browser remembers it separately. If there’s no saved tab or it’s unavailable, the panel opens **Settings**. The tool icons run from left to right in one row. Hover over an icon or focus it to see its name.
 
 | Icon | Controls |
 | --- | --- |
 | Editor | Pieces, FEN and position presets |
-| Play | Computer, moves, Undo and Previous board |
-| Puzzles | Practice and, with a local profile, Programs |
-| Endgames | Randomized practice as White with hints |
-| Openings | Explore and Repertoire |
-| Coordinates | Timed practice and the session heat map |
 | Evaluation | Game review and position evaluation |
+| Puzzles | Free practice and scheduled reviews |
+| Programs | Woodpecker training with a local profile |
+| Endgames | Randomized practice as White with hints |
+| Explore | Opening moves and variations |
+| Repertoire | Practice opening lines as White or Black |
+| Coordinates | Timed practice and the session heat map |
 | Analysis | Review games and practice missed chances |
 | Settings | Board and piece appearance, night light, sound volume, engine, difficulty and calculation time |
 
-Selecting the active icon again keeps the current view open. Select **Play** to return to the game controls. Switching tools pauses practice. The grouped panels remember their last view until you reload. Local **Stats** stays fully expanded.
+Selecting the active icon again keeps the current view open. Select **Evaluation** to return to the game controls. Switching tools pauses practice. With a local profile, **Programs** appears immediately after **Puzzles**. Local **Stats** stays fully expanded.
 
 In **Settings**, click the rightmost square in the color row to switch between **2D** (default) and **3D** without changing the position. **Board tilt** below **Night light** sets the 3D view from 22° to 42° away from overhead. You can set the angle while playing in 2D. The browser remembers the style and angle. The 3D renderer loads on demand and switches back to 2D with a notice if WebGL 2 is unavailable or the graphics context is lost.
 
@@ -28,17 +29,17 @@ Select a swatch to change board colors. The first swatch restores the colors fro
 
 Raise **Night light** to warm the entire page, including the board, panels and background. It starts at 20% and ranges from 0% (off) to 100%. All settings apply immediately and stay in this browser.
 
-**Settings → Sound volume** starts at 80%. Set it to 0% to mute the board. Moves sound like a piece landing on wood. Captures have a sharp snap. Check sounds like a short, firm wooden knock. Castling, promotions, checkmate and draws have their own wooden sounds. Undo and history navigation stay silent.
+**Settings → Sound volume** starts at 80%. Set it to 0% to mute the board. Moves sound like a piece landing on wood. Captures have a sharp snap. Check sounds like a short, firm wooden knock. Castling, promotions, checkmate and draws have their own wooden sounds. History navigation stays silent.
 
 Press **Shift+R** to reload the page, even with the move field focused. The shortcut pauses during promotion and while editing FEN.
 
 Press **1** through **9** to select a tool by its position from left to right. **0** selects the tenth tool if present. Pressing the current tool’s number keeps it open. These shortcuts pause while typing, using a drop-down or choosing a promotion.
 
-In **Play**, **Move** asks the computer to play one turn. Click a king or its **User** label to switch that side to **Bot**. Click again to take control. These buttons stay in sync with **AI White** and **AI Black**. The filled circle marks the side to move and the other circle stays hollow. Enable both to watch the computer play itself. Move is disabled while a turn is pending. If you request a move against an automatic opponent, it replies as usual. Leaving Play stops its automatic sides and one-off move requests. The Endgames panel controls its own replies.
+With **Evaluation** open, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move. Leaving Evaluation or navigating history turns off both bots. Endgames controls its own replies.
 
-In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for Play, Endgames and Evaluation from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Analysis uses the selected engine with its own report timing.
+In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Calculation time** sets the search budget for computer moves, Endgames and Evaluation from 250 to 3000 ms in 50 ms steps. It starts at 500 ms. The browser remembers your engine, difficulty and calculation time. Analysis uses the selected engine with its own report timing.
 
-**Settings → Engine → Difficulty** controls computer moves in Play only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Settings → Engine → Difficulty** controls computer moves in Evaluation only. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected calculation time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -52,11 +53,11 @@ With the keyboard, Tab into the board, navigate with the arrow keys, and press E
 
 When a pawn reaches the last rank, choose a piece from the picker. The queen sits on the promotion square, followed by the knight, rook, bishop and cancel button toward the center of the board. Type **Q**, **N**, **R** or **B** to highlight a piece, or **X** or **C** to highlight **×**. Press **Enter** or **J** to confirm the highlighted choice. You can also cancel the move by clicking **×** or the board outside the picker.
 
-The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. **Undo** takes back one move in local play or returns to your previous turn against the computer. If you claimed a draw, Undo reopens the game at the same position. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
+The last move is highlighted in gold and a checked king in red. A trophy marks the winner. A draw shows ½ beside each player. Hover over ½ for the reason. To restore the starting position, open **Editor**, choose **Initial** and close the panel.
 
-Click any move to see the position after it. Use the four buttons under the record to jump to the beginning, step backward, step forward or jump to the end. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Play** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
+Click any move to see the position after it. In Evaluation, drag along the graph to change positions. Practice panels with a move list also have four history buttons. Press `,` or `<` to step back one move and `.` or `>` to step forward. Hold either key to keep stepping, even with **Evaluation** closed or the move field focused. Navigating history stops computer play. Playing a new move from there replaces the remaining moves.
 
-**Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
+In Endgames, **Claim draw** appears for threefold repetition and the fifty-move rule, including when a specific intended move would qualify. Claiming ends the game without playing that move. Fivefold repetition, the 75-move rule, stalemate and insufficient material end the game automatically. Material detection covers bare kings, a lone bishop or knight against a bare king, and bishops confined to one square color with only kings remaining. Other dead positions such as permanently blocked pawn structures may go undetected.
 
 ### Typing moves
 
@@ -89,7 +90,7 @@ If **Enter** or the arrow button rejects a move, the field keeps the text and sh
 
 ## Evaluation
 
-Open **Evaluation** to evaluate the displayed position, even before you play a move. You can start from a puzzle, an edited board or the initial position. With no moves recorded, the panel shows the score from White’s perspective and up to three suggested moves. Play a move to start the graph.
+On the standard starting board, **Evaluation** shows the three most common approved book moves. The graph starts with a dotted center line. The bar shows three equal segments labeled 33% as a neutral starting point before any engine search. Other starting positions, including puzzles and edited boards, show a score from White’s perspective and up to three suggested moves immediately.
 
 Evaluation reviews the whole recorded game, including moves ahead of the displayed position. White’s moves are on the left and Black’s on the right. Color shows each move’s grade. The graph grows upward when White gains ground and downward when Black does.
 
@@ -99,7 +100,7 @@ Click a move or click and drag along the graph to visit positions on the board. 
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
-Evaluation marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. The graph and outcome bar use stored Stockfish evaluations at depth 16 for the opening, including the starting position. The percentages estimate the chances from the board position. Explore shows historical game results.
+Evaluation marks only the uninterrupted opening sequence as Book. From the first non-book move onward, every move gets an engine grade, even if the game returns to a known position. A muted bronze background marks the opening through the last book move. The graph and outcome bar use stored Stockfish evaluations at depth 16 for played opening moves. The percentages estimate the chances from the board position. Explore shows historical game results.
 
 When the game leaves the book, the selected engine evaluates the last book position again. Its live score replaces the stored estimate. The move keeps its Book label. The first move out of book gets its grade and alternatives from the same engine and calculation time as later moves.
 
@@ -109,7 +110,7 @@ Green marks **Best**, lighter green **Good**, yellow **Inaccuracy**, orange **Mi
 
 Evaluation uses the engine’s ranking from before your move. For **Book** moves it applies the same cutoff to approved alternatives using stored Stockfish scores for your side. Grades estimate how much the player’s chances dropped. Short searches can miss tactics.
 
-The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. At the starting position the larger cards already show your options. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
+The shorter row below the played move shows up to three replies for the side to move, strongest first. Each reply shows a grade icon and colored notation. In the opening, approved replies are ranked by score for that side. The engine shows its **Best** move and any **Good** alternatives that match its mate status. Rewinding to the standard starting position restores the opening suggestions and equal percentages while keeping the graded move list and graph available for navigation. The shorter row keeps a dark first card at the start, while replies load and after the game ends.
 
 Evaluation checks the played move first. Play a ranked reply and its cached score and alternatives appear immediately in the top row. The search for the new side to move can refine that grade. For a move outside the rankings, the better alternatives appear first. One search then supplies the missing grade and the replies.
 
@@ -151,17 +152,17 @@ Against the [Pirc 150 Attack](https://www.youtube.com/watch?v=LO1Tkje_qvk&t=192s
 
 In the [Classical King’s Indian](https://www.youtube.com/watch?v=bCmsHfrcBBc), try `5.Nf3 O-O 6.Be2 Na6 7.O-O e5`. After `8.d5`, the knight goes to c5 to attack e4. Against the Sämisch, Four Pawns and Averbakh setups, the hints favor an early `...c5` to challenge d4.
 
-**Undo** takes you back to your turn. **Previous move** steps back one move at a time. Use **Play**, **Evaluation** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
+**Previous move** steps back one move at a time. Use **Evaluation** or **Explore** to revisit any position. On your turn, play a move to branch. On the opponent’s turn, use **Next move** to see the recorded reply, play a repertoire reply yourself or choose **Random reply**. Only playing a move replaces the continuation.
 
 Your final move flashes the board green and a checkmark appears beside your color. Click or tap the board, press **S** or choose **Next line** to try a different opponent reply. The board returns to a shared position, usually just after your fourth move. For example, after `1.Nf3 d5 2.g3 Nf6 3.Bg2 e6 4.O-O`, Black can switch from `4...Be7` to `4...c5`. The earlier moves stay in history. After three follow-ups, or sooner if no alternatives remain, you play from the start again.
 
-**New line** starts from scratch on the same side during practice. To keep playing the finished position on the board, switch to **Play**. Closing Repertoire or asking the computer to play pauses practice. Reopen Repertoire and return to a repertoire position to resume. **Play → Previous board** restores the line and orientation from before the session.
+**New line** starts from scratch on the same side during practice. To keep playing the finished position on the board, switch to **Evaluation**. Closing Repertoire pauses practice. Reopen Repertoire and return to a repertoire position to resume.
 
 Press **S** to start a new line when the position is outside your repertoire or to advance after the checkmark appears. During a line, hold `,` to rewind. Replaying a move repeats the recorded reply if it belongs to your repertoire. This includes replies from a line loaded in Explore and any you change during review or while practice is paused.
 
 ## Endgames
 
-Open **Endgames** with the crown icon or **4**. Choose a theme and topic to start a random position immediately. You always play White and move first.
+Open **Endgames** with the crown icon. Choose a theme and topic to start a random position immediately. You always play White and move first.
 
 | Theme | Topics |
 | --- | --- |
@@ -180,7 +181,7 @@ The 29 topics draw from 145 [verified exercises](docs/endgames.md). Mirroring th
 
 A **#** requires checkmate. A **trophy** means win. A safe queen or rook against a bare king ends a winning exercise immediately. With defenders left, a queen or rook promotion finishes the exercise if the selected engine finds a forced mate for White and Black cannot immediately capture the promoted piece or claim a draw. Unresolved races stay in play. Stalemate counts as a miss for either attacking goal. A **½** accepts a draw or win. **Claim draw** appears when you can claim repetition or the fifty-move rule.
 
-Hints and replies use the engine and **Calculation time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. A timed search can still miss a forced result. **Play → Previous board** restores the earlier game.
+Hints and replies use the engine and **Calculation time** selected in **Settings**. Endgames ignores **Difficulty**. Lozza always searches for its best move and Stockfish uses maximum skill. Either engine can claim a draw. Endgames requires no tablebase or network connection. A timed search can still miss a forced result.
 
 ## Coordinates
 
@@ -244,11 +245,11 @@ With **Filters** closed, press **S** to load a puzzle or advance after finishing
 
 Find the continuation after the highlighted setup move. If you have more than one way to deliver checkmate in one move, any of them solves the puzzle. The board border flashes green when you solve the puzzle and red on the first move that leaves the solution. **Hint** shows the next move. The app plays the replies while the panel is open. While waiting, you can select your next piece or start typing your move. Closing it pauses replies. Use **Retry** to reset the puzzle or browse the moves already played.
 
-In **Puzzles** and **Programs**, click or tap any square after a red flash to restart the same puzzle. After a green flash, click or tap to advance when another puzzle is available. Close the practice panel to keep playing from the displayed position. Return to the practice tool to resume automatic replies. **Previous board** in **Play** restores the line you were playing before loading puzzles. Reloading the page clears the history.
+In **Puzzles** and **Programs**, click or tap any square after a red flash to restart the same puzzle. After a green flash, click or tap to advance when another puzzle is available. Close the practice panel to keep playing from the displayed position. Return to the practice tool to resume automatic replies. Reloading the page clears the history.
 
 ## Programs
 
-With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Puzzles → Programs**, adjust the settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
+With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Programs**, adjust the settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
 The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass mixes 420 **Repertoire** middlegames (60%) with 280 **Endgames** (40%).
 
@@ -259,7 +260,7 @@ The default set has 700 positions rated 500–1500, split evenly between White a
 - Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
 - Play the final answer yourself with **Programs** open. If the computer finishes the line or you finish while practice is paused, use **Retry** to finish the step. Finishing after a miss advances the pass and daily goal while preserving the miss. Once the completion is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
-- Switch to **Practice** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
+- Switch to **Puzzles** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
 Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set of repertoire middlegames and endgames. To stop early, choose **Details → End program → Confirm**. Results stay in Stats. Starting another program replaces the pass comparison.
 
@@ -285,11 +286,11 @@ Programs keep the puzzle IDs in order, with the original ratings and topics. Che
 
 ### Reading Stats
 
-- **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, Undo and finishing later keep that same result on its original day.
+- **New** and **Repeated** split attempts by whether you have played the puzzle before. Each attempt earns one result. A **Solve** means you finished without hints or wrong moves. Using **Hint** or playing a legal move outside the solution immediately records a **Miss**. Retry, rewinding and finishing later keep that same result on its original day.
 - **Accuracy** is solves divided by solves plus misses. **Average time** uses solves only. In Puzzles and Programs, the clock runs only while the matching panel is open and the page is visible and focused.
 - **Puzzles** includes both free practice and program attempts. Both update the free practice review schedule.
 - **Endgames** counts one completion per start. You can undo a failed line and still earn the completion. Retry starts a new attempt.
-- **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after Undo adds no credit.
+- **Repertoire** counts each practice line once when you play its final move as White or Black. Loading a finished line or replaying the finish after rewinding adds no credit.
 - **Coordinates** records Squares with all files and ranks selected. The heading totals correct and missed answers across both sides for the selected period. Pause, Reset, closing the trainer or flipping the board ends a run. Resume starts a new run for stats while keeping the on-screen totals. The graph stacks green correct answers above red misses across both sides.
 
 **Today**, **Weekly** and **All time** share one layout with separate graphs for puzzles, endgames, repertoire lines and coordinates. All four use the same time intervals, each with its own vertical scale and four evenly spaced gridlines including zero.

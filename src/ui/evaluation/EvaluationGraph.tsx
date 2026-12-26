@@ -22,6 +22,7 @@ export function EvaluationGraph(props: HistoryProps & { positions: readonly Eval
   // Close each scored stretch independently so missing results never imply a trend.
   const areas = createMemo(() => {
     const stretches: { start: number; end: number; points: string }[] = [];
+    if (!last()) return stretches;
     let start: number | undefined;
     let points = "";
     for (const [i, position] of props.positions.entries()) {
@@ -70,21 +71,26 @@ export function EvaluationGraph(props: HistoryProps & { positions: readonly Eval
           </Show>
         </svg>
         <line x2="100%" y1="50%" y2="50%" stroke="#8f999f" stroke-dasharray="3 3" />
-        <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
-          fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />
-        <rect class={styles.marker} x={marker()} width="2" height="100%" fill="var(--gold)" transform="translate(-1)" />
-        <Index each={props.line}>{(_, i) => {
-          const position = () => props.positions[i];
-          return (
-            <Show when={i > 0 || position()?.advantage !== undefined}>
-              <circle cx={x(i) + "%"} cy={y(position()?.advantage ?? 0) + "%"} data-quality={position()?.quality}
-                data-pending={i > 0 && !position()?.quality} r={index() === i ? 5 : last() > 50 ? 2 : 3.5} />
-            </Show>
-          );
-        }}</Index>
+        <Show when={last() > 0}>
+          <rect class={styles.guide} x={x(index()) + "%"} width="1" height="100%"
+            fill="#90999f" opacity={index() === props.cursor ? 0 : 1} />
+          <rect class={styles.marker} x={marker()} width="2" height="100%" fill="var(--gold)" transform="translate(-1)" />
+          <Index each={props.line}>{(_, i) => {
+            const position = () => props.positions[i];
+            return (
+              <Show when={i > 0 || position()?.advantage !== undefined}>
+                <circle cx={x(i) + "%"} cy={y(position()?.advantage ?? 0) + "%"} data-quality={position()?.quality}
+                  data-pending={i > 0 && !position()?.quality} r={index() === i ? 5 : last() > 50 ? 2 : 3.5} />
+              </Show>
+            );
+          }}</Index>
+        </Show>
       </svg>
+      <Show when={!last() && props.positions[0]?.score}>{score => (
+        <span role="status">{score()}</span>
+      )}</Show>
       {/* Keep the slider track aligned with the plotted moves, allowing for the 12px thumb. */}
-      <input ref={range} type="range" min="0" style={{ width: `calc((100% - 12px) * ${last() / span()} + 12px)` }}
+      <input hidden={!last()} ref={range} type="range" min="0" style={{ width: `calc((100% - 12px) * ${last() / span()} + 12px)` }}
         aria-label="Game evaluation graph" aria-valuetext={describePosition()}
         onPointerMove={event => {
           if (event.pointerType !== "mouse") return;

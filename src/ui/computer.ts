@@ -1,49 +1,29 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { EngineSearch } from "../engines/types.ts";
 import { applyMove, claimDraw } from "../rules/index.ts";
 import type { Color, Game } from "../rules/index.ts";
-import styles from "./GameView.module.css";
 
 const selfPlayPauseMs = 1000;
 
 export function createComputer(
   playSearch: () => EngineSearch,
   game: () => Game,
-  canRequest: () => boolean,
+  canToggle: () => boolean,
   record: (next: Game) => void,
 ) {
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
-  const [once, setOnce] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
-  const searching = createMemo(() => canRequest()
-    && (once() || automatic()[game().position.turn]));
-  let awaitingReply: Game | undefined;
+  const searching = createMemo(() => canToggle() && automatic()[game().position.turn]);
 
   function stop() {
-    awaitingReply = undefined;
-    setOnce(false);
     setAutomatic({ white: false, black: false });
     setFailed(false);
   }
 
-  function manualMove(next: Game) {
-    setOnce(false);
-    awaitingReply = automatic()[next.position.turn] ? next : undefined;
-  }
-
-  function requestMove() {
-    if (searching() || !canRequest()) return;
-    setFailed(false);
-    setOnce(true);
-  }
-
   function toggleSide(color: Color) {
-    if (!canRequest()) return;
+    if (!canToggle()) return;
     setFailed(false);
     setAutomatic(sides => ({ ...sides, [color]: !sides[color] }));
-    // Enabling this side takes over any single move already in flight.
-    if (color === game().position.turn) setOnce(false);
-    if (awaitingReply?.position.turn === color) awaitingReply = undefined;
   }
 
   async function playTurn(current: Game, search: EngineSearch, signal: AbortSignal) {
@@ -60,10 +40,7 @@ export function createComputer(
       setFailed(true);
       return;
     }
-    batch(() => {
-      setOnce(false);
-      record(next);
-    });
+    record(next);
   }
 
   createEffect(() => {
@@ -83,25 +60,5 @@ export function createComputer(
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  function Controls() {
-    return (
-      <>
-        <div class={styles.choices} role="group" aria-busy={searching()} aria-label="Computer moves">
-          <button class={failed() ? styles.errorBorder : styles.moveButton}
-            disabled={!canRequest() || searching()} onClick={requestMove}>Move</button>
-          <For each={["white", "black"] as const}>{side => (
-            <button disabled={!canRequest()} aria-pressed={automatic()[side]} onClick={() => toggleSide(side)}>
-              {side === "white" ? "AI White" : "AI Black"}
-            </button>
-          )}</For>
-        </div>
-        <span class={styles.spoken} role="alert">{failed() ? "Computer unavailable" : ""}</span>
-      </>
-    );
-  }
-
-  return {
-    Controls, stop, manualMove, automatic, toggleSide, canRequest,
-    replied: () => game().previous === awaitingReply,
-  };
+  return { automatic, canToggle, toggleSide, stop, failed };
 }

@@ -241,33 +241,6 @@
   height: .625rem;
 }
 
-.modes {
-  display: flex;
-  padding: .2rem;
-  gap: .2rem;
-  margin: .875rem var(--panel-padding) 0;
-  background: #15191b;
-  border-radius: var(--control-radius);
-}
-
-.modes button {
-  position: relative;
-  flex: 1;
-  padding: .25rem;
-  min-height: 2rem;
-  font-size: .875rem;
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
-}
-
-.modes .spinner {
-  position: absolute;
-  right: .35rem;
-  width: .75rem;
-  height: .75rem;
-}
-
 .tool {
   display: flex;
   flex: 1;
@@ -315,13 +288,6 @@
 .choices button:enabled:active {
   box-shadow: inset 0 2px 5px #0006, inset 0 0 0 2rem #ffffff14;
   transition-duration: 0s;
-}
-
-.choices[aria-busy="true"] .moveButton {
-  opacity: 1;
-  cursor: pointer;
-  background: #373a3c;
-  border-color: #846641;
 }
 
 .slider {

@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 
 import { drillGame } from "../endgames/drills.ts";
 import type { DrillSession } from "../endgames/drills.ts";
@@ -14,7 +14,7 @@ import { drillAttempt, repertoireAttempt } from "./attempts";
 import { Board } from "./board/Board";
 import type { CoordinateMode } from "./board/canvas";
 import type { BoardConfig } from "./board/config";
-import { createComputer } from "./Computer";
+import { createComputer } from "./computer";
 import { createCoordinates } from "./Coordinates";
 import { createEndGames } from "./EndGames";
 import { createEditor } from "./Editor";
@@ -31,11 +31,11 @@ import { createOpenings } from "./openings/Openings";
 import { PlayerStrip } from "./PlayerStrip";
 import type { Solution } from "./puzzles/Practice";
 import { createPractice } from "./puzzles/Practice";
-import { createProgress } from "./progress";
+import { createProgress, initialTab } from "./progress";
 import { createSettings } from "./Settings";
 import { StatsPanel } from "./stats/Stats";
 import { createPanelShortcuts, ToolPanel } from "./ToolPanel";
-import type { Tool } from "./ToolPanel";
+import type { Tool } from "../tools.ts";
 import styles from "./GameView.module.css";
 
 function status(game: Game) {
@@ -73,7 +73,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
     line: [createGame()], cursor: 0, played: false,
   });
-  const [previous, setPrevious] = createSignal<{ history: HistoryState; flipped: boolean }>();
   const line = createMemo(() => history().line);
   const moveCount = () => line().length - 1;
   const cursor = () => history().cursor;
@@ -88,7 +87,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!current) throw new Error("Missing board position.");
     return current;
   });
-  const [tool, setTool] = createSignal<Tool>("Play");
+  const [tool, setTool] = createSignal<Tool>("Settings");
   const [previewMove, setPreviewMove] = createSignal<Move>();
   const [gameFlipped, setFlipped] = createSignal(false);
   const [edgeCoordinates, setEdgeCoordinates] = createSignal(false);
@@ -114,12 +113,16 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     const current = session();
     if (tool() === "Analysis" && current?.kind === "analysis") return current.step;
   });
+  let beforeAnalysis: { history: HistoryState; flipped: boolean } | undefined;
   const analysis = createAnalysis(() => settings.engine().evaluate, line, bottom, activeAnalysis, step => {
+    if (!activeAnalysis()) beforeAnalysis = { history: history(), flipped: flipped() };
     start({ line: [step.item.game], cursor: 0, session: { kind: "analysis", step } });
     setFlipped(step.item.game.position.turn === "black");
   }, () => {
-    restore();
-    setTool("Analysis");
+    if (!beforeAnalysis) return;
+    navigate(beforeAnalysis.history);
+    setFlipped(beforeAnalysis.flipped);
+    beforeAnalysis = undefined;
   });
   const practicing = () => !!activeAnalysis() || puzzlesVisible() || programsVisible() || openingsVisible() || drillsVisible();
   const endGame = createMemo(() => {
@@ -168,13 +171,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!trainingCoordinates()) return keyboard.preview() ?? drills.hintMove() ?? previewMove();
   });
   const computer = createComputer(settings.playSearch, game,
-    () => tool() === "Play" && !promoting() && !!game().moves.length,
+    () => tool() === "Evaluation" && !promoting() && !!game().moves.length,
     next => record(next, true));
   const players = createMemo(() => material(game()));
-  const claim = createMemo(() => {
-    if (activeDrill()) return opponentTurn() ? null : drawClaim(game());
-    return tool() === "Play" ? drawClaim(game()) : null;
-  });
 
   function flip() {
     if (trainingCoordinates()) return trainer.flip();
@@ -187,12 +186,9 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   }
 
   function start(next: HistoryState) {
-    // Keep the original board across retries and consecutive lines in one tool.
-    if (!next.session || next.session.kind !== session()?.kind) {
-      setPrevious({ history: history(), flipped: flipped() });
-    }
+    if (next.session?.kind !== "analysis") beforeAnalysis = undefined;
     navigate(next);
-    setTool(next.session ? sessionTools[next.session.kind] : "Play");
+    setTool(next.session ? sessionTools[next.session.kind] : "Evaluation");
   }
 
   function chooseSide(side: Color, mode: "here" | "new" | "next") {
@@ -211,20 +207,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     start({ line, cursor: line.length - 1, session: { kind: "explore" } });
   }
 
-  function restore() {
-    const saved = previous();
-    if (!saved) return;
-    start(saved.history);
-    setFlipped(saved.flipped);
-  }
-
   function selectTool(next: Tool) {
     if (next === tool()) return;
     batch(() => {
+      if (tool() === "Evaluation") computer.stop();
       if (editor.unlocked()) editor.close();
-      if (tool() === "Play" || drillsVisible()) computer.stop();
       if (next === "Editor") editor.open();
-      if (next === "Evaluation") void openingBook.load();
       if (next === "Repertoire" && session()?.kind !== "opening") return chooseSide("white", "here");
       setTool(next);
     });
@@ -237,9 +225,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (drills.result() === "Try again") return "failure";
   }
 
-  // Remember the reply before switching to Play pauses the active tool.
-  let undoReply = false;
-
   function record(next: Game, engine = false) {
     const previousResult = practiceResult();
     const index = cursor() + (next.beforeClaim ? 0 : 1);
@@ -249,7 +234,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (current?.kind === "opening" && !engine && !next.beforeClaim && openings.complete()) {
       current.finish();
     }
-    undoReply = computer.replied() || (engine && !!activeDrill()) || openings.step()?.status === "play";
     const result = previousResult ? undefined : practiceResult();
     void settings.sounds()?.play(next);
     setFeedback(result);
@@ -260,7 +244,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   function navigate(next: HistoryState) {
     computer.stop();
-    undoReply = false;
     keyboard.clear();
     setFeedback(undefined);
     setHistory({ ...next, played: false });
@@ -322,17 +305,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     onCleanup(() => document.removeEventListener("keydown", handleShortcut));
   });
 
-  function undo() {
-    const before = game().beforeClaim;
-    if (before) {
-      navigate({ ...history(), line: [...line().slice(0, cursor()), before] });
-      return;
-    }
-    // Undo returns to the player's turn. Previous move always steps one ply.
-    const count = undoReply ? 2 : 1;
-    setCursor(Math.max(0, cursor() - count));
-  }
-
   function play(move: Move) {
     if (!canPlay()) return false;
     const next = applyMove(game(), move);
@@ -344,7 +316,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       setFeedback(answer);
       return false;
     }
-    computer.manualMove(next);
     record(next);
     if (answer) setFeedback(answer);
     return true;
@@ -367,11 +338,15 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     onCleanup(() => window.clearTimeout(timer));
   });
 
+  selectTool(initialTab(props.profile));
+  createEffect(on(tool, progress.saveTab, { defer: true }));
+
   function LineHistory() {
     return <History line={line()} cursor={cursor()} go={setCursor} />;
   }
 
   function ClaimDraw() {
+    const claim = createMemo(() => opponentTurn() ? null : drawClaim(game()));
     return (
       <Show when={claim()}>{available => (
         <button onClick={() => {
@@ -394,7 +369,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     return (
       <PlayerStrip color={color} game={game()} players={players()} playing={inPlayMode()}
         completed={completedSide()} bot={computer.automatic()[color]}
-        canToggle={computer.canRequest()} onToggle={() => computer.toggleSide(color)}>
+        canToggle={computer.canToggle()} onToggle={() => computer.toggleSide(color)}>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
             <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>
@@ -438,15 +413,12 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         <ToolPanel title="Editor">
           <editor.Controls />
         </ToolPanel>
-        <ToolPanel title="Play">
-          <computer.Controls />
-          <ClaimDraw />
-          <LineHistory />
-          <div class={styles.row}>
-            <button disabled={!cursor() && !game().beforeClaim} onClick={undo}><Icon name="undo" /> Undo</button>
-            <Show when={previous()}><button onClick={restore}>Previous board</button></Show>
-          </div>
-        </ToolPanel>
+        <Show when={tool() === "Evaluation"}>
+          <openingBook.Status />
+          <Show when={computer.failed()}><ErrorNotice message="Computer unavailable." /></Show>
+        </Show>
+        <Evaluation line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
+          milliseconds={settings.milliseconds()} book={openingBook.book()} />
         <ToolPanel title="Puzzles">
           <practice.Controls />
           <practice.PuzzleControls />
@@ -488,8 +460,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
               cursor={cursor()} last={moveCount()} go={setCursor} load={loadLine} />
           )}</Show>
         </ToolPanel>
-        <Evaluation line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
-          milliseconds={settings.milliseconds()} book={openingBook.book()} />
         <analysis.Panel />
         <settings.Panel />
         <Show when={settings.unavailable()}>

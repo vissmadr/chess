@@ -235,3 +235,27 @@ test("position presets round trip through the selected profile alongside trainin
   await save(0, null, changed);
   assert.equal("presets" in JSON.parse(readFileSync(file)), false);
 });
+
+test("the last tab belongs to the selected profile and survives training saves", async t => {
+  const { dir, env, selection, pick } = setup(t);
+  const file = join(dir, "Player.json");
+  pick(file);
+  await selection.select();
+  const profile = JSON.parse((await request(selection, "/profile")).body);
+  assert.equal(profile.lastTab, undefined);
+  assert.equal((await request(selection, "", "Programs", "stale")).status, 412);
+  assert.equal((await request(selection, "", "Play", profile.token)).status, 400);
+  assert.equal((await request(selection, "", "Programs", profile.token)).status, 204);
+  const result = { id: crypto.randomUUID(), kind: "repertoire", side: "white" };
+  assert.equal((await request(selection, "", result, profile.token)).status, 204);
+
+  const reopened = profileSelection(env);
+  t.after(() => reopened.current()?.close());
+  const saved = JSON.parse((await request(reopened, "/profile")).body);
+  assert.equal(saved.lastTab, "Programs");
+  assert.equal((await request(reopened, "", "Settings", saved.token)).status, 204);
+  assert.equal(JSON.parse(readFileSync(file)).lastTab, "Settings");
+  pick(join(dir, "Other.json"));
+  await selection.select();
+  assert.equal(JSON.parse((await request(selection, "/profile")).body).lastTab, undefined);
+});

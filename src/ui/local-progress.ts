@@ -1,3 +1,4 @@
+import { isTool, type Tool } from "../tools.ts";
 import { readPresets, type EditorPreset, type EditorPresets } from "../editor-presets.ts";
 import { isProgramSetup, passes } from "../program.ts";
 import type { Program, ProgramSetup } from "../program.ts";
@@ -10,7 +11,7 @@ export function localPlay() {
 }
 
 export const localHeaders: Record<string, string> = { "X-Chess-Local": "1" };
-export type Profile = { name: string; presets: EditorPresets };
+export type Profile = { name: string; lastTab: Tool | undefined; presets: EditorPresets };
 
 export async function loadProfile(): Promise<Profile | null | undefined> {
   if (!localPlay()) return;
@@ -23,7 +24,8 @@ export async function loadProfile(): Promise<Profile | null | undefined> {
     throw new Error("Invalid profile.");
   }
   localHeaders["X-Chess-Profile"] = data.token;
-  return { name: data.name, presets: "presets" in data ? readPresets(data.presets) : [] };
+  const lastTab = "lastTab" in data && isTool(data.lastTab) ? data.lastTab : undefined;
+  return { name: data.name, lastTab, presets: "presets" in data ? readPresets(data.presets) : [] };
 }
 
 export async function savePreset(index: number, previous: EditorPreset | null, preset: EditorPreset | null) {
@@ -89,7 +91,7 @@ export async function fetchStats(period: Period, signal: AbortSignal): Promise<L
   return { period, data };
 }
 
-export async function postProgress(result: Result) {
+export async function postProgress(result: Result | Tool) {
   const body = JSON.stringify(result);
   const response = await fetch("/api/progress", {
     method: "POST",

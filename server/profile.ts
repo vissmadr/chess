@@ -2,6 +2,7 @@ import { type BigIntStats, mkdirSync, readFileSync, statSync, writeFileSync } fr
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { readPresets, type EditorPresets } from "../src/editor-presets.ts";
+import { isTool, type Tool } from "../src/tools.ts";
 import { isProgramSetup, passes } from "../src/program.ts";
 import { isCount, isResultId } from "../src/progress.ts";
 import { isPuzzleId } from "../src/puzzles.ts";
@@ -21,6 +22,7 @@ type Profile = {
   name: string;
   createdAt: string;
   presets: EditorPresets;
+  lastTab?: Tool;
   db: DatabaseSync;
 };
 
@@ -151,7 +153,9 @@ export function parseProfile(value: unknown, catalogPath?: string): Profile {
     if (!legacy && "program_lines" in value) validateProgramLines(db);
     validatePrograms(db);
     const presets = "presets" in value ? readPresets(value.presets) : [];
-    return { id, name, createdAt, db, presets };
+    const profile: Profile = { id, name, createdAt, db, presets };
+    if (isTool(value.lastTab)) profile.lastTab = value.lastTab;
+    return profile;
   } catch (error) {
     db.close();
     throw error;
@@ -162,6 +166,7 @@ function serialize(profile: Profile) {
   const { id, name, createdAt, db } = profile;
   const details = { version: 2, name, id, createdAt, updatedAt: new Date().toISOString() };
   const fields = Object.entries(details).map(([key, value]) => `  "${key}": ${JSON.stringify(value)}`);
+  if (profile.lastTab) fields.push('  "lastTab": ' + JSON.stringify(profile.lastTab));
   if (profile.presets.length) fields.push('  "presets": ' + JSON.stringify(profile.presets));
   for (const table of tables) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);

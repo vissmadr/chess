@@ -1,7 +1,21 @@
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import { isTool, type Tool } from "../tools.ts";
 import type { Result } from "../progress.ts";
 import { localPlay, postProgress, ProfileChanged } from "./local-progress.ts";
 import type { Profile } from "./local-progress.ts";
+
+const tabKey = "chess.lastTab";
+
+export function initialTab(profile: Profile | null | undefined): Tool {
+  if (profile) return profile.lastTab ?? "Settings";
+  try {
+    const tab = localStorage.getItem(tabKey);
+    if (isTool(tab) && tab !== "Programs") return tab;
+  } catch (error) {
+    console.warn("Could not read the last tab.", error);
+  }
+  return "Settings";
+}
 
 export type Progress = ReturnType<typeof createProgress>;
 
@@ -12,7 +26,7 @@ export function createProgress(profile: Profile | null | undefined) {
   const [stale, setStale] = createSignal(false);
   const synced = () => status() === "synced";
   const unsaved = () => status() === "failed";
-  const pending: Result[] = [];
+  const pending: (Result | Tool)[] = [];
 
   createEffect(() => {
     if (!localPlay()) return;
@@ -29,7 +43,7 @@ export function createProgress(profile: Profile | null | undefined) {
     try {
       while (pending[0]) {
         await postProgress(pending[0]);
-        resultsChanged = true;
+        if (typeof pending[0] !== "string") resultsChanged = true;
         pending.shift();
       }
       setStatus("synced");
@@ -47,5 +61,19 @@ export function createProgress(profile: Profile | null | undefined) {
     void untrack(flush);
   }
 
-  return { profile, save: profile ? save : undefined, flush, revision, synced, unsaved, stale, setStale, today };
+  function saveTab(tab: Tool) {
+    if (profile) {
+      if (pending.length > 1 && typeof pending.at(-1) === "string") pending.pop();
+      pending.push(tab);
+      void untrack(flush);
+      return;
+    }
+    try {
+      localStorage.setItem(tabKey, tab);
+    } catch (error) {
+      console.warn("Could not save the last tab.", error);
+    }
+  }
+
+  return { profile, saveTab, save: profile ? save : undefined, flush, revision, synced, unsaved, stale, setStale, today };
 }

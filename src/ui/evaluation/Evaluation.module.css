@@ -119,9 +119,13 @@
   overflow: hidden;
 }
 
-.graph[role="status"] {
-  display: grid;
-  place-items: center;
+.graph [role="status"] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding-inline: .5rem;
+  background: #15191b;
   font-size: 1.5rem;
   font-weight: 700;
 }

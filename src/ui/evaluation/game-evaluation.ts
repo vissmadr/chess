@@ -1,7 +1,7 @@
 import type { Candidate } from "../../engines/types.ts";
 import { bookEvaluation } from "../../openings/index.ts";
 import type { OpeningBook } from "../../openings/index.ts";
-import { applyMove, findUciMove, notation, pieceAt, uci } from "../../rules/index.ts";
+import { applyMove, findUciMove, notation, pieceAt, startingFen, toFen, uci } from "../../rules/index.ts";
 import type { Game, LegalMove } from "../../rules/index.ts";
 import { pieceValue } from "../material.ts";
 import { chances, scoreText } from "../scores.ts";
@@ -173,9 +173,17 @@ function playedScore(game: Game, candidates: readonly Candidate[]) {
   return { ...candidate, score: candidate.score - side };
 }
 
+export function atStandardStart(line: readonly Game[], cursor: number) {
+  const first = line[0];
+  return cursor === 0 && !!first && toFen(first.position) === startingFen;
+}
+
 export function reviewLine(line: readonly Game[], results: WeakMap<Game, readonly Candidate[]>, book?: OpeningBook | null) {
   const positions: EvaluatedPosition[] = [];
   const pending = new Set<Game>();
+  if (line.length === 1 && atStandardStart(line, 0)) {
+    return { positions, pending, lastBook: 0 };
+  }
   const opening: number[] = [];
   for (const [index, game] of line.entries()) {
     if (!index) continue;

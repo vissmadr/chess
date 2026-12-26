@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { applyMove, createGame, notation, uci } from "../src/rules/index.ts";
-import { replyCards, reviewCards, reviewLine, reviewSearches } from "../src/ui/evaluation/game-evaluation.ts";
+import { atStandardStart, replyCards, reviewCards, reviewLine, reviewSearches } from "../src/ui/evaluation/game-evaluation.ts";
 import { book as openings } from "./opening-fixtures.mjs";
 import { play } from "./fixtures.mjs";
 
@@ -21,12 +21,35 @@ function openingBook(...moves) {
   return { positions, lines: [] };
 }
 
+test("rewinding identifies the standard start while preserving graded history", () => {
+  const start = createGame();
+  const white = play(start, "e2e4");
+  const line = [start, white];
+  const review = reviewLine(line, new WeakMap(), openingBook(white));
+  assert.equal(atStandardStart(line, 1), false);
+  assert.equal(atStandardStart(line, 0), true);
+  assert.equal(review.positions[1].quality, "Book");
+  assert.equal(atStandardStart([white], 0), false);
+});
+
+test("evaluation waits for the first move on the standard starting board", () => {
+  const start = createGame();
+  const white = play(start, "e2e4");
+  const results = new WeakMap();
+  const idle = { positions: [], pending: new Set(), lastBook: 0 };
+  assert.deepEqual(reviewLine([start], results), idle);
+  assert.deepEqual(reviewLine([start], results, openings), idle);
+  assert.deepEqual([...reviewLine([start, white], results).pending], [start, white]);
+  results.set(start, result(start, 38));
+  assert.deepEqual(reviewLine([start], results, openings), idle);
+});
+
 test("evaluation scores a standalone board and reuses it when play continues", () => {
   const start = createGame("rr6/Q4Rp1/k3p2q/2Bp4/P6p/7P/2P3P1/6K1 b - - 0 27");
   const puzzle = play(start, "a8a7");
   const mate = play(puzzle, "f7a7");
   const results = new WeakMap();
-  for (const board of [createGame(), start, puzzle]) {
+  for (const board of [start, puzzle]) {
     assert.deepEqual([...reviewLine([board], results, openings).pending], [board]);
   }
 
