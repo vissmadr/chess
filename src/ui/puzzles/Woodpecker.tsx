@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { defaultProgram, passes } from "../../program.ts";
+import { defaultProgram, passes, programTopics } from "../../program.ts";
 import type { Program, ProgramPuzzle, ProgramSetup } from "../../program.ts";
 import { accuracy, type ProgramStep, type PuzzleScore } from "../../progress.ts";
 import { ProfileChanged, requestProgram } from "../local-progress";
@@ -19,9 +19,13 @@ function Setup(props: {
   start: (setup: ProgramSetup) => void;
   clearError: () => void;
 }) {
-  const { size, daily, repertoire, min, max } = props.initial;
-  const [setup, setSetup] = createSignal<ProgramSetup>({ size, daily, repertoire, min, max });
-  const endgames = () => 100 - setup().repertoire;
+  const { size, daily, repertoire, unrestricted, min, max } = props.initial;
+  const [setup, setSetup] = createSignal<ProgramSetup>({ size, daily, repertoire, unrestricted, min, max });
+  const percent = {
+    Repertoire: () => setup().repertoire,
+    Endgames: () => 100 - setup().repertoire - setup().unrestricted,
+    Any: () => setup().unrestricted,
+  };
   const days = () => Math.ceil(setup().size * passes / setup().daily);
 
   function change(values: Partial<ProgramSetup>) {
@@ -29,14 +33,26 @@ function Setup(props: {
     setSetup(previous => ({ ...previous, ...values }));
   }
 
+  function adjust(topic: typeof programTopics[number], value: number) {
+    const remaining = 100 - value;
+    if (topic === "Any") {
+      change({ unrestricted: value, repertoire: Math.max(0, remaining - percent.Endgames()) });
+      return;
+    }
+    const unrestricted = Math.min(percent.Any(), remaining);
+    change({ unrestricted, repertoire: topic === "Repertoire" ? value : remaining - unrestricted });
+  }
+
   return (
     <section class={game.stack} aria-label="New program" inert={props.busy}>
-      <label class={game.slider}>
-        Repertoire / Endgames <strong>{setup().repertoire}% / {endgames()}%</strong>
-        <input type="range" min="0" max="100" step="10" value={endgames()}
-          aria-label="Repertoire / Endgames" aria-valuetext={`${setup().repertoire}% repertoire, ${endgames()}% endgames`}
-          onInput={event => change({ repertoire: 100 - event.currentTarget.valueAsNumber })} />
-      </label>
+      <For each={programTopics}>{topic => (
+        <label class={game.slider}>
+          {topic} <strong>{percent[topic]()}%</strong>
+          <input type="range" min="0" max="100" step="10" value={percent[topic]()}
+            aria-label={topic} aria-valuetext={percent[topic]() + "%"}
+            onInput={event => adjust(topic, event.currentTarget.valueAsNumber)} />
+        </label>
+      )}</For>
       <RatingRange value={setup()} change={change} />
       <label class={game.slider}>
         Puzzles per pass <strong>{setup().size}</strong>

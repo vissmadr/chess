@@ -87,6 +87,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   const progress = createProgress(props.profile);
   const trainingCoordinates = () => tool() === "Coordinates";
   const trainer = createCoordinates(progress.save);
+  const coordinateBoard = createMemo(() => trainingCoordinates() ? trainer.board() : undefined);
   const flipped = () => trainingCoordinates() ? trainer.side() === "black" : gameFlipped();
   const bottom = () => flipped() ? "black" : "white";
   const editor = createEditor(game);
@@ -373,7 +374,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           config={settings.config()} pieceBrightness={settings.pieceBrightness()} pieceSize={settings.pieceSize()}
           game={game()} moveGrade={moveGrade()} flipped={flipped()} coordinates={coordinates()} onMove={play}
           played={history().played} input={boardAction() ?? boardInput()} editor={editor.board()}
-          training={trainingCoordinates() ? trainer.board() : undefined}
+          training={coordinateBoard()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
         <div class={styles.lower}>

@@ -248,18 +248,19 @@ In **Puzzles** and **Programs**, click or tap any square after a red flash to re
 
 With a [profile](#profile-file) open and the [local puzzle catalog](#development) installed, open **Programs**, adjust the settings and choose **Start program**. The settings stay fixed for the duration of the program. You work through the same positions four times, including clean solves. Compare solves, misses, accuracy and average solve time across passes.
 
-The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass mixes 420 **Repertoire** middlegames (60%) with 280 **Endgames** (40%).
+The default set has 700 positions rated 500–1500, split evenly between White and Black. Each pass mixes 420 **Repertoire** middlegames (60%) with 280 **Endgames** (40%) and starts with **Any** at 0%.
 
-- **Repertoire / Endgames** shows the two percentages in that order. Move left for more repertoire or right for more endgames. Each step shifts the mix by 10 percentage points.
+- Adjust **Repertoire**, **Endgames** and **Any** in 10% steps. The sliders keep the total at 100%. For a 40/40/20 split, set **Any** to 20% and **Repertoire** to 40%. A 700-puzzle pass then has 280, 280 and 140 positions respectively.
 - **Repertoire** draws from middlegames with your [Personal Opening setup](#puzzles). The exact move order can vary.
 - **Endgames** draws from all endgame types. For a specific type, use **Puzzles → Filters → Endgame type**.
+- **Any** draws randomly from the full rating range you selected, with no opening or phase restrictions. It can include repertoire positions and endgames. Each puzzle appears only once per pass.
 - Choose 50–1,050 puzzles per pass and a daily goal of 25–150 completions. The default 100 completions a day gives you a four-week program. You can stop early each day or keep playing past the goal. Missed days never expire a set.
 - Each new set prioritizes unseen matches. If needed, it includes previously played puzzles with the same filters. If there are too few distinct positions for a topic and color, adjust the settings and try again.
 - Play the final answer yourself with **Programs** open. If the computer finishes the line or you finish while practice is paused, use **Retry** to finish the step. Finishing after a miss advances the pass and daily goal while preserving the miss. Once the completion is saved, **Next puzzle** or **S** advances even if you rewind to review the moves.
 - Each pass repeats the saved order so consecutive appearances of a position are one full pass apart.
 - Switch to **Puzzles** at any time for new puzzles or scheduled reviews. These attempts leave the program in place. Return to **Programs** and choose **Resume program** or press **S** after a reload or a change of position. An unfinished puzzle restarts from its setup move and keeps any saved hints and mistakes.
 
-Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set of repertoire middlegames and endgames. To stop early, choose **End program → Confirm** at the bottom of Programs. Results stay in Stats. Starting another program replaces the pass comparison.
+Only one program runs at a time. After four passes, **New program** reuses the previous split, set size, daily goal and rating range for a fresh set. Programs created before **Any** keep their original puzzles, order and progress with **Any** at 0%. To stop early, choose **End program → Confirm** at the bottom of Programs. Results stay in Stats. Starting another program replaces the pass comparison.
 
 ## Local progress
 

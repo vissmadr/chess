@@ -46,7 +46,7 @@ export function openProgress() {
     CREATE TABLE programs (
       id INTEGER PRIMARY KEY CHECK(id > 0), started INTEGER NOT NULL, ended INTEGER, done INTEGER NOT NULL DEFAULT 0,
       size INTEGER NOT NULL, daily INTEGER NOT NULL, repertoire INTEGER NOT NULL,
-      min INTEGER NOT NULL, max INTEGER NOT NULL
+      min INTEGER NOT NULL, max INTEGER NOT NULL, unrestricted INTEGER NOT NULL
     ) STRICT;
     CREATE UNIQUE INDEX active_program ON programs(1) WHERE ended IS NULL;
     CREATE TABLE program_puzzles (

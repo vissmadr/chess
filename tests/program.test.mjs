@@ -58,9 +58,11 @@ function answer(program, changes = {}) {
 test("program settings scale a four-week set and reject unsupported choices", () => {
   assert.equal(isProgramSetup(defaultProgram), true);
   assert.equal(defaultProgram.size * passes / defaultProgram.daily, 28);
-  assert.deepEqual(programMix(defaultProgram).map(row => row.count), [420, 280]);
+  assert.deepEqual(programMix(defaultProgram).map(row => row.count), [420, 280, 0]);
+  const mixed = { ...defaultProgram, repertoire: 40, unrestricted: 20 };
+  assert.deepEqual(programMix(mixed).map(row => row.count), [280, 280, 140]);
   for (const change of [{ size: 0 }, { size: 75 }, { size: 1100 }, { daily: 5 }, { repertoire: 120 }, { repertoire: 55 },
-    { min: 2200 }, { max: 3500 }]) {
+    { unrestricted: -10 }, { unrestricted: 15 }, { unrestricted: 50 }, { unrestricted: null }, { min: 2200 }, { max: 3500 }]) {
     assert.equal(isProgramSetup({ ...setup, ...change }), false);
   }
 });
@@ -84,15 +86,37 @@ test("sets enforce quotas, both colors, unique puzzles, exact ratings and availa
 test("every supported split balances both colors, including odd topic counts", t => {
   const { db, catalog, lookup } = databases(t);
   for (let repertoire = 0; repertoire <= 100; repertoire += 10) {
-    startProgram(db, catalog, { ...setup, repertoire });
-    const { id } = readProgram(db, lookup);
-    const rows = db.prepare("SELECT puzzle FROM program_puzzles WHERE program = ?").all(id);
-    assert.equal(rows.filter(row => row.puzzle.includes("white")).length, 25);
-    assert.equal(rows.filter(row => row.puzzle.includes("black")).length, 25);
-    assert.equal(rows.filter(row => row.puzzle.startsWith("M")).length, repertoire / 2);
-    assert.equal(rows.filter(row => /^[RPQ]/.test(row.puzzle)).length, 50 - repertoire / 2);
-    endProgram(db, id);
+    for (let unrestricted = 0; unrestricted <= 100 - repertoire; unrestricted += 10) {
+      const settings = { ...setup, repertoire, unrestricted };
+      assert.ok(isProgramSetup(settings));
+      startProgram(db, catalog, settings);
+      const program = readProgram(db, lookup);
+      assert.equal(program.unrestricted, unrestricted);
+      const rows = db.prepare("SELECT puzzle, topic, rating FROM program_puzzles WHERE program = ?").all(program.id);
+      assert.equal(new Set(rows.map(row => row.puzzle)).size, 50);
+      assert.ok(rows.every(row => row.rating <= 1500));
+      assert.equal(rows.filter(row => row.puzzle.includes("white")).length, 25);
+      assert.equal(rows.filter(row => row.puzzle.includes("black")).length, 25);
+      for (const { name, count } of programMix(settings)) {
+        const matches = rows.filter(row => row.topic === name);
+        assert.equal(matches.length, count);
+        const white = matches.filter(row => row.puzzle.includes("white")).length;
+        assert.ok(Math.abs(white - count / 2) <= 0.5);
+        if (name === "Repertoire") assert.ok(matches.every(row => row.puzzle.startsWith("M")));
+        if (name === "Endgames") assert.ok(matches.every(row => /^[RPQ]/.test(row.puzzle)));
+      }
+      endProgram(db, program.id);
+    }
   }
+});
+
+test("Any draws from every phase, including puzzles outside both targeted pools", t => {
+  const { db, catalog } = databases(t);
+  catalog.exec("DELETE FROM puzzles WHERE id NOT LIKE 'G%'");
+  startProgram(db, catalog, { ...setup, repertoire: 0, unrestricted: 100 });
+  const rows = db.prepare("SELECT puzzle, topic FROM program_puzzles").all();
+  assert.equal(rows.length, 50);
+  assert.ok(rows.every(row => row.topic === "Any" && row.puzzle.startsWith("G")));
 });
 
 test("mislabeled solver colors cannot fill a quota", t => {
@@ -252,7 +276,7 @@ function savedProgram(t) {
 test("a completed program opens without the catalog and rejects a pending fifth pass", t => {
   const { catalog, lookup } = databases(t);
   const { store, user } = savedProgram(t);
-  startProgram(user.db, catalog, setup);
+  startProgram(user.db, catalog, { ...setup, repertoire: 40, unrestricted: 20 });
   for (let step = 0; step < setup.size * passes; step++) {
     saveResult(user.db, answer(readProgram(user.db, lookup)));
   }
@@ -262,6 +286,8 @@ test("a completed program opens without the catalog and rejects a pending fifth 
   t.after(() => reopened.db.close());
   const complete = readProgram(reopened.db, () => assert.fail("Unexpected catalog lookup"));
   assert.equal(complete.next, null);
+  assert.equal(complete.unrestricted, 20);
+  assert.deepEqual(programMix(complete).map(row => row.count), [20, 20, 10]);
   assert.equal(complete.rounds.length, passes);
 
   const { rows, columns } = file.puzzle_attempts;
@@ -277,14 +303,20 @@ test("a completed program opens without the catalog and rejects a pending fifth 
 test("JSON profiles preserve the program set and the current unfinished step", t => {
   const { catalog, lookup } = databases(t);
   const { store, user } = savedProgram(t);
-  startProgram(user.db, catalog, setup);
+  startProgram(user.db, catalog, { ...setup, daily: 150, repertoire: 50 });
   saveResult(user.db, answer(readProgram(user.db, lookup)));
   saveResult(user.db, answer(readProgram(user.db, lookup), { hinted: true, solved: false }));
   store.save(user);
   const file = JSON.parse(readFileSync(store.path, "utf8"));
+  assert.equal(file.programs.columns.pop(), "unrestricted");
+  for (const row of file.programs.rows) assert.equal(row.pop(), 0);
   const reopened = parseProfile(file);
   t.after(() => reopened.db.close());
-  assert.deepEqual(readProgram(reopened.db, lookup), readProgram(user.db, lookup));
+  const resumed = readProgram(reopened.db, lookup);
+  assert.deepEqual(resumed, readProgram(user.db, lookup));
+  assert.equal(resumed.unrestricted, 0);
+  assert.equal(resumed.topics.find(topic => topic.name === "Any").count, 0);
+  assert.deepEqual(programMix(resumed).map(row => row.count), [25, 25, 0]);
   assert.deepEqual(file.program_puzzles.columns, ["program", "slot", "puzzle", "rating", "topic"]);
   assert.equal("program_lines" in file, false);
   const missing = readProgram(reopened.db, () => undefined);
@@ -318,7 +350,7 @@ test("v1 migration keeps only active lines that cannot be recovered from the cat
   const createdAt = new Date().toISOString();
   const file = {
     version: 1, id: crypto.randomUUID(), name: "Player", createdAt, updatedAt: createdAt, bookmark: null,
-    programs: db.prepare("SELECT * FROM programs").all(),
+    programs: db.prepare("SELECT id, started, ended, done, size, daily, repertoire, min, max FROM programs").all(),
     program_puzzles: db.prepare("SELECT * FROM program_puzzles").all().map(row => {
       const { fen, moves } = lookup(row.puzzle);
       return { ...row, fen, moves };

@@ -56,6 +56,19 @@ function isValidRow(table: Table, row: Record<string, unknown>) {
   });
 }
 
+// Older programs assigned every non-repertoire slot to Endgames.
+function upgradePrograms(data: unknown, legacy: boolean) {
+  if (legacy && Array.isArray(data)) {
+    return data.map(row => isObject(row) ? { unrestricted: 0, ...row } : row);
+  }
+  if (!isObject(data) || !Array.isArray(data.columns) || !Array.isArray(data.rows)
+    || data.columns.includes("unrestricted")) return data;
+  return {
+    columns: [...data.columns, "unrestricted"],
+    rows: data.rows.map(row => Array.isArray(row) ? [...row, 0] : row),
+  };
+}
+
 // Only the app's schema supplies SQL identifiers. table_info omits generated columns.
 function restoreTable(db: DatabaseSync, table: Table, data: unknown, legacy: boolean) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
@@ -145,7 +158,9 @@ export function parseProfile(value: unknown, catalogPath?: string): Profile {
   try {
     for (const table of tables) {
       if (table === "program_lines" && (legacy || !(table in value))) continue;
-      if (legacy && table === "program_puzzles") {
+      if (table === "programs") {
+        restoreTable(db, table, upgradePrograms(value[table], legacy), legacy);
+      } else if (legacy && table === "program_puzzles") {
         withPuzzleLookup(find => importProgramPuzzles(db, value[table], find), catalogPath);
       } else restoreTable(db, table, value[table], legacy);
     }

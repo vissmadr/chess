@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { passes, programMix } from "../src/program.ts";
+import { passes, programMix, programTopics } from "../src/program.ts";
 import type { ProgramSetup } from "../src/program.ts";
 import { puzzleLine } from "../src/puzzle-line.ts";
 import type { Puzzle } from "../src/puzzles.ts";
@@ -67,11 +67,11 @@ export function startProgram(db: DatabaseSync, catalog: DatabaseSync, setup: Pro
   const puzzles = selectSet(db, catalog, setup);
   db.exec("BEGIN IMMEDIATE");
   try {
-    const { size, daily, repertoire, min, max } = setup;
+    const { size, daily, repertoire, min, max, unrestricted } = setup;
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO programs(started, size, daily, repertoire, min, max)
-      VALUES (unixepoch(), ?, ?, ?, ?, ?)
-    `).run(size, daily, repertoire, min, max);
+      INSERT INTO programs(started, size, daily, repertoire, min, max, unrestricted)
+      VALUES (unixepoch(), ?, ?, ?, ?, ?, ?)
+    `).run(size, daily, repertoire, min, max, unrestricted);
     const insert = db.prepare("INSERT INTO program_puzzles VALUES (?, ?, ?, ?, ?)");
     for (const [slot, { puzzle, topic }] of puzzles.entries()) {
       insert.run(lastInsertRowid, slot, puzzle.id, puzzle.rating, topic);
@@ -121,6 +121,9 @@ export function readProgram(db: DatabaseSync, lookup: PuzzleLookup, now = new Da
     SELECT topic AS name, count(*) AS count FROM program_puzzles WHERE program = ?
     GROUP BY topic ORDER BY count DESC, topic
   `).all(row.id);
+  for (const name of programTopics) {
+    if (!topics.some(topic => topic.name === name)) topics.push({ name, count: 0 });
+  }
   const rounds = db.prepare(`
     SELECT count(*) AS attempts, count(*) FILTER (WHERE clean) AS solved,
       coalesce(round(avg(elapsed_ms) FILTER (WHERE clean)), 0) AS averageMs

@@ -102,7 +102,7 @@ function isProgram(value: unknown): value is Program {
   const { next, rounds, done, size, topics } = value;
   let total = 0;
   for (const topic of topics) {
-    if (!topic || typeof topic.name !== "string" || !topic.name.trim() || !isCount(topic.count) || !topic.count) return false;
+    if (!topic || typeof topic.name !== "string" || !topic.name.trim() || !isCount(topic.count)) return false;
     total += topic.count;
   }
   if (total !== size) return false;
