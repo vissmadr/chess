@@ -160,7 +160,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
       ? activeOpening()?.nextVariation(book, line().slice(0, cursor() + 1))
       : undefined;
     const training = createTrainingLine(side, mode === "here" ? line() : variation ?? [createGame()]);
-    const position = { line: training.history, cursor: mode === "here" ? cursor() : training.history.length - 1 };
+    const position = mode === "here" ? history() : { line: training.history, cursor: training.history.length - 1 };
     const finish = repertoireAttempt(side, progress.save);
     navigate({ ...position, session: { kind: "opening", training, finish } });
     setFlipped(side === "black");

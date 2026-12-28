@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { readPgn } from "../src/pgn.ts";
 import { applyMove, claimDraw, createGame, lastMoveText, uci } from "../src/rules/index.ts";
-import { isStandardStart, replyCards, reviewCards, reviewLine, reviewSearches, startingEvaluation } from "../src/ui/evaluation/game-evaluation.ts";
+import { isStandardStart, replyCards, reviewCards, reviewLine, reviewQueue, reviewSearches, startingEvaluation } from "../src/ui/evaluation/game-evaluation.ts";
 import { book as openings } from "./opening-fixtures.mjs";
 import { play } from "./fixtures.mjs";
 
@@ -252,6 +252,29 @@ test("navigation preserves active searches and a branch gives the free slot to t
   const jobs = reviewSearches(branch, 2, new Set(branch), running, 2);
   assert.deepEqual(jobs, [start, white]);
   assert.deepEqual(reviewSearches(branch, 2, new Set([start, branch[2]]), jobs, 2), [start, branch[2]]);
+});
+
+test("comparing lines shares workers and isolates failures until retry", () => {
+  const start = createGame();
+  const white = play(start, "e2e4");
+  const main = play(white, "e7e5");
+  const branch = play(white, "c7c5");
+  const visible = new Set([white, branch]);
+  const background = new Set([white, main]);
+  const failed = new WeakSet();
+  const queue = reviewQueue(visible, background, failed);
+  assert.deepEqual([...queue.pending], [white, branch, main]);
+  assert.deepEqual(reviewSearches([start, white, branch], 2, queue.pending, [main], 2), [main, white]);
+
+  failed.add(branch);
+  assert.deepEqual(reviewQueue(visible, background, failed), { pending: background, hasError: true });
+  assert.deepEqual(reviewQueue(background, visible, failed), { pending: background, hasError: false });
+  failed.add(main);
+  assert.deepEqual(reviewQueue(visible, background, failed), { pending: new Set(), hasError: true });
+  failed.delete(branch);
+  assert.deepEqual(reviewQueue(visible, background, failed), { pending: visible, hasError: false });
+  failed.add(white);
+  assert.deepEqual(reviewQueue(visible, background, failed), { pending: new Set(), hasError: true });
 });
 
 test("a repeated board keeps its own ranking and history", () => {

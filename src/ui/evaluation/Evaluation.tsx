@@ -3,7 +3,7 @@ import type { Evaluate, Candidate } from "../../engines/types.ts";
 import type { OpeningBook } from "../../openings/index.ts";
 import type { Game } from "../../rules/index.ts";
 import type { EvaluatedPosition } from "./game-evaluation";
-import { replyCards, reviewCards, reviewLine, reviewSearches, startingEvaluation } from "./game-evaluation";
+import { replyCards, reviewCards, reviewLine, reviewQueue, reviewSearches, startingEvaluation } from "./game-evaluation";
 import { ErrorNotice } from "../ErrorNotice";
 import { MoveList } from "../History";
 import type { HistoryProps } from "../History";
@@ -23,7 +23,7 @@ export function Evaluation(props: HistoryProps & {
 }) {
   const open = useTool("Evaluation");
   const [results, setResults] = createSignal(new WeakMap<Game, readonly Candidate[]>(), { equals: false });
-  const [failed, setFailed] = createSignal<Game>();
+  const [failed, setFailed] = createSignal(new WeakSet<Game>(), { equals: false });
   const count = () => props.line.length - 1;
   const waitingForBook = () => count() > 0 && props.book === undefined;
   const review = createMemo(() => {
@@ -61,26 +61,25 @@ export function Evaluation(props: HistoryProps & {
     return replyCards(game, results().get(game) ?? [], props.book ?? undefined);
   });
   const limit = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 1) - 1));
-  const hasError = () => {
-    const game = failed();
-    return !!game && review().pending.has(game);
-  };
   const background = createMemo(() => {
     const line = props.other;
     if (!open() || !line || line === props.line || waitingForBook()) return;
     return reviewLine(line, results(), props.book).pending;
   });
+  const queue = createMemo(() => reviewQueue(review().pending, background(), failed()));
   const searches = createMemo<Game[]>(running => {
-    if (!open() || hasError()) return [];
+    if (!open()) return [];
     // Keep an in-flight starting search if the first move beats the opening download.
     if (waitingForBook()) return running.filter(game => game === props.line[0] && !results().has(game));
-    const pending = new Set(review().pending);
-    // Finish both lines within one worker budget, giving new slots to the visible line first.
-    for (const game of background() ?? []) {
-      if (game !== failed()) pending.add(game);
-    }
-    return reviewSearches(props.line, props.cursor, pending, running, limit);
+    return reviewSearches(props.line, props.cursor, queue().pending, running, limit);
   }, []);
+
+  function retry() {
+    setFailed(current => {
+      for (const game of review().pending) current.delete(game);
+      return current;
+    });
+  }
 
   createEffect(on([() => props.evaluate, () => props.milliseconds], () => setResults(new WeakMap()), { defer: true }));
 
@@ -95,7 +94,7 @@ export function Evaluation(props: HistoryProps & {
     }).catch(error => {
       if (signal.aborted) return;
       console.error("Game evaluation failed.", error);
-      setFailed(game);
+      setFailed(current => current.add(game));
     });
   }
 
@@ -106,7 +105,7 @@ export function Evaluation(props: HistoryProps & {
 
   createEffect(() => {
     if (open()) return;
-    setFailed(undefined);
+    setFailed(new WeakSet());
   });
 
   return (
@@ -147,8 +146,8 @@ export function Evaluation(props: HistoryProps & {
           positions={displayPositions()} />
         <OutcomeBar active={open()} chances={position()?.outcomes} />
       </div>
-      <Show when={hasError()}>
-        <ErrorNotice message="Evaluation unavailable." action={{ label: "Retry evaluation", run: () => setFailed(undefined) }} />
+      <Show when={queue().hasError}>
+        <ErrorNotice message="Evaluation unavailable." action={{ label: "Retry evaluation", run: retry }} />
       </Show>
     </ToolPanel>
   );

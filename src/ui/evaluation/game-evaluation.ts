@@ -172,6 +172,23 @@ export function replyCards(game: Game, candidates: readonly Candidate[], book?: 
   return suggestions(game, null, candidates, book, "score");
 }
 
+// Pause only the lines that depend on a failed search. Set order gives the visible line first pick.
+export function reviewQueue(visible: ReadonlySet<Game>, background: ReadonlySet<Game> | undefined, failed: WeakSet<Game>) {
+  function hasFailure(line: ReadonlySet<Game>) {
+    for (const game of line) {
+      if (failed.has(game)) return true;
+    }
+    return false;
+  }
+
+  const hasError = hasFailure(visible);
+  const pending = hasError ? new Set<Game>() : visible;
+  if (!background || hasFailure(background)) return { pending, hasError };
+  const combined = new Set(pending);
+  for (const game of background) combined.add(game);
+  return { pending: combined, hasError };
+}
+
 export function reviewSearches(
   line: readonly Game[], cursor: number, pending: ReadonlySet<Game>, running: readonly Game[], limit: number,
 ) {
