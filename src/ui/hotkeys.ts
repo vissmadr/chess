@@ -1,8 +1,12 @@
 import { tools } from "../tools.ts";
 
 export const tabKeys = "1234567890";
+const variationCommands = ["Toggle variation", "Discard variation", "Make main line"] as const;
+export type VariationCommand = typeof variationCommands[number];
+
 export const commands = [
-  "Toggle move input", "Confirm", "Previous move", "Next move", "Play best move", "Start / Advance", "Retry", "Reload",
+  "Toggle move input", "Confirm", "Previous move", "Next move", "Play best move",
+  ...variationCommands, "Start / Advance", "Retry", "Reload",
 ] as const;
 
 export type Command = typeof commands[number];
@@ -14,6 +18,9 @@ export const defaultHotkeys: Hotkeys = {
   "Previous move": ",",
   "Next move": ".",
   "Play best move": "M",
+  "Toggle variation": "V",
+  "Discard variation": "Shift+V",
+  "Make main line": "Shift+M",
   "Start / Advance": "S",
   Retry: "Shift+S",
   Reload: "Shift+R",
@@ -55,6 +62,11 @@ export function readHotkeys(stored: string | null): Hotkeys {
       if (key !== null && typeof key !== "string") throw new Error("Invalid hotkey for " + command);
       // Older settings could reuse a digit after moving its tab shortcut.
       keys[command] = key !== null && isTabKey(key) ? null : key;
+    }
+    // Older maps may already use one of the new variation defaults.
+    for (const command of variationCommands) {
+      if (Object.hasOwn(data, command)) continue;
+      if (commands.some(other => other !== command && keys[other] === keys[command])) keys[command] = null;
     }
     for (const command of commands) {
       const key = keys[command];

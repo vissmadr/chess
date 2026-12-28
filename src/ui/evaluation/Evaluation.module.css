@@ -167,3 +167,8 @@
     }
   }
 }
+
+.review button[data-variation="true"] {
+  box-shadow: inset 3px 0 var(--variation);
+  background-color: #292537;
+}

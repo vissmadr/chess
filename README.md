@@ -103,6 +103,16 @@ The bar below the graph estimates the chances of a White win, draw and Black win
 
 Click a move or click and drag along the graph to visit positions on the board. With the graph focused, use the arrow keys to step through moves or Home and End to jump to either end. The gold line tracks the board.
 
+To try another continuation, select the position **before** the move you want to replace. Click **Variation** above the board or press **V**, then play either side as usual. The violet rim marks the temporary board. Violet marks in the move list show where the lines differ. For example, to compare 6.c4 with 6.c3, select Black’s fifth move, press **V** and play c4.
+
+| In Evaluation | Default key | Action |
+| --- | --- | --- |
+| Variation / Resume | **V** | Start a variation or switch between lines. Each remembers its own position. |
+| Discard | **Shift+V** | Drop the variation and return to the main line. |
+| Make main | **Shift+M** | Replace the main line with the entire variation, including moves ahead of the cursor. |
+
+Both lines share completed analysis and keep evaluating while you compare them. Switching lines turns off automatic players. **M** still plays one engine move. Leaving Evaluation returns to the main line. Use **Resume** when you come back. Loading a new game or practice line or refreshing the page clears the variation.
+
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
 Evaluation checks each move against the book for the position it was played from. The book includes common positions from tournament games even when the move order falls outside the named openings and personal repertoire. A suggested **Book** move keeps that label in the played card, move list and graph, even if an earlier move left the book. For example, after 1.g4 the engine grades g4, and 1...d5 is Book. Bronze shading on the graph covers each stretch of Book moves.

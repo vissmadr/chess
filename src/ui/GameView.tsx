@@ -1,10 +1,8 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 
 import { drillGame } from "../endgames/drills.ts";
-import type { DrillSession } from "../endgames/drills.ts";
 import type { Engines } from "../engines/types.ts";
 import { createTrainingLine } from "../openings/training.ts";
-import type { TrainingLine } from "../openings/training.ts";
 import { applyMove, claimDraw, claimedDraw, createGame, drawClaim, notation } from "../rules/index.ts";
 import type { Color, Game, Move } from "../rules/index.ts";
 import type { EvaluatedPosition } from "./evaluation/game-evaluation";
@@ -18,6 +16,7 @@ import { createCoordinates } from "./Coordinates";
 import { createEndGames } from "./EndGames";
 import { createEditor } from "./Editor";
 import { ErrorNotice } from "./ErrorNotice";
+import { canMakeMain, changeVariation, type HistoryState } from "./game-history";
 import { History } from "./History";
 import { Icon } from "./Icon";
 import { localPlay } from "./local-progress";
@@ -28,14 +27,13 @@ import { createOpeningBook } from "./openings/OpeningBook";
 import { OpeningExplorer } from "./openings/OpeningExplorer";
 import { createOpenings } from "./openings/Openings";
 import { PlayerStrip } from "./PlayerStrip";
-import type { Solution } from "./puzzles/Practice";
 import { createPractice } from "./puzzles/Practice";
 import { createProgress, initialTab } from "./progress";
 import { createSettings } from "./Settings";
 import { StatsPanel } from "./stats/Stats";
 import { createPanelShortcuts, ToolPanel } from "./ToolPanel";
 import { isTool, type Tool } from "../tools.ts";
-import { hotkeyCommand, hotkeyName, type Command } from "./hotkeys";
+import { hotkeyCommand, hotkeyName, shortcutTitle, type Command, type VariationCommand } from "./hotkeys";
 import styles from "./GameView.module.css";
 
 function status(game: Game) {
@@ -46,21 +44,14 @@ function status(game: Game) {
   return "";
 }
 
-type HistoryState = Readonly<{
-  line: readonly Game[];
-  cursor: number;
-  session?:
-    | { kind: "drill"; selection: DrillSession; finish: () => void }
-    | { kind: "puzzle"; solution: Solution }
-    | { kind: "opening"; training: TrainingLine; finish: () => void };
-}>;
-
 export function GameView(props: { config: BoardConfig; profile: Profile | null | undefined; engines: Engines }) {
   let main!: HTMLElement;
   const settings = createSettings(props.config, props.engines);
   const [history, setHistory] = createSignal<HistoryState & { played: boolean }>({
     line: [createGame()], cursor: 0, played: false,
   });
+  const other = createMemo(() => history().other);
+  const inVariation = () => other()?.kind === "main";
   const line = createMemo(() => history().line);
   const moveCount = () => line().length - 1;
   const cursor = () => history().cursor;
@@ -183,6 +174,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (next === tool()) return;
     batch(() => {
       computer.stop();
+      if (inVariation()) navigate(changeVariation(history(), "Toggle variation"));
       if (editor.unlocked()) {
         const edited = editor.close();
         if (edited) loadLine(edited);
@@ -227,6 +219,16 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
 
   function setCursor(index: number) {
     navigate({ ...history(), cursor: index });
+  }
+
+  function runVariation(command: VariationCommand) {
+    if (tool() !== "Evaluation" || promoting()) return;
+    const next = changeVariation(history(), command);
+    if (next === history()) return;
+    batch(() => {
+      computer.stop();
+      navigate(next);
+    });
   }
 
   const advance: Partial<Record<Tool, () => void>> = {
@@ -279,6 +281,10 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     }
     if (!inPlayMode()) return;
     event.preventDefault();
+    if (command === "Toggle variation" || command === "Discard variation" || command === "Make main line") {
+      if (!event.repeat) runVariation(command);
+      return;
+    }
     if (command === "Play best move") {
       if (!event.repeat) void computer.playOnce(settings.endgameSearch());
       return;
@@ -345,6 +351,32 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!game().result && drills.result() === "Complete") return "white";
   }
 
+  function VariationControls() {
+    const label = () => inVariation() ? "Show main line" : other() ? "Resume variation" : "Start variation";
+    return (
+      <div class={styles.variation} inert={promoting()} data-saved={!!other()}>
+        <Show when={inVariation()}>
+          <button disabled={!canMakeMain(history())} aria-label="Make main line" aria-keyshortcuts={shortcut("Make main line")}
+            title={shortcutTitle("Make main line", shortcut("Make main line"))}
+            onClick={() => runVariation("Make main line")}>
+            <Icon name="accept" /><span>Make main</span>
+          </button>
+        </Show>
+        <Show when={other()}>
+          <button class={styles.discard} aria-label="Discard variation" aria-keyshortcuts={shortcut("Discard variation")}
+            title={shortcutTitle("Discard variation", shortcut("Discard variation"))}
+            onClick={() => runVariation("Discard variation")}>
+            <Icon name="cancel" /><span>Discard</span>
+          </button>
+        </Show>
+        <button class={styles.toggle} aria-pressed={inVariation()} aria-label={label()} aria-keyshortcuts={shortcut("Toggle variation")}
+          title={shortcutTitle(label(), shortcut("Toggle variation"))} onClick={() => runVariation("Toggle variation")}>
+          <Icon name="variation" /><span>{other()?.kind === "variation" ? "Resume" : "Variation"}</span>
+        </button>
+      </div>
+    );
+  }
+
   function playerStrip(color: Color) {
     return (
       <PlayerStrip color={color} game={game()} players={players()} playing={inPlayMode()}
@@ -352,6 +384,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
         canToggle={computer.canToggle()} onToggle={() => computer.toggleSide(color)}>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
+            <Show when={tool() === "Evaluation"}><VariationControls /></Show>
             <button onClick={flip} aria-label="Flip board" title="Flip board"><Icon name="flip" /></button>
             <button onClick={() => setEdgeCoordinates(value => !value)}
               aria-pressed={edgeCoordinates()} aria-label="Edge coordinates"
@@ -368,12 +401,14 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     <main ref={main} class={styles.game} aria-label="Chess"
       style={{ "--piece-brightness": settings.pieceBrightness() + "%" }}>
       <div class={styles.table}>
-        <span role="status" class={styles.spoken}>{inPlayMode() && status(game())}</span>
+        <span role="status" class={styles.spoken}>
+          {inVariation() && "Variation. "}{inPlayMode() && status(game())}
+        </span>
         {playerStrip(flipped() ? "white" : "black")}
         <Board tilt={settings.boardTilt()} on3DFailure={settings.fallback}
           config={settings.config()} pieceBrightness={settings.pieceBrightness()} pieceSize={settings.pieceSize()}
           game={game()} moveGrade={moveGrade()} flipped={flipped()} coordinates={coordinates()} onMove={play}
-          played={history().played} input={boardAction() ?? boardInput()} editor={editor.board()}
+          played={history().played} variation={inVariation()} input={boardAction() ?? boardInput()} editor={editor.board()}
           training={coordinateBoard()}
           promotion={keyboard.promotion} preview={boardPreview()}
           openingHint={openings.hint()} feedback={feedback()} />
@@ -396,7 +431,8 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
           <openingBook.Status />
         </Show>
         <Show when={computer.failed()}><ErrorNotice message="Computer unavailable." /></Show>
-        <Evaluation onGrade={setMoveGrade} line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
+        <Evaluation other={other()?.history.line} variation={inVariation()} onGrade={setMoveGrade}
+          line={line()} cursor={cursor()} go={setCursor} evaluate={settings.engine().evaluate}
           milliseconds={settings.analysisMs()} book={openingBook.book()} />
         <ToolPanel title="Puzzles">
           <practice.Controls />

@@ -15,6 +15,8 @@ import styles from "./Evaluation.module.css";
 
 export function Evaluation(props: HistoryProps & {
   evaluate: Evaluate;
+  other: readonly Game[] | undefined;
+  variation: boolean;
   onGrade: (quality: EvaluatedPosition["quality"]) => void;
   milliseconds: number;
   book: OpeningBook | null | undefined;
@@ -63,11 +65,21 @@ export function Evaluation(props: HistoryProps & {
     const game = failed();
     return !!game && review().pending.has(game);
   };
+  const background = createMemo(() => {
+    const line = props.other;
+    if (!open() || !line || line === props.line || waitingForBook()) return;
+    return reviewLine(line, results(), props.book).pending;
+  });
   const searches = createMemo<Game[]>(running => {
     if (!open() || hasError()) return [];
     // Keep an in-flight starting search if the first move beats the opening download.
     if (waitingForBook()) return running.filter(game => game === props.line[0] && !results().has(game));
-    return reviewSearches(props.line, props.cursor, review().pending, running, limit);
+    const pending = new Set(review().pending);
+    // Finish both lines within one worker budget, giving new slots to the visible line first.
+    for (const game of background() ?? []) {
+      if (game !== failed()) pending.add(game);
+    }
+    return reviewSearches(props.line, props.cursor, pending, running, limit);
   }, []);
 
   createEffect(on([() => props.evaluate, () => props.milliseconds], () => setResults(new WeakMap()), { defer: true }));
@@ -101,7 +113,7 @@ export function Evaluation(props: HistoryProps & {
     <ToolPanel title="Evaluation">
       <div class={styles.review}>
         <MoveList line={props.line} cursor={props.cursor} go={props.go}
-          evaluation={review().positions} searches={searches()} />
+          mainLine={props.variation ? props.other : undefined} evaluation={review().positions} searches={searches()} />
         <div class={styles.alternatives} aria-label="Move suggestions" role="list">
           <Show when={!cards()?.length}>
             <div aria-hidden="true" />

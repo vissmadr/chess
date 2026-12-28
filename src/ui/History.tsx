@@ -17,6 +17,7 @@ export type HistoryProps = {
 export function MoveList(props: HistoryProps & {
   evaluation?: readonly EvaluatedPosition[];
   searches?: readonly Game[];
+  mainLine?: readonly Game[] | undefined;
 }) {
   let list!: HTMLDivElement;
 
@@ -59,6 +60,7 @@ export function MoveList(props: HistoryProps & {
           if (!previous) throw new Error("Missing move history.");
           const { turn, fullmove } = previous.position;
           const ply = () => index() + 1;
+          const variation = () => props.mainLine && props.mainLine[ply()] !== game;
           const quality = () => props.evaluation?.[ply()]?.quality;
           const evaluating = () => !quality() && props.searches?.includes(game);
           const status = () => evaluating() ? "Evaluating" : quality() ?? "Pending";
@@ -68,7 +70,8 @@ export function MoveList(props: HistoryProps & {
                 <span>{String(fullmove)}.</span>
                 <Show when={turn === "black"}><span>…</span></Show>
               </Show>
-              <button data-quality={quality()} aria-description={props.evaluation ? status() : undefined}
+              <button data-quality={quality()} data-variation={variation()}
+                aria-description={variation() ? "Variation, " + status() : props.evaluation ? status() : undefined}
                 aria-current={props.cursor === ply()} onClick={() => props.go(ply())}>
                 <Show when={props.evaluation}>
                   <span class={styles.moveGrade}>

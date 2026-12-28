@@ -38,6 +38,7 @@ export function Board(props: {
   game: Game;
   moveGrade: EvaluatedPosition["quality"];
   played: boolean;
+  variation: boolean;
   input: "enabled" | "select" | "disabled" | (() => void);
   flipped: boolean;
   coordinates: CoordinateMode;
@@ -236,6 +237,7 @@ export function Board(props: {
   ], requestDraw));
   const boardState = () => ({
     game: props.game,
+    variation: props.variation,
     flipped: props.flipped,
     squares: squares(),
     input: props.input,
@@ -378,7 +380,7 @@ export function Board(props: {
   }
 
   return (
-    <div ref={frame} class={styles.frame} data-feedback={props.feedback}
+    <div ref={frame} class={styles.frame} data-feedback={props.feedback} data-variation={props.variation}
       style={{ "--projection": scene() ? String(Math.cos(angle())) : undefined }}
       data-tilted={scene() ? "" : undefined}
       onContextMenu={event => event.preventDefault()}>

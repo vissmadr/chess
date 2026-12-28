@@ -74,3 +74,15 @@ test("stored hotkeys support swaps and reject duplicate or reserved keys", t => 
     assert.deepEqual(readHotkeys(value), defaultHotkeys);
   }
 });
+
+test("variation shortcuts work during move entry and respect older custom bindings", () => {
+  assert.equal(hotkeyCommand(defaultHotkeys, "V", true), "Toggle variation");
+  assert.equal(hotkeyCommand(defaultHotkeys, "Shift+V", true), "Discard variation");
+  assert.equal(hotkeyCommand(defaultHotkeys, "Shift+M", true), "Make main line");
+  const keys = readHotkeys(JSON.stringify({ Confirm: "V", Retry: "Shift+M", Evaluation: "Shift+V" }));
+  assert.equal(keys.Confirm, "V");
+  assert.equal(keys.Retry, "Shift+M");
+  assert.equal(keys["Toggle variation"], null);
+  assert.equal(keys["Make main line"], null);
+  assert.equal(keys["Discard variation"], "Shift+V");
+});

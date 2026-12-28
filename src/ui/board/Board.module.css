@@ -225,3 +225,11 @@
   background: var(--gold);
   color: #202427;
 }
+
+.frame[data-variation="true"]:not([data-tilted]) {
+  outline: 2px solid var(--variation);
+}
+
+.frame[data-variation="true"][data-tilted] .surface {
+  color: var(--variation);
+}

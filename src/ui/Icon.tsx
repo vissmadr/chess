@@ -8,6 +8,8 @@ const paths = {
   puzzle: "M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 0 0 6v5h-6a3 3 0 1 0-6 0H3z",
   endgame: "M12 2v5M9.5 4h5M12 9c-3-4-10-2-9 3l3 6h12l3-6c1-5-6-7-9-3Zm-6 9v3h12v-3M12 9v4",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  variation: "M6 20V4m-4 4 4-4 4 4M6 18 20 4m-7 0h7v7",
+  accept: "m4 12 5 5L20 6",
   flip: "M3 8h17l-5-5M21 16H4l5 5",
   coordinates: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 3v18M15 3v18M3 9h18M3 15h18",
   enter: "M20 5v8H4m5-5-5 5 5 5",
