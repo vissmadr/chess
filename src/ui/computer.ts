@@ -9,13 +9,12 @@ export function createComputer(
   playSearch: () => EngineSearch,
   game: () => Game,
   atEnd: () => boolean,
-  canToggle: () => boolean,
-  canPlayOnce: () => boolean,
+  canPlay: () => boolean,
   record: (next: Game) => void,
 ) {
   const [automatic, setAutomatic] = createSignal({ white: false, black: false });
   const [failed, setFailed] = createSignal(false);
-  const searching = createMemo(() => atEnd() && canToggle() && automatic()[game().position.turn]);
+  const searching = createMemo(() => atEnd() && canPlay() && automatic()[game().position.turn]);
 
   let pending: AbortController | undefined;
 
@@ -26,11 +25,11 @@ export function createComputer(
 
   createEffect(() => {
     game();
-    if (canPlayOnce() && !searching()) onCleanup(cancelMove);
+    if (canPlay() && !searching()) onCleanup(cancelMove);
   });
 
   async function playOnce(search: EndgameSearch) {
-    if (pending || searching() || !canPlayOnce()) return;
+    if (pending || searching() || !canPlay()) return;
     const current = game();
     const controller = new AbortController();
     pending = controller;
@@ -47,14 +46,17 @@ export function createComputer(
     }
   }
 
-  function stop() {
+  function cancelRequest() {
     cancelMove();
-    setAutomatic({ white: false, black: false });
     setFailed(false);
   }
 
+  function stop() {
+    cancelRequest();
+    setAutomatic({ white: false, black: false });
+  }
+
   function toggleSide(color: Color) {
-    if (!canToggle()) return;
     setFailed(false);
     setAutomatic(sides => ({ ...sides, [color]: !sides[color] }));
   }
@@ -93,5 +95,5 @@ export function createComputer(
     onCleanup(() => window.clearTimeout(timer));
   });
 
-  return { automatic, canToggle, toggleSide, playOnce, stop, failed };
+  return { automatic, toggleSide, playOnce, cancelRequest, stop, failed };
 }

@@ -40,11 +40,13 @@ The number keys are reserved for tabs. **1** through **9** select the nine tools
 
 Press **M** in Evaluation, Explore or Settings to have the selected engine play one turn at Master strength using **Bot move time**. This works with the move field focused and keeps both bot settings unchanged. Playing from an earlier position replaces the continuation.
 
-With **Evaluation** open, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move. Leaving Evaluation turns off both bots. Endgames controls its own replies.
+On any tab, click either king or its **User** label beside the board to switch that side to **Bot**. Click again to take control. Enable both to watch the computer play itself. The filled circle marks the side to move.
+
+Bots play in **Evaluation**, **Explore** and **Settings**. Other tabs pause them and keep your choices. You can set a bot while editing a position and switch to a play tab to have it move. Practice tabs handle their own replies. Reloading the page resets both sides to **User**.
 
 In **Settings**, choose **Lozza 12** (default) or **Stockfish 19 Lite**. **Bot move time** gives the computer 500 ms per move by default, including Endgames hints and replies. **Analysis time** gives Evaluation 1500 ms per position by default. Both sliders range from 250 to 3000 ms in 50 ms steps. The browser remembers your engine, difficulty and both times.
 
-**Settings → Difficulty** controls automatic bot moves in Evaluation. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
+**Settings → Difficulty** controls automatic bot moves. It defaults to Normal and stays selected when you switch engines. Lower levels allow mistakes even with a long calculation time. Stockfish uses its built-in [Skill Level](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html). Lozza sometimes chooses a lower-ranked move. Higher levels do this less often and allow smaller mistakes. Both engines get the selected bot move time at every level. A forced reply can still come early. Master uses unrestricted strength within the time budget. These levels have no calibrated ratings.
 
 The app serves the unmodified single-threaded JavaScript and WebAssembly files (1.87 MB total) from [stockfish@19.0.2](https://www.npmjs.com/package/stockfish/v/19.0.2) under [GPLv3](public/stockfish/Copying.txt). [Matching source and build instructions](https://github.com/nmrugg/stockfish.js/tree/v19.0.2). Serve `.wasm` as `application/wasm` and keep the license and source link with the deployment.
 
@@ -111,7 +113,7 @@ To try another continuation, select the position **before** the move you want to
 | Discard | **Shift+V** | Drop the variation and return to the main line. |
 | Make main | **Shift+M** | Replace the main line with the entire variation, including moves ahead of the cursor. |
 
-Both lines share completed analysis and keep evaluating while you compare them. Switching lines turns off automatic players. **M** still plays one engine move. Leaving Evaluation returns to the main line. Use **Resume** when you come back. Loading a new game or practice line or refreshing the page clears the variation.
+Both lines share completed analysis and keep evaluating while you compare them. Using the variation controls to switch, discard or promote a line turns off both bots. **M** still plays one engine move. Leaving Evaluation returns to the main line and keeps your bot assignments. Use **Resume** when you come back. Loading a new game or practice line or refreshing the page clears the variation.
 
 Bronze marks **Book**. These moves come from strong games or the personal repertoire and passed an engine check when the book was built. The label is a guide to established play. A named line can also contain mistakes and traps.
 
@@ -214,7 +216,7 @@ After a miss, the target gets five times the usual weight in each eligible draw.
 
 **Pause** stops the clock and lets you change the mode, files and ranks. **Resume** continues counting time, correct answers and misses. **Reset** clears the timer, scores, heat map and extra practice weights in every mode. It keeps your settings.
 
-Turning on Coordinates stops computer play and applies a valid editor draft. Puzzle replies wait until you return to the puzzle. Turning Coordinates off pauses the session and returns the board to play.
+Turning on Coordinates pauses computer play and applies a valid editor draft. Puzzle replies wait until you return to the puzzle. Turning Coordinates off pauses the session and returns the board to play.
 
 ## Editor
 

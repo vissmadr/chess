@@ -139,7 +139,6 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     if (!trainingCoordinates()) return keyboard.preview() ?? drills.hintMove() ?? previewMove();
   });
   const computer = createComputer(settings.playSearch, game, atEnd,
-    () => tool() === "Evaluation" && !promoting() && !!game().moves.length,
     () => canPlay() && !practicing() && !promoting(),
     next => record(next, true));
   const players = createMemo(() => material(game(), gameAt(0)));
@@ -173,7 +172,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
   function selectTool(next: Tool, restore = false) {
     if (next === tool()) return;
     batch(() => {
-      computer.stop();
+      computer.cancelRequest();
       if (inVariation()) navigate(changeVariation(history(), "Toggle variation"));
       if (editor.unlocked()) {
         const edited = editor.close();
@@ -381,7 +380,7 @@ export function GameView(props: { config: BoardConfig; profile: Profile | null |
     return (
       <PlayerStrip color={color} game={game()} players={players()} playing={inPlayMode()}
         completed={completedSide()} bot={computer.automatic()[color]}
-        canToggle={computer.canToggle()} onToggle={() => computer.toggleSide(color)}>
+        canToggle={!promoting()} onToggle={() => computer.toggleSide(color)}>
         <Show when={bottom() !== color}>
           <div class={styles.row}>
             <Show when={tool() === "Evaluation"}><VariationControls /></Show>

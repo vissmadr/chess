@@ -14,6 +14,45 @@ const { createRoot, createSignal } = await import("solid-js");
 const { createComputer } = await import("../src/ui/computer.ts");
 hooks.deregister();
 
+test("bots can be assigned while paused and resume on the current position", async t => {
+  const start = createGame();
+  const e4 = applyUciMove(start, "e2e4");
+  const [game, setGame] = createSignal(start);
+  const [enabled, setEnabled] = createSignal(false);
+  const searches = [];
+  function search(position, signal) {
+    searches.push({ position, signal });
+    return Promise.resolve({ move: position.moves[0] });
+  }
+  const computer = createRoot(dispose => {
+    t.after(dispose);
+    return createComputer(() => search, game, () => true, enabled, setGame);
+  });
+
+  computer.toggleSide("white");
+  assert.equal(computer.automatic().white, true);
+  assert.equal(searches.length, 0);
+  setEnabled(true);
+  assert.equal(searches.length, 1);
+  computer.cancelRequest();
+  setEnabled(false);
+  assert.equal(searches[0].signal.aborted, true);
+  assert.equal(computer.automatic().white, true);
+  await Promise.resolve();
+  assert.equal(game(), start);
+
+  setGame(e4);
+  computer.toggleSide("white");
+  computer.toggleSide("black");
+  assert.equal(searches.length, 1);
+  setEnabled(true);
+  assert.equal(searches.length, 2);
+  assert.equal(searches[1].position, e4);
+  await Promise.resolve();
+  assert.equal(game().previous, e4);
+  assert.deepEqual(computer.automatic(), { white: false, black: true });
+});
+
 test("review keeps the bot assigned and ignores a canceled reply even after returning", async t => {
   const start = createGame();
   const e4 = applyUciMove(start, "e2e4");
@@ -27,7 +66,7 @@ test("review keeps the bot assigned and ignores a canceled reply even after retu
   }
   const computer = createRoot(dispose => {
     t.after(dispose);
-    return createComputer(() => search, game, atEnd, () => true, () => true, next => replies.push(next));
+    return createComputer(() => search, game, atEnd, () => true, next => replies.push(next));
   });
 
   computer.toggleSide("black");
@@ -65,7 +104,7 @@ test("one best move leaves assignments alone and cancels stale or duplicate requ
   const replies = [];
   const computer = createRoot(dispose => {
     t.after(dispose);
-    return createComputer(() => assert.fail(), game, () => true, () => true, enabled, next => replies.push(next));
+    return createComputer(() => assert.fail(), game, () => true, enabled, next => replies.push(next));
   });
   function search(position, signal) {
     return new Promise(resolve => searches.push({ position, signal, resolve }));
